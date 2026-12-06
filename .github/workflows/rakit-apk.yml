@@ -3,8 +3,9 @@ name: Rakit & Rilis APK
 # Proyek build berdiri sendiri (bukan fork): kode + workflow + keystore tetap.
 # Rilis selalu ke tag TETAP `apk-terbaru`, jadi URL unduhan tidak berubah tiap build.
 on:
-  push:
-    branches: [main]
+  # Pemicu push ke main DIHAPUS: satu commit menghasilkan dua build rilis (push + dispatch),
+  # masing-masing menerbitkan tag v<versi> sendiri, jadi muncul rilis kembar untuk kode yang sama.
+  # Rilis sekarang selalu lewat workflow_dispatch (manual) atau alur release.yml.
   workflow_dispatch:
     inputs:
       jenis:
