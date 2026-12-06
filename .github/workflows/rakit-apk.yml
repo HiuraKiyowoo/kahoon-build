@@ -73,13 +73,19 @@ jobs:
           TAG=$(git tag --merged HEAD --sort=-v:refname 2>/dev/null | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1)
           [ -n "$TAG" ] || TAG=$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null || echo v0.0.0)
           V="${TAG#v}"
-          IFS=. read -r MA MI PA <<< "$V"
-          BASE=$(( ${MA:-0} * 10000 + ${MI:-0} * 100 + ${PA:-0} ))
+          # Tag boleh 3 komponen (v2.11.2) atau 4 (v2.11.2.0). `IFS=. read -r MA MI PA` menaruh
+          # sisa "2.0" di PA pada tag 4 komponen: aritmetika bash gagal, BASE kosong, dan
+          # versionCode jadi sekadar nomor run (mis. 2) sehingga APK TIDAK BISA menimpa versi lama.
+          # Ambil 3 angka pertama; skema sama dengan rilis lama: 2.11.1.80 -> 21101080.
+          IFS=. read -r -a PARTS <<< "${V%%-*}"
+          angka() { case "$1" in ''|*[!0-9]*) echo 0 ;; *) echo "$1" ;; esac; }
+          MA=$(angka "${PARTS[0]:-}"); MI=$(angka "${PARTS[1]:-}"); PA=$(angka "${PARTS[2]:-}")
           # Tiap build harus punya code berbeda dan naik: tanpa ini semua build pada tag yang sama
           # identik (2.7.0 / 20700), updater in-app tidak menawarkan apa pun dan user tidak bisa
           # membedakan APK lama dari yang baru.
           RUN=${{ github.run_number }}
-          CODE=$(( BASE * 1000 + RUN ))
+          CRUN=$(( RUN % 1000 ))
+          CODE=$(( MA * 10000000 + MI * 100000 + PA * 1000 + CRUN ))
           # Nomor build ikut di versionName supaya tiap update terlihat naik (2.7.0.24). Tanpa ini
           # semua build pada tag yang sama identik, cermin rilis semver tetap v2.7.0, dan pembanding
           # isNewerRelease selalu false -> banner pembaruan tidak pernah muncul.

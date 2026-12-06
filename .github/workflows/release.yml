@@ -5,9 +5,9 @@ on:
     # Push ke branch "release" memicu rilis (bump minor default) — jalur alternatif saat
     # workflow_dispatch/tag-push tidak tersedia untuk actor tertentu.
     branches: [release]
-    tags:
-      # GitHub tag filters are globs, not regex. "v*" matches every v-prefixed SemVer tag.
-      - "v*"
+    # Pemicu tag "v*" DIHAPUS: rakit-apk.yml mencerminkan rilis ke tag v<versi> (termasuk tag
+    # 4 komponen seperti v2.11.2.0.2), sehingga push tag apa pun memicu build rilis kedua untuk
+    # commit yang sama. Rilis otomatis tetap jalan lewat rakit-apk.yml; alur ini untuk manual.
   workflow_dispatch:
     inputs:
       bump_type:
@@ -154,8 +154,14 @@ jobs:
           echo "TAG_NAME=$TAG_NAME" >> "$GITHUB_ENV"
           # Version code dari SemVer, 40M offset: harus di atas build lama (30M + run build.yml, sudah >30000100).
           # Run number release.yml mulai dari 1, jadi 30M + run bikin APK rilis "lebih tua" dan gagal di-install.
-          IFS='.' read -r V_MAJOR V_MINOR V_PATCH <<< "${VERSION_NAME%%-*}"
-          echo "VERSION_CODE=$((40000000 + V_MAJOR * 1000000 + V_MINOR * 1000 + V_PATCH))" >> "$GITHUB_ENV"
+          # Tag boleh 3 atau 4 komponen (v2.11.2 / v2.11.2.0); `read -r A B C` menaruh "2.0" di C
+          # pada tag 4 komponen -> aritmetika gagal. Skema disamakan dengan rakit-apk.yml
+          # (2.11.1.80 -> 21101080) supaya alur rilis tidak melompat di atas alur tag lalu
+          # memblokir pembaruan berikutnya.
+          IFS='.' read -r -a V_PARTS <<< "${VERSION_NAME%%-*}"
+          angka() { case "$1" in ''|*[!0-9]*) echo 0 ;; *) echo "$1" ;; esac; }
+          V_MAJOR=$(angka "${V_PARTS[0]:-}"); V_MINOR=$(angka "${V_PARTS[1]:-}"); V_PATCH=$(angka "${V_PARTS[2]:-}")
+          echo "VERSION_CODE=$((V_MAJOR * 10000000 + V_MINOR * 100000 + V_PATCH * 1000 + ${{ github.run_number }} % 1000))" >> "$GITHUB_ENV"
 
       - name: Decode signing keystore
         env:
