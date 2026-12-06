@@ -521,7 +521,7 @@ private fun UpdateBanner(info: UpdateRepository.UpdateInfo, onClick: () -> Unit,
         color = MaterialTheme.colorScheme.primaryContainer,
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.padding(horizontal = 20.dp).padding(top = 12.dp),
+        modifier = Modifier.padding(horizontal = 20.dp).padding(top = 16.dp),
     ) {
         Row(
             Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
@@ -549,7 +549,7 @@ private fun UpdatesSummary(updates: HomeUpdates) {
         color = MaterialTheme.colorScheme.secondaryContainer,
         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.padding(horizontal = 20.dp).padding(top = 12.dp),
+        modifier = Modifier.padding(horizontal = 20.dp).padding(top = 16.dp),
     ) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
@@ -636,7 +636,7 @@ private fun RestoreBanner(onRestore: () -> Unit, onDismiss: () -> Unit) {
         color = MaterialTheme.colorScheme.tertiaryContainer,
         contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
         shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.padding(horizontal = 20.dp).padding(top = 12.dp),
+        modifier = Modifier.padding(horizontal = 20.dp).padding(top = 16.dp),
     ) {
         Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -706,7 +706,7 @@ private fun UpdateSheet(info: UpdateRepository.UpdateInfo, install: HomeViewMode
     }
 }
 
-/** One feed section: emphasized shared header, 24dp rhythm between sections, 12dp down to the row. */
+/** One feed section: emphasized shared header, 20dp rhythm between sections, 12dp down to the row. */
 @Composable
 private fun Section(
     title: String,
@@ -714,7 +714,7 @@ private fun Section(
     onSeeAll: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
-    Column(Modifier.padding(top = 24.dp)) {
+    Column(Modifier.padding(top = 20.dp)) {
         SectionHeader(title, subtitle = subtitle, onSeeAll = onSeeAll)
         Spacer(Modifier.height(12.dp))
         content()
@@ -780,7 +780,7 @@ private fun AmbientBackdrop(url: String, modifier: Modifier = Modifier) {
 private fun WideCardRow(items: List<Anime>, onClick: (Anime) -> Unit) {
     val res = LocalContext.current.resources
     LazyRow(
-        contentPadding = PaddingValues(horizontal = 16.dp),
+        contentPadding = PaddingValues(horizontal = 20.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         items(items, key = { it.id }) { anime ->
