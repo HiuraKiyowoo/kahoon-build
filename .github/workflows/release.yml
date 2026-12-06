@@ -196,7 +196,7 @@ jobs:
           CERT=$(grep 'certificate SHA-256 digest' "$RUNNER_TEMP/apksigner.txt" \
             | head -1 | awk '{print $NF}' | tr -d ':' | tr 'A-F' 'a-f')
           echo "APK signing certificate SHA-256: $CERT"
-          test "$CERT" = "9d192491f8c087ece5ed36f361e16503b07ef1980070ca2939bbfd6a41fc4848"
+          test "$CERT" = "ef7d2b22924e21d4189914641058a791d0d60e3f84d654bf8c5c78f5112c3dbd"
 
       - name: Rename artifacts
         run: |
