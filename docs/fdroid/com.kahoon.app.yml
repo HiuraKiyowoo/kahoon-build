@@ -1,0 +1,38 @@
+Id: com.kahoon.app
+Name: Kahoon
+Summary: Aplikasi streaming anime untuk Android (Jetpack Compose + Material 3)
+Description: |
+  Kahoon adalah aplikasi Android untuk streaming anime, ditulis ulang dengan
+  Jetpack Compose + Material 3.
+  
+  Fitur utama:
+  - Beranda: carousel unggulan, Lanjutkan Nonton, anime yang tayang hari ini
+  - Jelajah: pencarian dengan riwayat, filter genre, status dan tipe konten
+  - Jadwal: tab per hari beserta jam rilis episode
+  - Detail: daftar episode lengkap, pencarian nomor episode, progres tontonan, favorit
+  - Pemutar (Media3 ExoPlayer): pilih kualitas dan kecepatan (0.5×–2×), PiP, download offline
+  - Koleksi: riwayat tontonan dengan progres, daftar favorit, unduhan offline
+  - Pengaturan: tema sistem/terang/gelap, Material You, hitam AMOLED
+  
+  Konten berasal dari API pihak ketiga. Aplikasi ini tidak meng-host video apa pun.
+AuthorName: YuzakiNetwork (Haruka Fuyune)
+AuthorWeb: https://github.com/YuzakiNetwork
+License: GPL-3.0-or-later
+SourceCode: https://github.com/kahoon/kahoon
+Binaries: https://github.com/kahoon/kahoon/releases
+IssueTracker: https://github.com/kahoon/kahoon/issues
+Donate: https://github.com/YuzakiNetwork
+AutoName: Kahoon
+RepoType: git
+Repo: https://github.com/kahoon/kahoon.git
+Builds:
+  - versionName: 2.1.0
+    versionCode: 3
+    commit: v2.1.0
+    gradle: yes
+UpdateCheckMode: Tags
+UpdateCheckTags: v\d+\.\d+
+CurrentVersion: 2.1.0
+CurrentVersionCode: 3
+AntiFeatures:
+  - NonFreeNet
