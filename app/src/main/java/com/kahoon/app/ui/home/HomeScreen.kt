@@ -1007,7 +1007,6 @@ private fun HeroCard(
 private fun RankedRow(items: List<Anime>, onClick: (Anime) -> Unit, origin: String) {
     Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         val res = LocalContext.current.resources
-        val viewsFmt = stringResource(R.string.browse_views, "%1$s")
         items.forEachIndexed { index, anime ->
             val press = remember { MutableInteractionSource() }
             Row(
@@ -1067,7 +1066,7 @@ private fun RankedRow(items: List<Anime>, onClick: (Anime) -> Unit, origin: Stri
                     }
                     if (anime.views > 0) {
                         Text(
-                            viewsFmt.format(compactNumber(res, anime.views)),
+                            stringResource(R.string.browse_views, compactNumber(res, anime.views)),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,

@@ -52,11 +52,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -182,15 +184,21 @@ val CornerTabShape = RoundedCornerShape(topStart = 6.dp, bottomEnd = 9.dp)
  * rather than a floating pill: no margin, one square corner that follows the card radius.
  */
 @Composable
-fun CornerTab(modifier: Modifier = Modifier, container: Color, content: Color, content: @Composable RowScope.() -> Unit) {
+fun CornerTab(
+    modifier: Modifier = Modifier,
+    container: Color,
+    contentColor: Color,
+    content: @Composable RowScope.() -> Unit,
+) {
     Row(
         modifier
             .clip(CornerTabShape)
             .background(container)
             .padding(start = 9.dp, end = 9.dp, top = 3.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        content = content,
-    )
+    ) {
+        CompositionLocalProvider(LocalContentColor provides contentColor) { content() }
+    }
 }
 
 @OptIn(ExperimentalSharedTransitionApi::class, ExperimentalFoundationApi::class)
