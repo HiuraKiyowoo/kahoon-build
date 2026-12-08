@@ -269,7 +269,7 @@ fun PosterCard(
             val cornerBadge = Modifier.align(Alignment.TopStart).aboveSharedElements().revealWhenLanded(poster)
             when {
                 isNew -> NewBadge(cornerBadge)
-                anime.isOngoing -> CornerTab(cornerBadge, container = ImageScrim.copy(alpha = 0.82f), content = Color.White) {
+                anime.isOngoing -> CornerTab(cornerBadge, container = ImageScrim.copy(alpha = 0.82f), contentColor = Color.White) {
                     LiveDot()
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.common_status_airing), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color.White)
@@ -356,7 +356,7 @@ val HeroCardShape = RoundedCornerShape(8.dp)
 /** Fully rounded primary badge for newly aired titles. */
 @Composable
 fun NewBadge(modifier: Modifier = Modifier) {
-    CornerTab(modifier, container = MaterialTheme.colorScheme.primary, content = MaterialTheme.colorScheme.onPrimary) {
+    CornerTab(modifier, container = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) {
         Text(
             stringResource(R.string.common_new_upper),
             style = MaterialTheme.typography.labelSmall,
