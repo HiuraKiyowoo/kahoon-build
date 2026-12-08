@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.expandHorizontally
 import com.kahoon.app.ui.components.frostedStyle
+import com.kahoon.app.ui.components.liquidGlass
+import com.kahoon.app.ui.components.supportsGlass
 import com.kahoon.app.ui.components.LocalNavBarPadding
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.hazeEffect
@@ -563,8 +565,12 @@ fun KahoonNavHost(initialTarget: LaunchTarget? = null, onInitialTargetConsumed: 
                         modifier = Modifier
                             .onSizeChanged { barHeight = with(density) { it.height.toDp() } }
                             .hazeEffect(hazeState, frostedStyle())
-                            // Hairline on top separates the bar from posters scrolling under it.
-                            .drawBehind { drawLine(hairline, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) },
+                            // Android 12+ gets the liquid-glass surface; the hairline stays as the only
+                            // separator on older phones, where glass is a no-op.
+                            .liquidGlass()
+                            .drawBehind {
+                                if (!supportsGlass) drawLine(hairline, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx())
+                            },
                         containerColor = Color.Transparent,
                     ) {
                         Tab.entries.forEach { tab ->
