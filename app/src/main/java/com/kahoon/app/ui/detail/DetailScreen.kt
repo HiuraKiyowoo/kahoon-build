@@ -415,12 +415,15 @@ private fun DetailScreen(
             if (anime != null) {
                 if (anime.genres.isNotEmpty()) {
                     item(key = "genres") {
-                        FlowRow(
-                            Modifier.navEnter(160).padding(horizontal = 20.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        // One scrollable line: the detail page is already long, wrapping chips pushed everything down.
+                        LazyRow(
+                            Modifier.navEnter(160),
+                            contentPadding = PaddingValues(horizontal = 20.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            anime.genres.forEach { g -> TagChip(g, onClick = { onGenre(g) }) }
+                            items(anime.genres, key = { it }) { g ->
+                                TagChip(g, onClick = { onGenre(g) }, compact = true)
+                            }
                         }
                     }
                 }
@@ -831,25 +834,24 @@ private fun EpisodeHeader(state: DetailUiState, vm: DetailViewModel) {
             )
         }
         val actions: @Composable () -> Unit = {
-            TextButton(onClick = {
-                rangeFrom = "1"
-                rangeTo = state.latestEpisode?.let { if (it % 1.0 == 0.0) it.toLong().toString() else it.toString() }.orEmpty()
-                confirmDownloadAll = true
-            }) {
-                Icon(Icons.Rounded.Download, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.watch_download_all))
-            }
+            IconWithTooltip(
+                stringResource(R.string.watch_download_all),
+                Icons.Rounded.Download,
+                {
+                    rangeFrom = "1"
+                    rangeTo = state.latestEpisode?.let { if (it % 1.0 == 0.0) it.toLong().toString() else it.toString() }.orEmpty()
+                    confirmDownloadAll = true
+                },
+            )
             IconWithTooltip(stringResource(if (searching) R.string.watch_search_close else R.string.watch_search_open), if (searching) Icons.Rounded.Close else Icons.Rounded.Search, {
                 searching = !searching
                 if (!searching) vm.searchEpisode("")
             })
-            val orderDescription = stringResource(if (state.newestFirst) R.string.watch_order_newest_cd else R.string.watch_order_oldest_cd)
-            TextButton(onClick = vm::toggleOrder, modifier = Modifier.semantics { contentDescription = orderDescription }) {
-                Icon(Icons.Rounded.SwapVert, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(if (state.newestFirst) R.string.watch_order_newest else R.string.watch_order_oldest))
-            }
+            IconWithTooltip(
+                stringResource(if (state.newestFirst) R.string.watch_order_newest else R.string.watch_order_oldest),
+                Icons.Rounded.SwapVert,
+                vm::toggleOrder,
+            )
         }
         // Large text can't fit the title and three labelled actions on one line; give the actions their own row.
         if (!episodeHeaderStacked(LocalDensity.current.fontScale, LocalConfiguration.current.screenWidthDp)) {

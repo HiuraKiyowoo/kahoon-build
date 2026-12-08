@@ -150,11 +150,6 @@ import com.kahoon.app.util.relativeTime
 import com.kahoon.app.util.kahoonViewModel
 import kotlinx.coroutines.delay
 
-val QuickGenres = listOf(
-    "Action", "Fantasy", "Romance", "Comedy", "Isekai", "Slice of Life",
-    "School", "Drama", "Supernatural", "Sci-Fi", "Mystery", "Sports",
-)
-
 @Composable
 fun HomeRoute(
     onAnimeClick: OpenAnime,
@@ -478,18 +473,6 @@ private fun HomeScreen(
                         PosterRow(top, feed.loading, { onAnimeClick(it, "home-popular") })
                     } else {
                         RankedRow(top, { onAnimeClick(it, "home-popular") }, origin = "home-popular")
-                    }
-                }
-            }
-
-            item(key = "genres") {
-                Section(stringResource(R.string.browse_home_genres)) {
-                    FlowRow(
-                        Modifier.padding(horizontal = 20.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        QuickGenres.forEach { g -> TagChip(g, onClick = { onExplore(g) }) }
                     }
                 }
             }
@@ -1022,40 +1005,82 @@ private fun HeroCard(
 /** Top-10 row: big outlined rank numbers peeking out from behind each poster. */
 @Composable
 private fun RankedRow(items: List<Anime>, onClick: (Anime) -> Unit, origin: String) {
-    val strokePx = with(LocalDensity.current) { 2.dp.toPx() }
-    val strokeColor = MaterialTheme.colorScheme.outlineVariant
-    LazyRow(
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        itemsIndexed(items, key = { _, a -> a.id }) { index, anime ->
-            Box(Modifier.width(158.dp).height(160.dp)) {
+    Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        val res = LocalContext.current.resources
+        val viewsFmt = stringResource(R.string.browse_views, "%1$s")
+        items.forEachIndexed { index, anime ->
+            val press = remember { MutableInteractionSource() }
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .pressScale(press)
+                    .clip(ListCardShape)
+                    .clickable(interactionSource = press, indication = LocalIndication.current) { onClick(anime) }
+                    .padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
                     "${index + 1}",
                     style = TextStyle(
                         fontFamily = PlusJakarta,
-                        fontSize = 120.sp,
-                        lineHeight = 120.sp,
+                        fontSize = 26.sp,
+                        lineHeight = 26.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = (-0.06).em,
-                        drawStyle = Stroke(width = strokePx),
+                        letterSpacing = (-0.04).em,
                     ),
-                    color = strokeColor,
-                    modifier = Modifier.align(Alignment.BottomStart).offset(y = 14.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                    modifier = Modifier.width(30.dp),
                 )
-                val press = remember { MutableInteractionSource() }
                 NetImage(
                     anime.poster,
                     Modifier
-                        .align(Alignment.TopEnd)
-                        .width(106.dp)
-                        .height(152.dp)
-                        .pressScale(press)
+                        .width(58.dp)
+                        .height(84.dp)
                         .sharedKey(sharedPosterKey(anime.id, origin))
-                        .clip(ListCardShape)
-                        .clickable(interactionSource = press, indication = LocalIndication.current) { onClick(anime) },
+                        .clip(ListCardShape),
                     anime.title,
                 )
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        anime.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    val meta = listOf(
+                        typeLabel(res, anime.type).takeIf { it.isNotBlank() },
+                        anime.displayYear.takeIf { it.isNotBlank() },
+                        if (anime.isOngoing) stringResource(R.string.common_status_airing) else null,
+                    ).filterNotNull().joinToString(" · ")
+                    if (meta.isNotBlank()) {
+                        Text(
+                            meta,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
+                    }
+                    if (anime.views > 0) {
+                        Text(
+                            viewsFmt.format(compactNumber(res, anime.views)),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
+                    }
+                    if (anime.genres.isNotEmpty()) {
+                        Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            anime.genres.take(2).forEach { g -> TagChip(g, onClick = { onClick(anime) }, compact = true) }
+                        }
+                    }
+                }
             }
         }
     }

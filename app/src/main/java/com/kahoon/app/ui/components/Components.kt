@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -173,6 +174,25 @@ fun LiveDot(modifier: Modifier = Modifier) {
     Box(modifier.size(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.tertiary))
 }
 
+/** Corner radius of a poster badge tab: the top-start corner matches the card, the free corner stays rounded. */
+val CornerTabShape = RoundedCornerShape(topStart = 6.dp, bottomEnd = 9.dp)
+
+/**
+ * Status badge pinned flush into the poster's top-start corner, shaped like a tab cut out of the artwork
+ * rather than a floating pill: no margin, one square corner that follows the card radius.
+ */
+@Composable
+fun CornerTab(modifier: Modifier = Modifier, container: Color, content: Color, content: @Composable RowScope.() -> Unit) {
+    Row(
+        modifier
+            .clip(CornerTabShape)
+            .background(container)
+            .padding(start = 9.dp, end = 9.dp, top = 3.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
+}
+
 @OptIn(ExperimentalSharedTransitionApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun PosterCard(
@@ -238,16 +258,10 @@ fun PosterCard(
                 Modifier.fillMaxSize().alpha(if (marked) 0.55f else 1f).sharedKey(poster).clip(ListCardShape),
                 null,
             )
-            val cornerBadge = Modifier.align(Alignment.TopStart).aboveSharedElements().revealWhenLanded(poster).padding(8.dp)
+            val cornerBadge = Modifier.align(Alignment.TopStart).aboveSharedElements().revealWhenLanded(poster)
             when {
                 isNew -> NewBadge(cornerBadge)
-                anime.isOngoing -> Row(
-                    cornerBadge
-                        .clip(RoundedCornerShape(50))
-                        .background(ImageScrim.copy(alpha = 0.78f))
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+                anime.isOngoing -> CornerTab(cornerBadge, container = ImageScrim.copy(alpha = 0.82f), content = Color.White) {
                     LiveDot()
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.common_status_airing), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color.White)
@@ -263,10 +277,9 @@ fun PosterCard(
                         .align(Alignment.TopEnd)
                         .aboveSharedElements()
                         .revealWhenLanded(poster)
-                        .padding(8.dp)
-                        .clip(RoundedCornerShape(50))
+                        .clip(RoundedCornerShape(topEnd = 6.dp, bottomStart = 9.dp))
                         .background(colors.primary)
-                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                        .padding(start = 9.dp, end = 9.dp, top = 3.dp, bottom = 4.dp),
                 )
             }
             if (selected) {
@@ -335,34 +348,38 @@ val HeroCardShape = RoundedCornerShape(8.dp)
 /** Fully rounded primary badge for newly aired titles. */
 @Composable
 fun NewBadge(modifier: Modifier = Modifier) {
-    Text(
-        stringResource(R.string.common_new_upper),
-        style = MaterialTheme.typography.labelSmall,
-        fontWeight = FontWeight.ExtraBold,
-        letterSpacing = 0.06.em,
-        color = MaterialTheme.colorScheme.onPrimary,
-        modifier = modifier
-            .clip(RoundedCornerShape(50))
-            .background(MaterialTheme.colorScheme.primary)
-            .padding(horizontal = 8.dp, vertical = 3.dp),
-    )
+    CornerTab(modifier, container = MaterialTheme.colorScheme.primary, content = MaterialTheme.colorScheme.onPrimary) {
+        Text(
+            stringResource(R.string.common_new_upper),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = 0.06.em,
+            color = MaterialTheme.colorScheme.onPrimary,
+        )
+    }
 }
 
-/** Fully rounded filter/genre chip; [selected] fills it with the primary container. */
+/** Filter/genre chip; [selected] fills it with the primary container. [compact] is the small detail-row size. */
 @Composable
-fun TagChip(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, selected: Boolean = false) {
+fun TagChip(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, selected: Boolean = false, compact: Boolean = false) {
     val colors = MaterialTheme.colorScheme
+    val shape = if (compact) RoundedCornerShape(8.dp) else RoundedCornerShape(50)
     Surface(
         selected = selected,
         onClick = onClick,
-        modifier = modifier.defaultMinSize(minHeight = 48.dp),
-        shape = RoundedCornerShape(50),
+        modifier = modifier.defaultMinSize(minHeight = if (compact) 32.dp else 36.dp),
+        shape = shape,
         color = if (selected) colors.primaryContainer else colors.surfaceContainerLow,
         contentColor = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
-        border = if (selected) null else BorderStroke(1.dp, colors.outlineVariant),
+        border = if (selected) null else BorderStroke(if (compact) 0.5.dp else 1.dp, colors.outlineVariant.copy(alpha = if (compact) 0.6f else 1f)),
     ) {
-        Box(Modifier.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
-            Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold, maxLines = 1)
+        Box(Modifier.padding(horizontal = if (compact) 11.dp else 16.dp), contentAlignment = Alignment.Center) {
+            Text(
+                label,
+                style = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                maxLines = 1,
+            )
         }
     }
 }
