@@ -72,27 +72,23 @@ jobs:
           echo "KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
           echo "KEY_ALIAS=$ALIAS" >> "$GITHUB_ENV"
 
-      - name: Tentukan versi dari tag
+      - name: Tentukan versi
         run: |
-          # Hanya tag semver (v2.6.0), BUKAN tag rilis `apk-terbaru` yang juga menempel di commit.
-          TAG=$(git tag --merged HEAD --sort=-v:refname 2>/dev/null | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1)
+          # Versi final build ini: input `versi` menang; kalau kosong, pakai tag
+          # semver terbaru yang menempel di HEAD + nomor build.
+          VNAME="${{ github.event.inputs.versi }}"
+          VNAME="${VNAME#v}"
+          TAG=$(git tag --merged HEAD --sort=-v:refname 2>/dev/null | grep -E '^v[0-9]+(\.[0-9]+)+$' | head -1)
           [ -n "$TAG" ] || TAG=$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null || echo v0.0.0)
           V="${TAG#v}"
-          # Tag boleh 3 komponen (v2.11.2) atau 4 (v2.11.2.0). `IFS=. read -r MA MI PA` menaruh
-          # sisa "2.0" di PA pada tag 4 komponen: aritmetika bash gagal, BASE kosong, dan
-          # versionCode jadi sekadar nomor run (mis. 2) sehingga APK TIDAK BISA menimpa versi lama.
-          # Ambil 3 angka pertama; skema sama dengan rilis lama: 2.11.1.80 -> 21101080.
-          IFS=. read -r -a PARTS <<< "${V%%-*}"
-          angka() { case "$1" in ''|*[!0-9]*) echo 0 ;; *) echo "$1" ;; esac; }
-          MA=$(angka "${PARTS[0]:-}"); MI=$(angka "${PARTS[1]:-}"); PA=$(angka "${PARTS[2]:-}")
-          # Tiap build harus punya code berbeda dan naik: tanpa ini semua build pada tag yang sama
-          # identik (2.7.0 / 20700), updater in-app tidak menawarkan apa pun dan user tidak bisa
-          # membedakan APK lama dari yang baru.
           RUN=${{ github.run_number }}
-          # versionCode = semua komponen versi dipadatkan basis-100 (2.11.3.1.7 -> 211030107).
-          # Skema lama (MA*1e7 + MI*1e5 + PA*1e3 + run) menghasilkan code LEBIH KECIL dari
-          # build rilis sebelumnya (2.11.3.1.6 -> 21103006), jadi Android menolak pasang
-          # sebagai update dan updater menganggapnya downgrade.
+          [ -n "$VNAME" ] || VNAME="$V.$RUN"
+          # versionCode = semua komponen versionName dipadatkan basis-100
+          # (2.11.3.1.9 -> 211030109). Dihitung dari versionName FINAL, bukan dari tag:
+          # dengan cara lama tag 4 komponen tidak cocok filter 3 komponen, code jatuh ke
+          # 2110300, dan Android menolak memasangnya sebagai update.
+          IFS=. read -r -a PARTS <<< "${VNAME%%-*}"
+          angka() { case "$1" in ''|*[!0-9]*) echo 0 ;; *) echo "$1" ;; esac; }
           CODE=0
           for p in "${PARTS[@]}"; do
             a=$(angka "$p")
@@ -100,15 +96,6 @@ jobs:
             CODE=$(( CODE * 100 + a ))
           done
           [ "$CODE" -le 2147483647 ] || CODE=2147483647
-          # Nomor build ikut di versionName supaya tiap update terlihat naik (2.7.0.24). Tanpa ini
-          # semua build pada tag yang sama identik, cermin rilis semver tetap v2.7.0, dan pembanding
-          # isNewerRelease selalu false -> banner pembaruan tidak pernah muncul.
-          # versionName bisa dipaksa lewat input `versi`. Dipakai saat nomor otomatis
-          # (v<tag>.<run>) justru lebih KECIL dari versi terpasang, sehingga updater
-          # menganggap build baru sebagai downgrade dan tidak menawarkan apa pun.
-          VNAME="${{ github.event.inputs.versi }}"
-          [ -n "$VNAME" ] || VNAME="$V.$RUN"
-          case "$VNAME" in v*) VNAME="${VNAME#v}" ;; esac
           echo "versi: $VNAME (code $CODE) dari tag $TAG + build $RUN"
           {
             echo "VERSION_NAME=$VNAME"
