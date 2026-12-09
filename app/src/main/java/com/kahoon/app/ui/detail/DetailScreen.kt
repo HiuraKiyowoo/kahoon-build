@@ -113,6 +113,8 @@ import com.kahoon.app.util.remainingLabel
 import com.kahoon.app.ui.components.NewBadge
 import com.kahoon.app.data.meta.AnimeMeta
 import com.kahoon.app.ui.components.TagChip
+import com.kahoon.app.ui.components.liquidGlass
+import com.kahoon.app.ui.components.supportsGlass
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
@@ -339,6 +341,16 @@ private fun DetailScreen(
                 ) {
                     val target: Episode? = resume?.let { Episode(it.episodeId, it.episodeNumber, it.episodeTitle, it.episodeThumbnail) }
                         ?: state.firstEpisode
+                    // Android 12+ gets the liquid-glass surface; older phones keep the solid primary
+                    // button and the outlined circles exactly as they are today.
+                    val actionShape = RoundedCornerShape(14.dp)
+                    val glassSurface = if (supportsGlass) Modifier.liquidGlass(actionShape, tint = MaterialTheme.colorScheme.primary) else Modifier
+                    val chipEdge = if (supportsGlass) glassSurface else Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, actionShape)
+                    val chipColors = if (supportsGlass) {
+                        IconButtonDefaults.filledTonalIconButtonColors(containerColor = Color.Transparent)
+                    } else {
+                        IconButtonDefaults.filledTonalIconButtonColors()
+                    }
                     Button(
                         // The header backdrop flies into the video area.
                         onClick = {
@@ -347,14 +359,23 @@ private fun DetailScreen(
                             }
                         },
                         enabled = anime != null && target != null,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = actionShape,
                         contentPadding = PaddingValues(horizontal = 16.dp),
-                        colors = tint?.let { t ->
-                            val container = lighten(t.toArgb())
-                            ButtonDefaults.buttonColors(containerColor = Color(container), contentColor = Color(onColorFor(container)))
-                        } ?: ButtonDefaults.buttonColors(),
+                        colors = if (supportsGlass) {
+                            ButtonDefaults.buttonColors(
+                                containerColor = Color.Transparent,
+                                contentColor = MaterialTheme.colorScheme.onSurface,
+                                disabledContainerColor = Color.Transparent,
+                                disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        } else {
+                            tint?.let { t ->
+                                val container = lighten(t.toArgb())
+                                ButtonDefaults.buttonColors(containerColor = Color(container), contentColor = Color(onColorFor(container)))
+                            } ?: ButtonDefaults.buttonColors()
+                        },
                         // min, not fixed: two lines of text at 200% font must not be clipped.
-                        modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 52.dp).then(glassSurface),
                     ) {
                         Icon(Icons.Rounded.PlayArrow, null)
                         Spacer(Modifier.width(10.dp))
@@ -380,8 +401,9 @@ private fun DetailScreen(
                         onClick = { collectionDialog = true },
                         modifier = Modifier
                             .size(52.dp)
-                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp)),
-                        shape = RoundedCornerShape(14.dp),
+                            .then(chipEdge),
+                        shape = actionShape,
+                        colors = chipColors,
                     ) {
                         Icon(
                             if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
@@ -392,16 +414,18 @@ private fun DetailScreen(
                     Spacer(Modifier.width(8.dp))
                     FilledTonalIconButton(
                         onClick = { notificationDialog = true },
-                        modifier = Modifier.size(52.dp).border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp)),
-                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.size(52.dp).then(chipEdge),
+                        shape = actionShape,
+                        colors = chipColors,
                     ) {
                         Icon(Icons.Rounded.Notifications, stringResource(R.string.ux_notification_title))
                     }
                     Spacer(Modifier.width(8.dp))
                     FilledTonalIconButton(
                         onClick = { addToListDialog = true },
-                        modifier = Modifier.size(52.dp).border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp)),
-                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.size(52.dp).then(chipEdge),
+                        shape = actionShape,
+                        colors = chipColors,
                     ) {
                         Icon(
                             Icons.Rounded.PlaylistAdd,

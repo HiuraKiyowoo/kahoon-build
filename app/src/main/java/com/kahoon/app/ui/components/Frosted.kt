@@ -51,7 +51,7 @@ val supportsGlass: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.
  * Below Android 12 the modifier is a no-op, so the bar keeps the plain frosted style.
  */
 @Composable
-fun Modifier.liquidGlass(shape: Shape = RectangleShape): Modifier {
+fun Modifier.liquidGlass(shape: Shape = RectangleShape, tint: Color = Color.Transparent): Modifier {
     if (!supportsGlass) return this
     val surface = MaterialTheme.colorScheme.surface
     val fill = Brush.verticalGradient(
@@ -73,7 +73,10 @@ fun Modifier.liquidGlass(shape: Shape = RectangleShape): Modifier {
     )
     return this
         .clip(shape)
-        .drawBehind { drawRect(fill) }
+        .drawBehind {
+            drawRect(fill)
+            if (tint.alpha > 0f) drawRect(tint.copy(alpha = 0.22f))
+        }
         .drawWithContent {
             drawContent()
             val hair = 1.dp.toPx()
