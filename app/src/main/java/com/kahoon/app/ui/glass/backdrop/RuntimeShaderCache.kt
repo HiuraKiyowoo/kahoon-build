@@ -9,12 +9,17 @@
  */
 package com.kahoon.app.ui.glass.backdrop
 
+import android.annotation.SuppressLint
+
 
 sealed interface RuntimeShaderCache {
 
     fun obtainRuntimeShader(key: String, string: String): RuntimeShader
 }
 
+// RuntimeShader exists from API 33. Every call site is gated at runtime by
+// isRuntimeShaderSupported(); lint cannot see that through the interface.
+@SuppressLint("NewApi")
 internal class RuntimeShaderCacheImpl : RuntimeShaderCache {
 
     private val runtimeShaders = mutableMapOf<String, RuntimeShader>()
