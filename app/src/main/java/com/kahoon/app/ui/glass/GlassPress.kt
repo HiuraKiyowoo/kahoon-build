@@ -38,6 +38,7 @@ import androidx.compose.ui.util.fastFirstOrNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.floor
 import kotlin.math.roundToInt
 
 /** The puck's pressed scale: the reference's 78/56 — a ~39% swell under the finger. */
@@ -129,9 +130,11 @@ internal class GlassPress(
             onEnd = { upPosition, wasCancelled ->
                 val tapped = !wasCancelled && travelled < TapSlopPx
                 if (tapped) {
-                    val index = (upPosition.x / pxPerTab.coerceAtLeast(1f))
-                        .roundToInt()
-                        .coerceIn(range.start.roundToInt(), range.endInclusive.roundToInt())
+                    // Floor, not round: cell centres sit at (i + 0.5) * slot, so rounding
+                    // maps every tap to the NEXT tab (Jelajah -> Jadwal).
+                    val index = floor(upPosition.x / pxPerTab.coerceAtLeast(1f))
+                        .toInt()
+                        .coerceIn(range.start.toInt(), range.endInclusive.toInt())
                     onTap?.invoke(index)
                 }
                 release(animateTravel = !tapped)
