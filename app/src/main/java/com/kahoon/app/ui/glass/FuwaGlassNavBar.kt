@@ -181,18 +181,10 @@ private fun NavPill(
             // 0 — the shell. It deforms with the finger; the glyph row below does
             // not. Applying the transform BEFORE the recording means both the
             // on-screen glass and the puck's surface sample share it.
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .graphicsLayer(
-                        elasticStretchLayer(
-                            progress = { press.pressProgress },
-                            offset = { press.finger },
-                            magnitude = 2f,
-                        ),
-                    )
-                    .layerBackdrop(surfaceBackdrop),
-            ) {
+            // The shell does NOT deform. Only the selection pill swells under the finger
+            // (see the pressGrow on the puck): a growing capsule also scales the glyphs and
+            // drags the whole bar with the finger, which reads as the bar coming loose.
+            Box(Modifier.fillMaxSize().layerBackdrop(surfaceBackdrop)) {
                 if (backdrop != null) {
                     GlassSurface(
                         backdrop = backdrop,
@@ -229,15 +221,6 @@ private fun NavPill(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
-                                .graphicsLayer {
-                                    // Every cell grows with the press, not just the
-                                    // selected one — the whole row leans in toward the
-                                    // finger. Glyphs are not backdrop, so a layer
-                                    // scale is safe here.
-                                    val scale = 1f + 0.2f * press.pressProgress
-                                    scaleX = scale
-                                    scaleY = scale
-                                }
                                 .semantics {
                                     role = Role.Tab
                                     selected = index == selectedIndex
@@ -274,14 +257,7 @@ private fun NavPill(
                         tint = glyph,
                         modifier = Modifier
                             .weight(1f)
-                            .fillMaxHeight()
-                            .graphicsLayer {
-                                // Match the visible row's zoom exactly, so the
-                                // refracted glyph sits under the one you can see.
-                                val scale = 1f + 0.2f * press.pressProgress
-                                scaleX = scale
-                                scaleY = scale
-                            },
+                            .fillMaxHeight(),
                     )
                 }
             }

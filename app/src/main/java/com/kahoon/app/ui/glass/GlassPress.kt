@@ -172,17 +172,18 @@ internal class GlassPress(
         drawContent()
     }
 
-    /** Programmatic move (selection changed elsewhere): press, travel, deflate. */
+    /**
+     * Programmatic move (selection changed elsewhere, swipe, tap): the puck
+     * GLIDES. It must not fake a press on the way — inflating the pill and
+     * lighting its lens on every tab switch reads as the bar twitching, not as
+     * the user touching it.
+     */
     fun animateToValue(target: Float) {
         val coerced = target.coerceIn(range)
         // Already there, or already heading there: a second animateTo on the same
         // Animatable would cancel the first and read as a stutter.
         if (valueAnim.value == coerced || valueAnim.targetValue == coerced) return
-        scope.launch {
-            launch { pressAnim.animateTo(1f, pressSpec) }
-            valueAnim.animateTo(coerced, valueSpec)
-            launch { pressAnim.animateTo(0f, pressSpec) }
-        }
+        scope.launch { valueAnim.animateTo(coerced, valueSpec) }
     }
 
     private fun release(animateTravel: Boolean) {

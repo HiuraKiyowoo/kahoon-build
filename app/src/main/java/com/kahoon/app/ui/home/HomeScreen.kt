@@ -2,7 +2,6 @@ package com.kahoon.app.ui.home
 
 import com.kahoon.app.R
 import com.kahoon.app.ui.components.LiveDot
-import com.kahoon.app.ui.components.HeroCardShape
 import com.kahoon.app.ui.components.ListCardShape
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -34,7 +33,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -86,7 +84,6 @@ import com.kahoon.app.ui.components.Pill
 import com.kahoon.app.ui.components.TagChip
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.offset
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
@@ -108,6 +105,7 @@ import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import com.kahoon.app.ui.source.SourceSwitchState
 import com.kahoon.app.ui.source.SourceSwitchSlot
 import com.kahoon.app.ui.source.SourceHomeScreen
@@ -311,7 +309,9 @@ private fun HomeScreen(
 
     // The bar turns tonal once the hero card has mostly slid underneath it.
     val density = LocalDensity.current
-    val solidThresholdPx = with(density) { (heroCardHeightDp(density.fontScale) * 0.6f).dp.toPx() }
+    val solidThresholdPx = with(density) {
+        (heroBleedHeightDp(density.fontScale, LocalConfiguration.current.screenHeightDp) * 0.55f).dp.toPx()
+    }
     val solid by remember(solidThresholdPx) {
         derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > solidThresholdPx }
     }
@@ -323,9 +323,10 @@ private fun HomeScreen(
                 Crossfade(heroLoading, animationSpec = tween(Motion.Medium), label = "hero") { loading ->
                     if (loading) {
                         SkeletonBox(
-                            Modifier.padding(top = heroClearance()).padding(horizontal = 20.dp)
-                                .fillMaxWidth().height(heroCardHeightDp(LocalDensity.current.fontScale).dp),
-                            shape = HeroCardShape,
+                            Modifier.fillMaxWidth().height(
+                                heroBleedHeightDp(LocalDensity.current.fontScale, LocalConfiguration.current.screenHeightDp).dp,
+                            ),
+                            shape = RoundedCornerShape(0.dp),
                         )
                     } else if (state.hero.isNotEmpty()) {
                         HeroPager(state.hero, favoriteIds, onToggleFavorite) { onAnimeClick(it, "home-hero") }
@@ -483,6 +484,7 @@ private fun HomeScreen(
             syncing = feed.syncing,
             onSearch = onSearch,
             onSettings = onSettings,
+            overImage = true,
         )
     }
 
@@ -490,10 +492,6 @@ private fun HomeScreen(
         UpdateSheet(update, install, onInstall = onInstallUpdate, onDismiss = { showUpdateSheet = false })
     }
 }
-
-/** Status bar + the floating top bar (56dp) + 8dp of breathing room above the hero card. */
-@Composable
-private fun heroClearance(): Dp = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 64.dp
 
 /** Tonal update banner: a primaryContainer card, whole card taps through to the release notes. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -706,12 +704,22 @@ private fun Section(
 
 /** Floating M3 top bar: transparent over the surface at rest, tonal surfaceContainer once scrolled. */
 @Composable
-fun HomeTopBar(solid: Boolean, syncing: Boolean, onSearch: () -> Unit, onSettings: () -> Unit) {
+fun HomeTopBar(
+    solid: Boolean,
+    syncing: Boolean,
+    onSearch: () -> Unit,
+    onSettings: () -> Unit,
+    /** True when a full-bleed hero sits behind the bar, so its glyphs must be light on the artwork. */
+    overImage: Boolean = false,
+) {
     val bg by animateColorAsState(
         if (solid) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent,
         tween(Motion.Medium, easing = Motion.Emphasized),
         label = "topbarBg",
     )
+    // Over artwork the glyphs go white with a soft shadow; once the bar solidifies they return to the theme.
+    val floating = overImage && !solid
+    val glyph = if (floating) Color.White else MaterialTheme.colorScheme.onSurface
     Column(Modifier.background(bg)) {
         Row(
             Modifier
@@ -720,10 +728,10 @@ fun HomeTopBar(solid: Boolean, syncing: Boolean, onSearch: () -> Unit, onSetting
                 .padding(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Wordmark()
+            Wordmark(onDark = floating)
             Spacer(Modifier.weight(1f))
-            IconWithTooltip(stringResource(R.string.browse_search), Icons.Rounded.Search, onSearch, tint = MaterialTheme.colorScheme.onSurface)
-            IconWithTooltip(stringResource(R.string.browse_settings), Icons.Rounded.Settings, onSettings, tint = MaterialTheme.colorScheme.onSurface)
+            IconWithTooltip(stringResource(R.string.browse_search), Icons.Rounded.Search, onSearch, tint = glyph)
+            IconWithTooltip(stringResource(R.string.browse_settings), Icons.Rounded.Settings, onSettings, tint = glyph)
         }
         RefreshHairline(syncing)
     }
@@ -843,7 +851,11 @@ private fun WideCardRow(items: List<Anime>, onClick: (Anime) -> Unit) {
     }
 }
 
-/** Featured carousel: large rounded tonal cards that peek past the edges, auto-advancing every 6s. */
+/**
+ * Featured hero: the artwork runs edge to edge behind the status bar, a scrim carries the
+ * title and actions, and the page colour takes over at the bottom so it melts into the feed.
+ * Auto-advances every 6s; the dots double as the position indicator.
+ */
 @Composable
 fun HeroPager(items: List<Anime>, favoriteIds: Set<String>, onToggleFavorite: (Anime) -> Unit, onOpen: (Anime) -> Unit) {
     val pager = rememberPagerState { items.size }
@@ -853,148 +865,160 @@ fun HeroPager(items: List<Anime>, favoriteIds: Set<String>, onToggleFavorite: (A
             if (!pager.isScrollInProgress) pager.animateScrollToPage((pager.currentPage + 1) % items.size)
         }
     }
-    Column(Modifier.padding(top = heroClearance())) {
+    val screenHeight = LocalConfiguration.current.screenHeightDp
+    val height = heroBleedHeightDp(LocalDensity.current.fontScale, screenHeight).dp
+    Box(Modifier.fillMaxWidth().height(height)) {
         HorizontalPager(
             state = pager,
-            modifier = Modifier.fillMaxWidth().height(heroCardHeightDp(LocalDensity.current.fontScale).dp),
-            contentPadding = PaddingValues(horizontal = 20.dp),
-            pageSpacing = 12.dp,
+            modifier = Modifier.fillMaxSize(),
             beyondViewportPageCount = 1,
         ) { page ->
-            HeroCard(items[page], page, favoriteIds, onToggleFavorite, onOpen)
-        }
-        Row(
-            Modifier.align(Alignment.CenterHorizontally).padding(top = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            repeat(items.size) { i ->
-                val selected = pager.currentPage == i
-                val w by animateDpAsState(
-                    if (selected) 20.dp else 6.dp,
-                    spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow),
-                    label = "dot",
-                )
-                Box(
-                    Modifier
-                        .height(6.dp)
-                        .width(w)
-                        .clip(CircleShape)
-                        .background(
-                            if (selected) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.outlineVariant,
-                        ),
-                )
-            }
+            HeroSlide(
+                anime = items[page],
+                page = page,
+                pageCount = items.size,
+                currentPage = pager.currentPage,
+                favorite = items[page].id in favoriteIds,
+                onToggleFavorite = onToggleFavorite,
+                onOpen = onOpen,
+            )
         }
     }
 }
 
-/** One hero card: blurred artwork under a tonal scrim, portrait poster + emphasized title + pill metadata + actions. */
+/**
+ * One hero page. The artwork is the backdrop itself — no inset card, no separate poster — so the
+ * top of Beranda reads as a poster wall rather than a carousel of tiles.
+ */
 @Composable
-private fun HeroCard(
+private fun HeroSlide(
     anime: Anime,
     page: Int,
-    favoriteIds: Set<String>,
+    pageCount: Int,
+    currentPage: Int,
+    favorite: Boolean,
     onToggleFavorite: (Anime) -> Unit,
     onOpen: (Anime) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val container = colors.surfaceContainerLow
     val press = remember { MutableInteractionSource() }
-    Surface(
-        color = container,
-        shape = HeroCardShape,
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        Box(Modifier.fillMaxSize()) {
-            AmbientBackdrop(anime.poster, Modifier.fillMaxSize())
-            // Tonal scrim: artwork up top, the text block sits on the surface tone below it.
-            Box(
-                Modifier.fillMaxSize().background(
-                    Brush.verticalGradient(
-                        0f to colors.scrim.copy(alpha = 0.35f),
-                        0.25f to container.copy(alpha = 0.92f),
-                        0.6f to container,
-                        1f to container,
-                    ),
+    val res = LocalContext.current.resources
+    Box(Modifier.fillMaxSize()) {
+        NetImage(
+            anime.backdrop,
+            Modifier
+                .fillMaxSize()
+                .pressScale(press)
+                // No shared key: the hero shows the wide cover, the detail header shows the portrait
+                // poster — morphing one into the other reads as the artwork changing, not moving.
+                .clickable(interactionSource = press, indication = null) { onOpen(anime) },
+            anime.title,
+        )
+        // Dark enough at the top for the status bar and the floating top bar, dark behind the
+        // text in BOTH themes (white type over artwork), then the page colour at the very bottom.
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    0f to Color.Black.copy(alpha = 0.42f),
+                    0.26f to Color.Transparent,
+                    0.52f to ImageScrim.copy(alpha = 0.55f),
+                    0.84f to ImageScrim.copy(alpha = 0.94f),
+                    1f to colors.background,
                 ),
-            )
-            Row(
-                Modifier.fillMaxSize().padding(16.dp),
-                verticalAlignment = Alignment.Bottom,
-            ) {
-                // Same size and shape as the detail header poster, so the shared flight lands cleanly.
-                NetImage(
-                    anime.poster,
-                    Modifier
-                        .width(116.dp)
-                        .aspectRatio(2f / 3f)
-                        .pressScale(press)
-                        .sharedKey(sharedPosterKey(anime.id, "home-hero"))
-                        .shadow(16.dp, MaterialTheme.shapes.medium)
-                        .clip(MaterialTheme.shapes.medium)
-                        .clickable(interactionSource = press, indication = null) { onOpen(anime) },
-                    anime.title,
+            ),
+        )
+        Column(
+            Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 14.dp),
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Pill(
+                    stringResource(R.string.browse_hero_rank, page + 1),
+                    container = colors.primary,
+                    content = colors.onPrimary,
                 )
-                Column(Modifier.weight(1f).padding(start = 16.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Pill(
-                            stringResource(R.string.browse_hero_rank, page + 1),
-                            container = colors.primary,
-                            content = colors.onPrimary,
+                val kind = listOf(
+                    anime.type.takeIf { it.isNotBlank() }?.let { typeLabel(res, it) }.orEmpty(),
+                    anime.displayYear,
+                ).filter { it.isNotBlank() }.joinToString(" · ")
+                if (kind.isNotBlank()) {
+                    Pill(kind, container = Color.White.copy(alpha = 0.18f), content = Color.White)
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(
+                anime.title,
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.ExtraBold,
+                color = Color.White,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                anime.genres.take(3).joinToString(" · ").ifBlank {
+                    stringResource(R.string.browse_views, compactNumber(res, anime.views))
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color.White.copy(alpha = 0.86f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(16.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Button(
+                    onClick = { onOpen(anime) },
+                    modifier = Modifier.weight(1f).heightIn(min = 50.dp),
+                    shape = CircleShape,
+                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+                ) {
+                    Icon(Icons.Rounded.PlayArrow, null, Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.browse_watch), style = MaterialTheme.typography.labelLarge)
+                }
+                Spacer(Modifier.width(8.dp))
+                // Kept from the old card: the hero is the fastest way to save a title.
+                FilledTonalIconButton(
+                    onClick = { onToggleFavorite(anime) },
+                    modifier = Modifier.size(50.dp),
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = Color.White.copy(alpha = if (favorite) 0.30f else 0.16f),
+                        contentColor = Color.White,
+                    ),
+                ) {
+                    Icon(
+                        if (favorite) Icons.Rounded.Check else Icons.Rounded.Add,
+                        if (favorite) stringResource(R.string.browse_remove_from_library)
+                        else stringResource(R.string.browse_add_to_library),
+                    )
+                }
+            }
+            if (pageCount > 1) {
+                Spacer(Modifier.height(14.dp))
+                Row(
+                    Modifier.align(Alignment.CenterHorizontally),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    repeat(pageCount) { i ->
+                        val selected = currentPage == i
+                        val w by animateDpAsState(
+                            if (selected) 20.dp else 6.dp,
+                            spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow),
+                            label = "dot",
                         )
-                        val kind = listOf(anime.type.takeIf { it.isNotBlank() }?.let { typeLabel(LocalContext.current.resources, it) }.orEmpty(), anime.displayYear).filter { it.isNotBlank() }.joinToString(" · ")
-                        if (kind.isNotBlank()) {
-                            Pill(kind, Modifier.weight(1f, fill = false))
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        anime.title,
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = colors.onSurface,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        listOf(stringResource(R.string.browse_views, compactNumber(LocalContext.current.resources, anime.views))).plus(anime.genres.take(2)).joinToString(" · "),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Button(
-                            onClick = { onOpen(anime) },
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                            shape = CircleShape,
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                        ) {
-                            Icon(Icons.Rounded.PlayArrow, null, Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(stringResource(R.string.browse_watch), style = MaterialTheme.typography.labelLarge)
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        val favorite = anime.id in favoriteIds
-                        FilledTonalIconButton(
-                            onClick = { onToggleFavorite(anime) },
-                            modifier = Modifier.size(48.dp),
-                            colors = if (favorite) {
-                                IconButtonDefaults.filledTonalIconButtonColors(
-                                    containerColor = colors.primaryContainer,
-                                    contentColor = colors.onPrimaryContainer,
-                                )
-                            } else {
-                                IconButtonDefaults.filledTonalIconButtonColors()
-                            },
-                        ) {
-                            Icon(
-                                if (favorite) Icons.Rounded.Check else Icons.Rounded.Add,
-                                if (favorite) stringResource(R.string.browse_remove_from_library) else stringResource(R.string.browse_add_to_library),
-                            )
-                        }
+                        Box(
+                            Modifier
+                                .height(6.dp)
+                                .width(w)
+                                .clip(CircleShape)
+                                .background(
+                                    if (selected) colors.primary
+                                    else Color.White.copy(alpha = 0.35f),
+                                ),
+                        )
                     }
                 }
             }
