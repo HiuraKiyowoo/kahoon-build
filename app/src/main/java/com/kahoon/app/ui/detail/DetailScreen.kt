@@ -261,8 +261,10 @@ private fun DetailScreen(
     val lists by vm.lists.collectAsStateWithLifecycle()
     val listMemberships by vm.listMemberships.collectAsStateWithLifecycle()
     val resume = remember(progress) { progress.values.maxByOrNull { it.updatedAt } }
-    // The page is recorded once; the header bar and its chips sample it, so they sit on real content.
+    // The page is recorded once; the header bar samples it, so it sits on real content.
+    // Below Android 12 the engine cannot filter, so the header keeps its solid fallback instead.
     val glassBackdrop = rememberLayerBackdrop()
+    val glassEnabled = isRenderEffectSupported()
     // A dark colour from the poster for the header wash and the play button; null keeps the app's own colours.
     val context = LocalContext.current
     var seed by remember { mutableStateOf<Color?>(null) }
@@ -302,7 +304,7 @@ private fun DetailScreen(
             modifier = Modifier
                 .fillMaxHeight()
                 .readableWidth()
-                .then(if (isRenderEffectSupported()) Modifier.layerBackdrop(glassBackdrop) else Modifier),
+                .then(if (glassEnabled) Modifier.layerBackdrop(glassBackdrop) else Modifier),
         ) {
             // Once the header is scrolled away, closing just fades instead of flying a poster in from off-screen.
             item(key = "header") {
@@ -597,7 +599,7 @@ private fun DetailScreen(
         val solid by remember {
             derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 520 }
         }
-        DetailTopBar(solid, anime?.title.orEmpty(), onBack, glassBackdrop)
+        DetailTopBar(solid, anime?.title.orEmpty(), onBack, glassBackdrop.takeIf { glassEnabled })
     }
 
     if (collectionDialog) {
@@ -1134,21 +1136,30 @@ private fun EpisodeSkeleton() {
 }
 
 @Composable
-private fun DetailTopBar(solid: Boolean, title: String, onBack: () -> Unit, backdrop: Backdrop) {
+private fun DetailTopBar(solid: Boolean, title: String, onBack: () -> Unit, backdrop: Backdrop?) {
     Box(Modifier.fillMaxWidth()) {
         // Once the poster is gone the bar becomes a real glass strip over the episode list. Before
         // that it stays clear and only the back button carries glass, so the artwork is never dulled.
         if (solid) {
-            val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-            GlassSurface(
-                backdrop = backdrop,
-                shape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp),
-                blur = 16.dp,
-                lensHeight = 20.dp,
-                lensAmount = 24.dp,
-                lift = if (dark) 0.40f else 0.66f,
-                modifier = Modifier.matchParentSize(),
-            ) {}
+            if (backdrop != null) {
+                val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+                GlassSurface(
+                    backdrop = backdrop,
+                    shape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp),
+                    blur = 16.dp,
+                    lensHeight = 20.dp,
+                    lensAmount = 24.dp,
+                    lift = if (dark) 0.40f else 0.66f,
+                    modifier = Modifier.matchParentSize(),
+                ) {}
+            } else {
+                // No effect engine: an opaque strip, so the back icon never floats over raw text.
+                Box(
+                    Modifier
+                        .matchParentSize()
+                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)),
+                )
+            }
         }
         Row(
             Modifier
@@ -1161,8 +1172,16 @@ private fun DetailTopBar(solid: Boolean, title: String, onBack: () -> Unit, back
                 IconButton(onClick = onBack) {
                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.watch_back))
                 }
-            } else {
+            } else if (backdrop != null) {
                 GlassBackButton(backdrop, onBack)
+            } else {
+                IconButton(
+                    onClick = onBack,
+                    colors = IconButtonDefaults.iconButtonColors(
+                        containerColor = Color.Black.copy(alpha = 0.4f),
+                        contentColor = Color.White,
+                    ),
+                ) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.watch_back)) }
             }
             AnimatedVisibility(solid, enter = fadeIn(), exit = fadeOut()) {
                 Text(
