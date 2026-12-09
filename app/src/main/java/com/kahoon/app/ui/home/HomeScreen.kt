@@ -5,7 +5,22 @@ import com.kahoon.app.ui.components.LiveDot
 import com.kahoon.app.ui.components.ListCardShape
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
+import kotlin.math.ceil
 import com.kahoon.app.util.typeLabel
+import com.kahoon.app.util.episodeShortLabel
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.activity.result.contract.ActivityResultContracts
@@ -336,6 +351,25 @@ private fun HomeScreen(
                 }
             }
 
+            // Quick Summary (Omnime-style): two compact cards right under the hero. Left jumps back into
+            // the episode in progress, right into today's schedule. Only real fields — the continue row
+            // carries its own progress, the schedule card counts feed.today.
+            val quickContinue = state.continueItems.firstOrNull() as? HomeContinue.Anime
+            val quickFallback = state.hero.firstOrNull()
+            if (quickContinue != null || quickFallback != null || feed.today.isNotEmpty()) {
+                item(key = "quickSummary") {
+                    QuickSummaryRow(
+                        entry = quickContinue?.entry,
+                        fallback = quickFallback,
+                        today = feed.today,
+                        todayLabel = todayLabel,
+                        onContinue = { quickContinue?.let { onContinue(it.entry) } },
+                        onStart = { quickFallback?.let { onAnimeClick(it, "home-quick") } },
+                        onSchedule = onSchedule,
+                    )
+                }
+            }
+
             // Below the hero, not under the status bar where the edge-to-edge hero starts.
             if (update != null) {
                 item(key = "updateBanner") {
@@ -427,8 +461,7 @@ private fun HomeScreen(
                         stringResource(R.string.browse_home_hot),
                         subtitle = stringResource(R.string.browse_home_hot_subtitle),
                     ) {
-                        WideCardRow(feed.hot) { onAnimeClick(it, "home-hot") }
-                    }
+                        TicketRow(feed.hot) { onAnimeClick(it, "home-hot") }                    }
                 }
             }
 
@@ -687,6 +720,357 @@ private fun UpdateSheet(info: UpdateRepository.UpdateInfo, install: HomeViewMode
     }
 }
 
+/**
+ * Omnime-style Quick Summary: two compact cards just under the hero — resume the episode in progress,
+ * or open today's schedule. The left card falls back to the first hero title when nothing is in
+ * progress. Layout mirrors the reference: 76dp card, 58dp flush poster with a 64dp gradient veil,
+ * overline 9.5sp, one-line title.
+ */
+@Composable
+private fun QuickSummaryRow(
+    entry: WatchHistoryEntity?,
+    fallback: Anime?,
+    today: List<Anime>,
+    todayLabel: String,
+    onContinue: () -> Unit,
+    onStart: () -> Unit,
+    onSchedule: () -> Unit,
+) {
+    val res = LocalContext.current.resources
+    val firstSched = today.firstOrNull()
+
+    val leftPoster = entry?.let { it.animePoster.ifBlank { it.animeCover } } ?: fallback?.poster.orEmpty()
+    val leftOverline = if (entry != null) {
+        res.getString(R.string.browse_quick_continue, episodeShortLabel(entry.episodeNumber))
+    } else {
+        res.getString(R.string.browse_quick_start)
+    }
+    val leftTitle = entry?.animeTitle ?: fallback?.title ?: res.getString(R.string.browse_quick_start_title)
+
+    Row(
+        Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        QuickSummaryCard(
+            poster = leftPoster,
+            overline = leftOverline,
+            title = leftTitle,
+            onClick = if (entry != null) onContinue else onStart,
+            modifier = Modifier.weight(1f),
+        ) {
+            if (entry != null && entry.durationMs > 0) {
+                val remainingMin = ceil((entry.durationMs - entry.positionMs).coerceAtLeast(0L) / 60_000.0).toInt()
+                val timeText = when {
+                    remainingMin > 0 -> res.getString(R.string.browse_quick_remaining, remainingMin)
+                    else -> res.getString(R.string.browse_quick_finished)
+                }
+                QuickProgressFooter(entry.progress, timeText)
+            } else {
+                Text(
+                    if (entry != null) res.getString(R.string.browse_quick_resume)
+                    else fallback?.let { res.getString(R.string.browse_quick_start_hint, typeLabel(res, it.type)) }
+                        ?: res.getString(R.string.browse_quick_no_history),
+                    fontSize = 10.5.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+
+        QuickSummaryCard(
+            poster = firstSched?.poster.orEmpty(),
+            overline = res.getString(R.string.browse_quick_schedule_overline, todayLabel, today.size),
+            title = res.getString(R.string.browse_quick_jadwal),
+            onClick = onSchedule,
+            modifier = Modifier.weight(1f),
+        ) {
+            val sub = firstSched?.let { a ->
+                listOfNotNull(
+                    a.title,
+                    a.nextAirTime.takeIf { it.isNotBlank() }?.let { airTime(it) },
+                ).joinToString(" · ") + " ›"
+            } ?: res.getString(R.string.browse_quick_schedule_more)
+            Text(
+                sub,
+                fontSize = 10.5.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun QuickSummaryCard(
+    poster: String,
+    overline: String,
+    title: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    footer: @Composable () -> Unit,
+) {
+    val shape = RoundedCornerShape(16.dp)
+    val card = MaterialTheme.colorScheme.surfaceContainerHigh
+    Box(
+        modifier
+            .height(76.dp)
+            .clip(shape)
+            .background(card)
+            .border(1.dp, Color.White.copy(alpha = 0.09f), shape)
+            .clickable(onClick = onClick)
+            .semantics(mergeDescendants = true) { contentDescription = title },
+    ) {
+        if (poster.isNotBlank()) {
+            NetImage(poster, Modifier.fillMaxHeight().width(58.dp), null)
+        }
+        // Veil so the text never sits on a busy poster edge (reference fades over 64dp to the card colour).
+        Box(
+            Modifier.fillMaxHeight().width(64.dp).background(
+                Brush.horizontalGradient(
+                    0f to card.copy(alpha = 0f),
+                    0.45f to card.copy(alpha = 0.52f),
+                    0.80f to card.copy(alpha = 0.94f),
+                    1f to card,
+                ),
+            ),
+        )
+        Column(
+            Modifier.fillMaxSize().padding(start = 56.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                overline,
+                fontSize = 9.5.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.25.sp,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(3.dp))
+            Text(title, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(5.dp))
+            footer()
+        }
+    }
+}
+
+@Composable
+private fun QuickProgressFooter(progress: Float, timeText: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f).height(4.dp).clip(CircleShape).background(Color(0xFF22283C))) {
+            Box(
+                Modifier
+                    .fillMaxWidth(progress.coerceIn(0.04f, 1f))
+                    .fillMaxHeight()
+                    .background(MaterialTheme.colorScheme.primary),
+            )
+        }
+        Spacer(Modifier.width(6.dp))
+        Text(
+            timeText,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+        )
+    }
+}
+
+/**
+ * "Sedang Hangat" as cinema tickets (Omnime's trending rail): a card notched at the poster seam, a
+ * rank badge, title/meta/synopsis, a "Trending #n" watermark and a metrics strip. Metrics use only
+ * fields the backend ships — Penonton = views, Favorit = favorites, Rilis = premiere year (the
+ * reference's Skor needs a rating field Kahoon's API does not have).
+ */
+@Composable
+private fun TicketRow(items: List<Anime>, onClick: (Anime) -> Unit) {
+    val screenW = LocalConfiguration.current.screenWidthDp
+    val width = (screenW - 52).coerceIn(288, 358).dp
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 20.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        itemsIndexed(items, key = { _, a -> a.id }) { index, anime ->
+            TicketCard(anime, index + 1, width, onClick)
+        }
+    }
+}
+
+@Composable
+private fun TicketCard(anime: Anime, rank: Int, width: Dp, onClick: (Anime) -> Unit) {
+    val res = LocalContext.current.resources
+    val posterW = width * 0.38f
+    val shape = remember(width) { TicketShape(20.dp, posterW, 10.dp) }
+    val card = MaterialTheme.colorScheme.surfaceContainerHigh
+    Box(
+        Modifier
+            .width(width)
+            .height(216.dp)
+            .clip(shape)
+            .background(card)
+            .border(1.dp, Color.White.copy(alpha = 0.09f), shape)
+            .clickable { onClick(anime) }
+            .semantics(mergeDescendants = true) { contentDescription = anime.title },
+    ) {
+        NetImage(anime.poster.ifBlank { anime.cover }, Modifier.fillMaxHeight().width(posterW), null)
+
+        // Perforation at the seam: a dark backing line with a white dashed line on top.
+        Canvas(Modifier.fillMaxSize()) {
+            val x = posterW.toPx()
+            val top = 13.dp.toPx()
+            val bottom = size.height - 13.dp.toPx()
+            drawLine(Color(0xFF080A10).copy(alpha = 0.32f), Offset(x, top), Offset(x, bottom), strokeWidth = 2.dp.toPx())
+            drawLine(
+                Color.White.copy(alpha = 0.32f),
+                Offset(x, top),
+                Offset(x, bottom),
+                strokeWidth = 1.5.dp.toPx(),
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.5.dp.toPx(), 4.dp.toPx())),
+            )
+        }
+
+        Box(
+            Modifier
+                .align(Alignment.TopStart)
+                .padding(10.dp)
+                .size(30.dp)
+                .clip(CircleShape)
+                .background(if (rank == 1) Color(0xFFFBBF24) else Color(0xFFE6EEFA)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("$rank", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF090B11))
+        }
+
+        Column(
+            Modifier.fillMaxSize().padding(start = posterW + 15.dp, end = 14.dp, top = 13.dp, bottom = 12.dp),
+        ) {
+            Text(
+                anime.title,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.25).sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(3.dp))
+            Text(
+                listOfNotNull(
+                    typeLabel(res, anime.type).takeIf { it.isNotBlank() },
+                    anime.genres.take(2).takeIf { it.isNotEmpty() }?.joinToString(" · "),
+                ).joinToString(" · "),
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(5.dp))
+            Text(
+                anime.synopsis,
+                fontSize = 11.5.sp,
+                lineHeight = 15.4.sp,
+                color = Color(0xFFB8C0D0),
+                maxLines = 4,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                res.getString(R.string.browse_hot_rank, rank),
+                fontSize = 20.5.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.1.sp,
+                color = Color(0xFF384055),
+                maxLines = 1,
+            )
+            Spacer(Modifier.height(6.dp))
+            Canvas(Modifier.fillMaxWidth().height(1.dp)) {
+                drawLine(
+                    Color.White.copy(alpha = 0.22f),
+                    Offset(0f, 0f),
+                    Offset(size.width, 0f),
+                    strokeWidth = 1.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx())),
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            Row(Modifier.fillMaxWidth()) {
+                TicketMetric(
+                    res.getString(R.string.browse_hot_audience),
+                    compactNumber(res, anime.views),
+                    MaterialTheme.colorScheme.onSurface,
+                    Modifier.weight(38f),
+                )
+                TicketMetric(
+                    res.getString(R.string.browse_hot_favorite),
+                    compactNumber(res, anime.favorites),
+                    Color(0xFF38D39F),
+                    Modifier.weight(34f),
+                )
+                TicketMetric(
+                    res.getString(R.string.browse_hot_release),
+                    anime.displayYear,
+                    Color(0xFFFBBF24),
+                    Modifier.weight(28f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TicketMetric(label: String, value: String, color: Color, modifier: Modifier) {
+    Column(modifier) {
+        Text(
+            label,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(value, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/**
+ * Cinema-ticket outline: a rounded rectangle with a semicircular notch cut into the top and bottom
+ * edges at [notchX] (the poster seam), matching the reference's `_buildCinemaTicketPath`.
+ */
+private class TicketShape(
+    private val corner: Dp,
+    private val notchX: Dp,
+    private val notchRadius: Dp,
+) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val r = with(density) { corner.toPx() }.coerceAtMost(size.minDimension / 2f)
+        val nr = with(density) { notchRadius.toPx() }
+        val nx = with(density) { notchX.toPx() }.coerceIn(r + nr + 2f, size.width - r - nr - 2f)
+        val w = size.width
+        val h = size.height
+        val path = Path().apply {
+            moveTo(r, 0f)
+            lineTo(nx - nr, 0f)
+            arcTo(Rect(nx - nr, -nr, nx + nr, nr), 180f, -180f, false)
+            lineTo(w - r, 0f)
+            arcTo(Rect(w - 2 * r, 0f, w, 2 * r), -90f, 90f, false)
+            lineTo(w, h - r)
+            arcTo(Rect(w - 2 * r, h - 2 * r, w, h), 0f, 90f, false)
+            lineTo(nx + nr, h)
+            arcTo(Rect(nx - nr, h - nr, nx + nr, h + nr), 0f, -180f, false)
+            lineTo(r, h)
+            arcTo(Rect(0f, h - 2 * r, 2 * r, h), 90f, 90f, false)
+            lineTo(0f, r)
+            arcTo(Rect(0f, 0f, 2 * r, 2 * r), 180f, 90f, false)
+            close()
+        }
+        return Outline.Generic(path)
+    }
+}
+
 /** One feed section: emphasized shared header, 20dp rhythm between sections, 12dp down to the row. */
 @Composable
 private fun Section(
@@ -903,14 +1287,18 @@ private fun HeroSlide(
     val colors = MaterialTheme.colorScheme
     val press = remember { MutableInteractionSource() }
     val res = LocalContext.current.resources
+    // The hero box is tall (≈0.73), so the 2:3 portrait poster fills it almost exactly and keeps much
+    // more of the artwork than the 16:9 cover, which the crop turns into a blurry close-up. The cover
+    // is only the fallback for titles the backend ships without a portrait poster.
+    val heroArt = anime.poster.ifBlank { anime.cover }
     Box(Modifier.fillMaxSize()) {
         NetImage(
-            anime.backdrop,
+            heroArt,
             Modifier
                 .fillMaxSize()
                 .pressScale(press)
-                // No shared key: the hero shows the wide cover, the detail header shows the portrait
-                // poster — morphing one into the other reads as the artwork changing, not moving.
+                // No shared key: the hero shows the portrait poster, the detail header shows the wide
+                // cover — morphing one into the other reads as the artwork changing, not moving.
                 .clickable(interactionSource = press, indication = null) { onOpen(anime) },
             anime.title,
         )

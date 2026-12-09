@@ -61,4 +61,19 @@
     <string name="browse_home_hot_subtitle">What everyone is watching right now</string>
     <string name="browse_home_for_you">Recommended</string>
     <string name="browse_home_for_you_subtitle">Based on your collection and watching</string>
+    <string name="browse_quick_continue">Continue · %1$s</string>
+    <string name="browse_quick_start">Start · Ep 1</string>
+    <string name="browse_quick_start_title">Start Watching</string>
+    <string name="browse_quick_jadwal">Today's Schedule</string>
+    <string name="browse_quick_schedule_overline">%1$s · %2$d Airing</string>
+    <string name="browse_quick_schedule_more">See full schedule ›</string>
+    <string name="browse_quick_remaining">%1$d min left</string>
+    <string name="browse_quick_finished">Finished</string>
+    <string name="browse_quick_resume">Resume</string>
+    <string name="browse_quick_no_history">Nothing in progress</string>
+    <string name="browse_quick_start_hint">%1$s · Sub Indo ›</string>
+    <string name="browse_hot_rank">Trending #%1$d</string>
+    <string name="browse_hot_audience">Viewers</string>
+    <string name="browse_hot_favorite">Favorites</string>
+    <string name="browse_hot_release">Release</string>
 </resources>

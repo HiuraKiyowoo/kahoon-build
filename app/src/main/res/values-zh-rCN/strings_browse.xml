@@ -61,4 +61,19 @@
     <string name="browse_home_hot_subtitle">大家都在看的内容</string>
     <string name="browse_home_for_you">为你推荐</string>
     <string name="browse_home_for_you_subtitle">根据你的收藏与观看记录</string>
+    <string name="browse_quick_continue">继续 · %1$s</string>
+    <string name="browse_quick_start">开始 · 第1集</string>
+    <string name="browse_quick_start_title">开始观看</string>
+    <string name="browse_quick_jadwal">今日更新</string>
+    <string name="browse_quick_schedule_overline">%1$s · %2$d 部</string>
+    <string name="browse_quick_schedule_more">查看完整日程 ›</string>
+    <string name="browse_quick_remaining">剩 %1$d 分钟</string>
+    <string name="browse_quick_finished">已看完</string>
+    <string name="browse_quick_resume">继续</string>
+    <string name="browse_quick_no_history">暂无观看记录</string>
+    <string name="browse_quick_start_hint">%1$s · 字幕版 ›</string>
+    <string name="browse_hot_rank">热门 #%1$d</string>
+    <string name="browse_hot_audience">观看</string>
+    <string name="browse_hot_favorite">收藏</string>
+    <string name="browse_hot_release">年份</string>
 </resources>

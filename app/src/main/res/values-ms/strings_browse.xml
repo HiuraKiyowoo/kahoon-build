@@ -61,4 +61,19 @@
     <string name="browse_home_hot_subtitle">Pilihan yang sedang ramai ditonton</string>
     <string name="browse_home_for_you">Disyorkan</string>
     <string name="browse_home_for_you_subtitle">Berdasarkan koleksi dan tontonan anda</string>
+    <string name="browse_quick_continue">Sambung · %1$s</string>
+    <string name="browse_quick_start">Mula · Ep 1</string>
+    <string name="browse_quick_start_title">Mula Tonton</string>
+    <string name="browse_quick_jadwal">Jadual Hari Ini</string>
+    <string name="browse_quick_schedule_overline">%1$s · %2$d Tayang</string>
+    <string name="browse_quick_schedule_more">Lihat jadual penuh ›</string>
+    <string name="browse_quick_remaining">%1$d min lagi</string>
+    <string name="browse_quick_finished">Selesai</string>
+    <string name="browse_quick_resume">Sambung</string>
+    <string name="browse_quick_no_history">Tiada tontonan</string>
+    <string name="browse_quick_start_hint">%1$s · Sub Indo ›</string>
+    <string name="browse_hot_rank">Trending #%1$d</string>
+    <string name="browse_hot_audience">Penonton</string>
+    <string name="browse_hot_favorite">Kegemaran</string>
+    <string name="browse_hot_release">Rilis</string>
 </resources>
