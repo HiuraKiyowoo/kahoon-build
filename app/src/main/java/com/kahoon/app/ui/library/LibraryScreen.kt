@@ -113,6 +113,7 @@ import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.DownloadForOffline
 import androidx.compose.material.icons.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import com.kahoon.app.data.LibraryRepository
 import com.kahoon.app.data.CollectionListRepository
 import com.kahoon.app.data.local.CollectionItemEntity
@@ -257,6 +258,7 @@ fun LibraryRoute(
     onStats: () -> Unit,
     onSettings: () -> Unit,
     onMangaClick: (String) -> Unit,
+    onOpenManga: () -> Unit = {},
     onQrSend: () -> Unit = {},
     onQrReceive: () -> Unit = {},
 ) {
@@ -319,10 +321,12 @@ fun LibraryRoute(
                     ),
                 ) { Icon(Icons.Rounded.Delete, stringResource(R.string.mine_delete_selected)) }
             } else {
-                Text(stringResource(R.string.common_tab_library), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+                Text(stringResource(R.string.common_tab_profile), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
                 if (pager.currentPage == 0 && collectionTab == TAB_HISTORY && !history.isNullOrEmpty()) {
                     IconButton(onClick = { confirmClear = true }) { Icon(Icons.Rounded.DeleteSweep, stringResource(R.string.mine_clear_history)) }
                 }
+                // The Manga hub no longer has a tab of its own; this keeps it one tap from the space it belongs to.
+                IconWithTooltip(stringResource(R.string.manga_tab), Icons.AutoMirrored.Rounded.MenuBook, onOpenManga)
                 IconWithTooltip(stringResource(R.string.mine_qr_transfer), Icons.Rounded.QrCode2, { transferChooser = true })
                 IconWithTooltip(stringResource(R.string.mine_settings), Icons.Rounded.Settings, onSettings)
             }

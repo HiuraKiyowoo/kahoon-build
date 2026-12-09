@@ -30,10 +30,12 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import com.kahoon.app.util.loadBitmap
 import com.kahoon.app.ui.components.readableWidth
-import com.kahoon.app.ui.components.frostedStyle
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.hazeEffect
-import dev.chrisbanes.haze.HazeState
+import com.kahoon.app.ui.glass.GlassSpec
+import com.kahoon.app.ui.glass.GlassSurface
+import com.kahoon.app.ui.glass.backdrop.Backdrop
+import com.kahoon.app.ui.glass.backdrop.backdrops.layerBackdrop
+import com.kahoon.app.ui.glass.backdrop.backdrops.rememberLayerBackdrop
+import com.kahoon.app.ui.glass.backdrop.isRenderEffectSupported
 import androidx.palette.graphics.Palette
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -42,6 +44,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
@@ -114,7 +117,6 @@ import com.kahoon.app.ui.components.NewBadge
 import com.kahoon.app.data.meta.AnimeMeta
 import com.kahoon.app.ui.components.TagChip
 import com.kahoon.app.ui.components.liquidGlass
-import com.kahoon.app.ui.components.supportsGlass
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
@@ -259,7 +261,8 @@ private fun DetailScreen(
     val lists by vm.lists.collectAsStateWithLifecycle()
     val listMemberships by vm.listMemberships.collectAsStateWithLifecycle()
     val resume = remember(progress) { progress.values.maxByOrNull { it.updatedAt } }
-    val hazeState = remember { HazeState() }
+    // The page is recorded once; the header bar and its chips sample it, so they sit on real content.
+    val glassBackdrop = rememberLayerBackdrop()
     // A dark colour from the poster for the header wash and the play button; null keeps the app's own colours.
     val context = LocalContext.current
     var seed by remember { mutableStateOf<Color?>(null) }
@@ -296,7 +299,10 @@ private fun DetailScreen(
         LazyColumn(
             state = listState,
             contentPadding = PaddingValues(bottom = 32.dp),
-            modifier = Modifier.fillMaxHeight().readableWidth().hazeSource(hazeState),
+            modifier = Modifier
+                .fillMaxHeight()
+                .readableWidth()
+                .then(if (isRenderEffectSupported()) Modifier.layerBackdrop(glassBackdrop) else Modifier),
         ) {
             // Once the header is scrolled away, closing just fades instead of flying a poster in from off-screen.
             item(key = "header") {
@@ -341,16 +347,14 @@ private fun DetailScreen(
                 ) {
                     val target: Episode? = resume?.let { Episode(it.episodeId, it.episodeNumber, it.episodeTitle, it.episodeThumbnail) }
                         ?: state.firstEpisode
-                    // Android 12+ gets the liquid-glass surface; older phones keep the solid primary
-                    // button and the outlined circles exactly as they are today.
+                    // All four actions share one frosted chip: dense enough to stay readable over
+                    // the flat page, tinted by the poster so it belongs to the title.
                     val actionShape = RoundedCornerShape(14.dp)
-                    val glassSurface = if (supportsGlass) Modifier.liquidGlass(actionShape, tint = MaterialTheme.colorScheme.primary) else Modifier
-                    val chipEdge = if (supportsGlass) glassSurface else Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, actionShape)
-                    val chipColors = if (supportsGlass) {
-                        IconButtonDefaults.filledTonalIconButtonColors(containerColor = Color.Transparent)
-                    } else {
-                        IconButtonDefaults.filledTonalIconButtonColors()
-                    }
+                    val glassSurface = Modifier.liquidGlass(actionShape, tint = tint ?: Color.Transparent)
+                    val chipColors = IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = Color.Transparent,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     Button(
                         // The header backdrop flies into the video area.
                         onClick = {
@@ -361,19 +365,12 @@ private fun DetailScreen(
                         enabled = anime != null && target != null,
                         shape = actionShape,
                         contentPadding = PaddingValues(horizontal = 16.dp),
-                        colors = if (supportsGlass) {
-                            ButtonDefaults.buttonColors(
-                                containerColor = Color.Transparent,
-                                contentColor = MaterialTheme.colorScheme.onSurface,
-                                disabledContainerColor = Color.Transparent,
-                                disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        } else {
-                            tint?.let { t ->
-                                val container = lighten(t.toArgb())
-                                ButtonDefaults.buttonColors(containerColor = Color(container), contentColor = Color(onColorFor(container)))
-                            } ?: ButtonDefaults.buttonColors()
-                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color.Transparent,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            disabledContainerColor = Color.Transparent,
+                            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        ),
                         // min, not fixed: two lines of text at 200% font must not be clipped.
                         modifier = Modifier.weight(1f).heightIn(min = 52.dp).then(glassSurface),
                     ) {
@@ -401,7 +398,7 @@ private fun DetailScreen(
                         onClick = { collectionDialog = true },
                         modifier = Modifier
                             .size(52.dp)
-                            .then(chipEdge),
+                            .then(glassSurface),
                         shape = actionShape,
                         colors = chipColors,
                     ) {
@@ -414,7 +411,7 @@ private fun DetailScreen(
                     Spacer(Modifier.width(8.dp))
                     FilledTonalIconButton(
                         onClick = { notificationDialog = true },
-                        modifier = Modifier.size(52.dp).then(chipEdge),
+                        modifier = Modifier.size(52.dp).then(glassSurface),
                         shape = actionShape,
                         colors = chipColors,
                     ) {
@@ -423,7 +420,7 @@ private fun DetailScreen(
                     Spacer(Modifier.width(8.dp))
                     FilledTonalIconButton(
                         onClick = { addToListDialog = true },
-                        modifier = Modifier.size(52.dp).then(chipEdge),
+                        modifier = Modifier.size(52.dp).then(glassSurface),
                         shape = actionShape,
                         colors = chipColors,
                     ) {
@@ -600,7 +597,7 @@ private fun DetailScreen(
         val solid by remember {
             derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 520 }
         }
-        DetailTopBar(solid, anime?.title.orEmpty(), onBack, hazeState)
+        DetailTopBar(solid, anime?.title.orEmpty(), onBack, glassBackdrop)
     }
 
     if (collectionDialog) {
@@ -1137,31 +1134,70 @@ private fun EpisodeSkeleton() {
 }
 
 @Composable
-private fun DetailTopBar(solid: Boolean, title: String, onBack: () -> Unit, hazeState: HazeState) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            // Frosted once the header has scrolled away; the content stays faintly visible behind it.
-            .then(if (solid) Modifier.hazeEffect(hazeState, frostedStyle()) else Modifier)
-            .statusBarsPadding()
-            .padding(horizontal = 4.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
+private fun DetailTopBar(solid: Boolean, title: String, onBack: () -> Unit, backdrop: Backdrop) {
+    Box(Modifier.fillMaxWidth()) {
+        // Once the poster is gone the bar becomes a real glass strip over the episode list. Before
+        // that it stays clear and only the back button carries glass, so the artwork is never dulled.
+        if (solid) {
+            val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+            GlassSurface(
+                backdrop = backdrop,
+                shape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp),
+                blur = 16.dp,
+                lensHeight = 20.dp,
+                lensAmount = 24.dp,
+                lift = if (dark) 0.40f else 0.66f,
+                modifier = Modifier.matchParentSize(),
+            ) {}
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = 4.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (solid) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.watch_back))
+                }
+            } else {
+                GlassBackButton(backdrop, onBack)
+            }
+            AnimatedVisibility(solid, enter = fadeIn(), exit = fadeOut()) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(start = 8.dp, end = 16.dp),
+                )
+            }
+        }
+    }
+}
+
+/** Glass circle over the poster: the one place on this screen with real content behind the lens. */
+@Composable
+private fun GlassBackButton(backdrop: Backdrop, onBack: () -> Unit) {
+    val noRipple = remember { MutableInteractionSource() }
+    GlassSurface(
+        backdrop = backdrop,
+        shape = CircleShape,
+        blur = GlassSpec.SmallBlur,
+        lensHeight = GlassSpec.SmallLensHeight,
+        lensAmount = GlassSpec.SmallLensAmount,
+        lift = 0.18f,
+        modifier = Modifier.size(44.dp),
     ) {
-        IconButton(
-            onClick = onBack,
-            colors = IconButtonDefaults.iconButtonColors(
-                containerColor = if (solid) Color.Transparent else Color.Black.copy(alpha = 0.4f),
-                contentColor = if (solid) MaterialTheme.colorScheme.onSurface else Color.White,
-            ),
-        ) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.watch_back)) }
-        AnimatedVisibility(solid, enter = fadeIn(), exit = fadeOut()) {
-            Text(
-                title,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 8.dp, end = 16.dp),
-            )
+        Box(
+            Modifier
+                .fillMaxSize()
+                .clip(CircleShape)
+                .clickable(interactionSource = noRipple, indication = null, onClick = onBack),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.watch_back), tint = Color.White)
         }
     }
 }

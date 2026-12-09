@@ -3,8 +3,6 @@ package com.kahoon.app.ui.navigation
 import com.kahoon.app.ui.player.MiniPlayerOverlay
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import com.kahoon.app.ui.manga.MangaTabScreen
 import com.kahoon.app.ui.manga.MangaReaderRoute
 import com.kahoon.app.ui.manga.MangaDetailRoute
@@ -17,13 +15,12 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.expandHorizontally
-import com.kahoon.app.ui.components.frostedStyle
-import com.kahoon.app.ui.components.liquidGlass
-import com.kahoon.app.ui.components.supportsGlass
 import com.kahoon.app.ui.components.LocalNavBarPadding
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.hazeEffect
-import dev.chrisbanes.haze.HazeState
+import com.kahoon.app.ui.glass.FuwaGlassNavBar
+import com.kahoon.app.ui.glass.GlassNavItem
+import com.kahoon.app.ui.glass.backdrop.backdrops.layerBackdrop
+import com.kahoon.app.ui.glass.backdrop.backdrops.rememberLayerBackdrop
+import com.kahoon.app.ui.glass.backdrop.isRenderEffectSupported
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -61,15 +58,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.VideoLibrary
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.VideoLibrary
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -79,7 +74,6 @@ import androidx.compose.ui.Modifier
 import com.kahoon.app.ui.components.OfflinePill
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
@@ -170,9 +164,9 @@ internal object Routes {
 private enum class Tab(val route: String, @StringRes val label: Int, val icon: ImageVector, val selectedIcon: ImageVector) {
     HOME(Routes.HOME, R.string.common_tab_home, Icons.Outlined.Home, Icons.Rounded.Home),
     EXPLORE(Routes.EXPLORE, R.string.common_tab_explore, Icons.Outlined.Explore, Icons.Rounded.Explore),
-    MANGA(Routes.MANGA_TAB, R.string.manga_tab, Icons.AutoMirrored.Outlined.MenuBook, Icons.AutoMirrored.Rounded.MenuBook),
     SCHEDULE(Routes.SCHEDULE, R.string.common_tab_schedule, Icons.Outlined.CalendarMonth, Icons.Rounded.CalendarMonth),
-    LIBRARY(Routes.LIBRARY, R.string.common_tab_library, Icons.Outlined.VideoLibrary, Icons.Rounded.VideoLibrary),
+    // The Koleksi screen, presented as the user's space: the tab reads "Profil".
+    LIBRARY(Routes.LIBRARY, R.string.common_tab_profile, Icons.Outlined.Person, Icons.Rounded.Person),
 }
 
 /** Detail and player sit on top of the tabs; moving to or from them is a fade under a shared element. */
@@ -231,6 +225,9 @@ fun KahoonNavHost(initialTarget: LaunchTarget? = null, onInitialTargetConsumed: 
     val backStack by nav.currentBackStackEntryAsState()
     val destination = backStack?.destination
     val currentTab = Tab.entries.firstOrNull { tab -> destination?.hierarchy?.any { it.route == tab.route } == true }
+        // The Manga hub hangs off Profil; keeping Profil lit means the bar never
+        // disappears on a screen the user reached from a tab.
+        ?: Tab.LIBRARY.takeIf { destination?.route == Routes.MANGA_TAB }
 
     val container = (LocalContext.current.applicationContext as KahoonApp).container
     val mini = container.miniPlayer
@@ -269,20 +266,16 @@ fun KahoonNavHost(initialTarget: LaunchTarget? = null, onInitialTargetConsumed: 
         onInitialTargetConsumed()
     }
 
-    // Wide screens get a rail beside the content; phones get a bar floating over it, frosted, with lists padded by
+    // Wide screens get a rail beside the content; phones get a glass bar floating over it, with lists padded by
     // LocalNavBarPadding so their last items scroll clear of it.
     val rail = useNavRail(LocalConfiguration.current.screenWidthDp)
-    val hazeState = remember { HazeState() }
+    // The page is recorded once, here; the bar samples it to behave like real glass.
+    val glassBackdrop = rememberLayerBackdrop()
+    val glassEnabled = isRenderEffectSupported()
     val density = LocalDensity.current
     var barHeight by remember { mutableStateOf(0.dp) }
     val colors = MaterialTheme.colorScheme
-    val itemColors = NavigationBarItemDefaults.colors(
-        selectedIconColor = colors.primary,
-        selectedTextColor = colors.onSurface,
-        indicatorColor = colors.secondaryContainer,
-        unselectedIconColor = NavInactive,
-        unselectedTextColor = NavInactive,
-    )
+    val barItems = Tab.entries.map { GlassNavItem(stringResource(it.label), it.icon, it.selectedIcon) }
     val railColors = NavigationRailItemDefaults.colors(
         selectedIconColor = colors.primary,
         selectedTextColor = colors.onSurface,
@@ -341,7 +334,11 @@ fun KahoonNavHost(initialTarget: LaunchTarget? = null, onInitialTargetConsumed: 
         }
         Box(Modifier.weight(1f).fillMaxHeight()) {
           CompositionLocalProvider(LocalNavBarPadding provides navPad) {
-            Box(Modifier.fillMaxSize().hazeSource(hazeState).then(swipeTabs)) {
+            Box(
+                Modifier.fillMaxSize()
+                    .then(if (glassEnabled) Modifier.layerBackdrop(glassBackdrop) else Modifier)
+                    .then(swipeTabs),
+            ) {
             SharedTransitionLayout {
                 CompositionLocalProvider(LocalSharedScope provides this, LocalReduceMotion provides reduceMotion) {
                     NavHost(
@@ -431,6 +428,7 @@ fun KahoonNavHost(initialTarget: LaunchTarget? = null, onInitialTargetConsumed: 
                                     onStats = { nav.navigate(Routes.STATS) },
                                     onSettings = { nav.navigate(Routes.SETTINGS) },
                                     onMangaClick = openManga,
+                                    onOpenManga = { nav.navigateTab(Routes.MANGA_TAB) },
                                     onQrSend = { nav.navigate(Routes.QR_EXPORT) },
                                     onQrReceive = { nav.navigate(Routes.QR_SCAN) },
                                 )
@@ -552,38 +550,28 @@ fun KahoonNavHost(initialTarget: LaunchTarget? = null, onInitialTargetConsumed: 
           }
             if (!rail) {
                 // Unscoped overload: inside the Row, the RowScope one would be picked otherwise.
-                // Hairline colour follows the theme: a hardcoded dark value drew a black seam
-                // across the bar in the light theme.
-                val hairline = MaterialTheme.colorScheme.outlineVariant
                 androidx.compose.animation.AnimatedVisibility(
                     visible = currentTab != null,
                     enter = slideInVertically { it },
                     exit = slideOutVertically { it },
                     modifier = Modifier.align(Alignment.BottomCenter),
                 ) {
-                    NavigationBar(
+                    FuwaGlassNavBar(
+                        // Null below Android 12: the bar keeps the same silhouette
+                        // with a solid surface instead of an invisible glass slab.
+                        backdrop = glassBackdrop.takeIf { glassEnabled },
+                        items = barItems,
+                        selectedIndex = currentTab?.let { Tab.entries.indexOf(it) }?.coerceAtLeast(0) ?: 0,
+                        onSelect = { onTab(Tab.entries[it]) },
+                        searchLabel = stringResource(R.string.common_tab_search),
+                        // Search lives inside Jelajah: the tab opens Explore already
+                        // focused on its field (same path as the notification shortcut).
+                        onSearch = { openExplore(null, true) },
                         modifier = Modifier
                             .onSizeChanged { barHeight = with(density) { it.height.toDp() } }
-                            .hazeEffect(hazeState, frostedStyle())
-                            // Android 12+ gets the liquid-glass surface; the hairline stays as the only
-                            // separator on older phones, where glass is a no-op.
-                            .liquidGlass()
-                            .drawBehind {
-                                if (!supportsGlass) drawLine(hairline, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx())
-                            },
-                        containerColor = Color.Transparent,
-                    ) {
-                        Tab.entries.forEach { tab ->
-                            val selected = tab == currentTab
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = { onTab(tab) },
-                                icon = { Icon(if (selected) tab.selectedIcon else tab.icon, null) },
-                                label = { NavLabel(stringResource(tab.label), selected) },
-                                colors = itemColors,
-                            )
-                        }
-                    }
+                            .navigationBarsPadding()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                    )
                 }
             }
         }

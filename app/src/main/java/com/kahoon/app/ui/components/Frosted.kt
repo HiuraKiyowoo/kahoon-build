@@ -45,24 +45,26 @@ fun Modifier.readableWidth(): Modifier = fillMaxWidth().wrapContentWidth(Alignme
 val supportsGlass: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
 /**
- * Liquid-glass surface for bars that float over scrolling content. Sits on top of [hazeEffect]:
- * the blur still comes from whatever scrolls underneath, this only adds the wet look — a translucent
- * vertical gradient, a specular rim along the top edge and a soft sheen just below it.
- * Below Android 12 the modifier is a no-op, so the bar keeps the plain frosted style.
+ * Frosted chip surface for the detail action row. There is no page texture behind these buttons (they sit
+ * on a flat background), so the effect engine would have nothing to refract: this is the honest, cheap
+ * material instead — a denser fill with a directional rim and a sheen, no fake lens.
+ *
+ * The fill used to be so transparent (0.46 → 0.24 of surface) that the chips washed out into the
+ * background; it now stays readable in both themes. Works on every API level: nothing here needs
+ * RenderEffect, so it is not gated on [supportsGlass].
  */
 @Composable
 fun Modifier.liquidGlass(shape: Shape = RectangleShape, tint: Color = Color.Transparent): Modifier {
-    if (!supportsGlass) return this
     val surface = MaterialTheme.colorScheme.surface
     val fill = Brush.verticalGradient(
-        0f to surface.copy(alpha = 0.46f),
-        0.55f to surface.copy(alpha = 0.30f),
-        1f to surface.copy(alpha = 0.24f),
+        0f to surface.copy(alpha = 0.82f),
+        0.55f to surface.copy(alpha = 0.70f),
+        1f to surface.copy(alpha = 0.62f),
     )
     val rim = Brush.verticalGradient(
-        0f to Color.White.copy(alpha = 0.45f),
-        0.30f to Color.White.copy(alpha = 0.16f),
-        1f to Color.White.copy(alpha = 0.03f),
+        0f to Color.White.copy(alpha = 0.40f),
+        0.35f to Color.White.copy(alpha = 0.12f),
+        1f to Color.White.copy(alpha = 0.02f),
     )
     val sheenHeight = with(androidx.compose.ui.platform.LocalDensity.current) { 22.dp.toPx() }
     val sheen = Brush.verticalGradient(
@@ -75,7 +77,7 @@ fun Modifier.liquidGlass(shape: Shape = RectangleShape, tint: Color = Color.Tran
         .clip(shape)
         .drawBehind {
             drawRect(fill)
-            if (tint.alpha > 0f) drawRect(tint.copy(alpha = 0.22f))
+            if (tint.alpha > 0f) drawRect(tint.copy(alpha = 0.10f))
         }
         .drawWithContent {
             drawContent()
