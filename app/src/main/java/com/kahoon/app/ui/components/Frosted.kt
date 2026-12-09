@@ -54,7 +54,11 @@ val supportsGlass: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.
  * RenderEffect, so it is not gated on [supportsGlass].
  */
 @Composable
-fun Modifier.liquidGlass(shape: Shape = RectangleShape, tint: Color = Color.Transparent): Modifier {
+fun Modifier.liquidGlass(
+    shape: Shape = RectangleShape,
+    tint: Color = Color.Transparent,
+    tintStrength: Float = 0.10f,
+): Modifier {
     val surface = MaterialTheme.colorScheme.surface
     val fill = Brush.verticalGradient(
         0f to surface.copy(alpha = 0.82f),
@@ -77,7 +81,7 @@ fun Modifier.liquidGlass(shape: Shape = RectangleShape, tint: Color = Color.Tran
         .clip(shape)
         .drawBehind {
             drawRect(fill)
-            if (tint.alpha > 0f) drawRect(tint.copy(alpha = 0.10f))
+            if (tint.alpha > 0f) drawRect(tint.copy(alpha = tintStrength.coerceIn(0f, 1f)))
         }
         .drawWithContent {
             drawContent()

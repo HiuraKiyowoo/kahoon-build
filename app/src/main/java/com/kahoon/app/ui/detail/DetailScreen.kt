@@ -349,10 +349,15 @@ private fun DetailScreen(
                 ) {
                     val target: Episode? = resume?.let { Episode(it.episodeId, it.episodeNumber, it.episodeTitle, it.episodeThumbnail) }
                         ?: state.firstEpisode
-                    // All four actions share one frosted chip: dense enough to stay readable over
-                    // the flat page, tinted by the poster so it belongs to the title.
+                    // The three secondary chips stay neutral frosted: they read as tools, not
+                    // states. The CTA below is the one saturated element — it carries the poster
+                    // accent, because on a flat page a transparent "glass" CTA just turns grey.
                     val actionShape = RoundedCornerShape(14.dp)
-                    val glassSurface = Modifier.liquidGlass(actionShape, tint = tint ?: Color.Transparent)
+                    val glassSurface = Modifier.liquidGlass(actionShape)
+                    val ctaBase = tint ?: MaterialTheme.colorScheme.primary
+                    val ctaFill = if (tint != null) Color(lighten(ctaBase.toArgb(), 0.35)) else ctaBase
+                    val ctaContent = if (tint != null) Color(onColorFor(ctaFill.toArgb())) else MaterialTheme.colorScheme.onPrimary
+                    val ctaSurface = Modifier.liquidGlass(actionShape, tint = ctaFill, tintStrength = 0.88f)
                     val chipColors = IconButtonDefaults.filledTonalIconButtonColors(
                         containerColor = Color.Transparent,
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -369,12 +374,12 @@ private fun DetailScreen(
                         contentPadding = PaddingValues(horizontal = 16.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Color.Transparent,
-                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            contentColor = ctaContent,
                             disabledContainerColor = Color.Transparent,
-                            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            disabledContentColor = ctaContent.copy(alpha = 0.60f),
                         ),
                         // min, not fixed: two lines of text at 200% font must not be clipped.
-                        modifier = Modifier.weight(1f).heightIn(min = 52.dp).then(glassSurface),
+                        modifier = Modifier.weight(1f).heightIn(min = 52.dp).then(ctaSurface),
                     ) {
                         Icon(Icons.Rounded.PlayArrow, null)
                         Spacer(Modifier.width(10.dp))
