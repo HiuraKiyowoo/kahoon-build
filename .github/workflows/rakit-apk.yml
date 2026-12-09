@@ -17,6 +17,10 @@ on:
         description: "Terbitkan juga ke GitHub Release (tag apk-terbaru)"
         type: boolean
         default: true
+      versi:
+        description: "Paksa versionName (mis. 2.11.3.1.7). Kosongkan untuk otomatis v<tag>.<run>"
+        type: string
+        default: ""
 
 permissions:
   contents: write
@@ -85,12 +89,26 @@ jobs:
           # identik (2.7.0 / 20700), updater in-app tidak menawarkan apa pun dan user tidak bisa
           # membedakan APK lama dari yang baru.
           RUN=${{ github.run_number }}
-          CRUN=$(( RUN % 1000 ))
-          CODE=$(( MA * 10000000 + MI * 100000 + PA * 1000 + CRUN ))
+          # versionCode = semua komponen versi dipadatkan basis-100 (2.11.3.1.7 -> 211030107).
+          # Skema lama (MA*1e7 + MI*1e5 + PA*1e3 + run) menghasilkan code LEBIH KECIL dari
+          # build rilis sebelumnya (2.11.3.1.6 -> 21103006), jadi Android menolak pasang
+          # sebagai update dan updater menganggapnya downgrade.
+          CODE=0
+          for p in "${PARTS[@]}"; do
+            a=$(angka "$p")
+            [ "$a" -le 99 ] || a=99
+            CODE=$(( CODE * 100 + a ))
+          done
+          [ "$CODE" -le 2147483647 ] || CODE=2147483647
           # Nomor build ikut di versionName supaya tiap update terlihat naik (2.7.0.24). Tanpa ini
           # semua build pada tag yang sama identik, cermin rilis semver tetap v2.7.0, dan pembanding
           # isNewerRelease selalu false -> banner pembaruan tidak pernah muncul.
-          VNAME="$V.$RUN"
+          # versionName bisa dipaksa lewat input `versi`. Dipakai saat nomor otomatis
+          # (v<tag>.<run>) justru lebih KECIL dari versi terpasang, sehingga updater
+          # menganggap build baru sebagai downgrade dan tidak menawarkan apa pun.
+          VNAME="${{ github.event.inputs.versi }}"
+          [ -n "$VNAME" ] || VNAME="$V.$RUN"
+          case "$VNAME" in v*) VNAME="${VNAME#v}" ;; esac
           echo "versi: $VNAME (code $CODE) dari tag $TAG + build $RUN"
           {
             echo "VERSION_NAME=$VNAME"
