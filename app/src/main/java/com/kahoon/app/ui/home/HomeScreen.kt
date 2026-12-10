@@ -1,7 +1,6 @@
 package com.kahoon.app.ui.home
 
 import com.kahoon.app.R
-import com.kahoon.app.ui.components.LiveDot
 import com.kahoon.app.ui.components.ListCardShape
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -96,9 +95,7 @@ import androidx.compose.ui.Modifier
 import com.kahoon.app.ui.theme.PlusJakarta
 import com.kahoon.app.ui.components.ImageScrim
 import com.kahoon.app.ui.components.Pill
-import com.kahoon.app.ui.components.TagChip
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
@@ -433,6 +430,7 @@ private fun HomeScreen(
                             onClick = { onAnimeClick(it, "home-collection") },
                             origin = "home-collection",
                             caption = { a -> state.collectionLatest.firstOrNull { it.anime.id == a.id }?.episodeLabel },
+                            airingBadge = false,
                         )
                     }
                 }
@@ -456,7 +454,7 @@ private fun HomeScreen(
                     Section(stringResource(R.string.browse_home_latest)) {
                         val releases = remember(feed.latest) { feed.latest.associateBy { it.anime.id } }
                         val res = LocalContext.current.resources
-                        PosterRow(feed.latest.map { it.anime }, feed.loading, { onAnimeClick(it, "home-latest") }, origin = "home-latest", isNew = { true }, caption = { a ->
+                        PosterRow(feed.latest.map { it.anime }, feed.loading, { onAnimeClick(it, "home-latest") }, origin = "home-latest", isNew = { true }, airingBadge = false, caption = { a ->
                             releases[a.id]?.let { r ->
                                 listOf(r.episodeLabel.trim(), relativeTime(res, r.updatedAt))
                                     .filter { it.isNotBlank() }
@@ -472,14 +470,14 @@ private fun HomeScreen(
                 item(key = "today") {
                     Section(stringResource(R.string.browse_home_today), subtitle = todayLabel, onSeeAll = onSchedule) {
                         val releaseFmt = stringResource(R.string.browse_release_at, "%1\$s")
-                        PosterRow(feed.today, feed.loading, { onAnimeClick(it, "home-today") }, origin = "home-today", caption = { a ->
+                        PosterRow(feed.today, feed.loading, { onAnimeClick(it, "home-today") }, origin = "home-today", airingBadge = false, caption = { a ->
                             a.nextAirTime.takeIf { it.isNotBlank() }?.let { releaseFmt.format(airTime(it)) }
                         })
                     }
                 }
             }
 
-            // "Studio Pilihan": one studio's catalogue in the featured + trio layout (large cover, then three posters).
+            // "Studio Pilihan": one studio's catalogue — a featured cover card, then a scrollable poster rail.
             if (feed.studio.isNotEmpty()) {
                 item(key = "studio") {
                     Section(
@@ -497,11 +495,12 @@ private fun HomeScreen(
                         stringResource(R.string.browse_home_for_you),
                         subtitle = stringResource(R.string.browse_home_for_you_subtitle),
                     ) {
-                        WideCardRow(feed.forYou) { onAnimeClick(it, "home-for-you") }
+                        PosterRow(feed.forYou, false, { onAnimeClick(it, "home-for-you") }, origin = "home-for-you", airingBadge = false)
                     }
                 }
             }
 
+            // "Sedang Tayang": ongoing titles of this season (airingThisYear), the same source the hero draws from.
             if (feed.loading || feed.thisSeason.isNotEmpty()) {
                 item(key = "season") {
                     Section(stringResource(R.string.browse_home_airing), subtitle = stringResource(R.string.browse_home_airing_subtitle)) {
@@ -509,7 +508,8 @@ private fun HomeScreen(
                         val viewsFmt = stringResource(R.string.browse_views, "%1\$s")
                         PosterRow(
                             feed.thisSeason, feed.loading, { onAnimeClick(it, "home-season") },
-                            origin = "home-season", caption = { viewsFmt.format(compactNumber(seasonRes, it.views)) },
+                            origin = "home-season", airingBadge = false,
+                            caption = { viewsFmt.format(compactNumber(seasonRes, it.views)) },
                         )
                     }
                 }
@@ -519,9 +519,9 @@ private fun HomeScreen(
                 Section(stringResource(R.string.common_sort_popular), subtitle = stringResource(R.string.browse_home_popular_subtitle), onSeeAll = { onExplore(null) }) {
                     val top = feed.popular.take(10)
                     if (top.isEmpty()) {
-                        PosterRow(top, feed.loading, { onAnimeClick(it, "home-popular") })
+                        PosterRow(top, feed.loading, { onAnimeClick(it, "home-popular") }, airingBadge = false)
                     } else {
-                        RankedRow(top, { onAnimeClick(it, "home-popular") }, origin = "home-popular")
+                        PopularChart(top, { onAnimeClick(it, "home-popular") }, origin = "home-popular")
                     }
                 }
             }
@@ -903,7 +903,7 @@ private fun QuickProgressFooter(progress: Float, timeText: String) {
 @Composable
 private fun TicketRow(items: List<Anime>, onClick: (Anime) -> Unit) {
     val screenW = LocalConfiguration.current.screenWidthDp
-    val width = (screenW - 52).coerceIn(288, 358).dp
+    val width = (screenW - 52).coerceIn(266, 322).dp
     LazyRow(
         contentPadding = PaddingValues(horizontal = 20.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -923,7 +923,7 @@ private fun TicketCard(anime: Anime, rank: Int, width: Dp, onClick: (Anime) -> U
     Box(
         Modifier
             .width(width)
-            .height(216.dp)
+            .height(196.dp)
             .clip(shape)
             .background(card)
             .border(1.dp, Color.White.copy(alpha = 0.09f), shape)
@@ -988,13 +988,13 @@ private fun TicketCard(anime: Anime, rank: Int, width: Dp, onClick: (Anime) -> U
                 fontSize = 11.5.sp,
                 lineHeight = 15.4.sp,
                 color = Color(0xFFB8C0D0),
-                maxLines = 4,
+                maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.weight(1f))
             Text(
                 res.getString(R.string.browse_hot_rank, rank),
-                fontSize = 20.5.sp,
+                fontSize = 18.5.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.1.sp,
                 color = Color(0xFF384055),
@@ -1052,21 +1052,25 @@ private fun TicketMetric(label: String, value: String, color: Color, modifier: M
 }
 
 /**
- * "Studio Pilihan": one studio's catalogue in the reference's spotlight layout — a 204dp featured card showing the
- * 16:9 cover, then a row of three 170dp poster cards. Items come sorted by views, so the featured title is the studio's
- * most watched one. Cover falls back to the poster when the API has no cover for a title.
+ * "Studio Pilihan": one studio's catalogue — a 204dp featured card showing the 16:9 cover, then a horizontally
+ * scrollable rail of 170dp poster cards, so more of the studio's titles are reachable than a fixed row would allow.
+ * Items come sorted by views, so the featured title is the studio's most watched one. Cover falls back to the poster
+ * when the API has no cover for a title.
  */
 @Composable
 private fun StudioSpotlight(items: List<Anime>, onClick: (Anime) -> Unit) {
     val featured = items.first()
-    val trio = items.drop(1).take(3)
-    Column(Modifier.padding(horizontal = 20.dp)) {
-        FeaturedStudioCard(featured, onClick)
-        if (trio.isNotEmpty()) {
+    val rest = items.drop(1)
+    Column(Modifier.fillMaxWidth()) {
+        FeaturedStudioCard(featured, onClick, Modifier.padding(horizontal = 20.dp))
+        if (rest.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-                trio.forEach { anime ->
-                    PosterTrioCard(anime, Modifier.weight(1f), onClick)
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(11.dp),
+            ) {
+                items(rest, key = { it.id }) { anime ->
+                    PosterTrioCard(anime, Modifier.width(128.dp), onClick)
                 }
             }
         }
@@ -1074,12 +1078,12 @@ private fun StudioSpotlight(items: List<Anime>, onClick: (Anime) -> Unit) {
 }
 
 @Composable
-private fun FeaturedStudioCard(anime: Anime, onClick: (Anime) -> Unit) {
+private fun FeaturedStudioCard(anime: Anime, onClick: (Anime) -> Unit, modifier: Modifier = Modifier) {
     val res = LocalContext.current.resources
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(14.dp)
     val viewsFmt = stringResource(R.string.browse_home_studio_featured, "%1\$s")
     Box(
-        Modifier
+        modifier
             .fillMaxWidth()
             .height(204.dp)
             .clip(shape)
@@ -1162,7 +1166,7 @@ private fun FeaturedStudioCard(anime: Anime, onClick: (Anime) -> Unit) {
 @Composable
 private fun PosterTrioCard(anime: Anime, modifier: Modifier, onClick: (Anime) -> Unit) {
     val res = LocalContext.current.resources
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(12.dp)
     Box(
         modifier
             .height(170.dp)
@@ -1318,95 +1322,6 @@ private fun AmbientBackdrop(url: String, modifier: Modifier = Modifier) {
         contentScale = ContentScale.Crop,
         modifier = modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh).blur(36.dp, BlurredEdgeTreatment.Rectangle),
     )
-}
-
-/**
- * Trending card: the 16:9 cover as a banner with the title's 2:3 portrait poster inset at its
- * bottom-left, then type/year and the title beside the poster. Both posters the backend ships
- * (`image_cover` + `image_poster`) are used on one card, so no second row is needed.
- */
-@Composable
-private fun WideCardRow(items: List<Anime>, onClick: (Anime) -> Unit) {
-    val res = LocalContext.current.resources
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = 20.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        items(items, key = { it.id }) { anime ->
-            Column(
-                Modifier
-                    .width(300.dp)
-                    .clickable { onClick(anime) }
-                    .semantics(mergeDescendants = true) { contentDescription = anime.title },
-            ) {
-                Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(ListCardShape)) {
-                    NetImage(anime.cover.ifBlank { anime.poster }, Modifier.fillMaxSize(), null)
-                    Box(
-                        Modifier.fillMaxSize().background(
-                            Brush.verticalGradient(0.55f to Color.Transparent, 1f to ImageScrim.copy(alpha = 0.55f)),
-                        ),
-                    )
-                    if (anime.isOngoing) {
-                        Row(
-                            Modifier
-                                .align(Alignment.TopStart)
-                                .padding(7.dp)
-                                .clip(RoundedCornerShape(50))
-                                .background(ImageScrim.copy(alpha = 0.78f))
-                                .padding(start = 6.dp, end = 7.dp, top = 3.dp, bottom = 3.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            LiveDot()
-                            Spacer(Modifier.width(4.dp))
-                            Text(
-                                stringResource(R.string.common_status_airing),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White,
-                            )
-                        }
-                    }
-                }
-                // Fixed row height: the 126.dp poster is centred on the banner's bottom edge (half in,
-                // half out) via offset, which does not change layout size, so the row stays compact.
-                Row(Modifier.fillMaxWidth().height(78.dp)) {
-                    NetImage(
-                        anime.poster,
-                        Modifier
-                            .padding(start = 10.dp)
-                            .offset(y = (-63).dp)
-                            .width(84.dp)
-                            .aspectRatio(2f / 3f)
-                            .clip(ListCardShape),
-                        null,
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.padding(top = 8.dp, end = 4.dp)) {
-                        val meta = listOf(typeLabel(res, anime.type), anime.year)
-                            .filter { it.isNotBlank() }
-                            .joinToString(" · ")
-                        if (meta.isNotBlank()) {
-                            Text(
-                                meta,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        Text(
-                            anime.title,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
-        }
-    }
 }
 
 /**
@@ -1588,85 +1503,96 @@ private fun HeroSlide(
     }
 }
 
-/** Top-10 row: big outlined rank numbers peeking out from behind each poster. */
+/**
+ * Terpopuler: a vertical chart of gradient cards. The poster sits left, a rank-tinted wash bleeds to the right under
+ * the title, and the rank numeral is drawn in that same gradient. Ranks 1–3 get gold / blue / violet, the rest slate.
+ */
 @Composable
-private fun RankedRow(items: List<Anime>, onClick: (Anime) -> Unit, origin: String) {
-    Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        val res = LocalContext.current.resources
+private fun PopularChart(items: List<Anime>, onClick: (Anime) -> Unit, origin: String) {
+    Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
         items.forEachIndexed { index, anime ->
-            val press = remember { MutableInteractionSource() }
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .pressScale(press)
-                    .clip(ListCardShape)
-                    .clickable(interactionSource = press, indication = LocalIndication.current) { onClick(anime) }
-                    .padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            PopularRow(anime, index + 1, origin, onClick)
+        }
+    }
+}
+
+/** Colour pair for a rank: 1 gold, 2 sky blue, 3 lavender; the rest neutral slate. */
+private fun rankColors(rank: Int): Pair<Color, Color> = when (rank) {
+    1 -> Color(0xFFFFCB57) to Color(0xFFFF7A2F)
+    2 -> Color(0xFF7FB2FF) to Color(0xFF3B6BFF)
+    3 -> Color(0xFFC99BFF) to Color(0xFF7B4DFF)
+    else -> Color(0xFF93A0B8) to Color(0xFF5E6A82)
+}
+
+@Composable
+private fun PopularRow(anime: Anime, rank: Int, origin: String, onClick: (Anime) -> Unit) {
+    val res = LocalContext.current.resources
+    val (c1, c2) = rankColors(rank)
+    val shape = RoundedCornerShape(16.dp)
+    val press = remember { MutableInteractionSource() }
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(104.dp)
+            .pressScale(press)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .border(1.dp, Color.White.copy(alpha = 0.08f), shape)
+            .clickable(interactionSource = press, indication = LocalIndication.current) { onClick(anime) }
+            .semantics(mergeDescendants = true) { contentDescription = anime.title },
+    ) {
+        // Rank-tinted wash: strongest at the poster edge, fading out to the right.
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.horizontalGradient(
+                    0f to c1.copy(alpha = 0.55f),
+                    0.20f to c1.copy(alpha = 0.34f),
+                    0.62f to c1.copy(alpha = 0.08f),
+                    1f to Color.Transparent,
+                ),
+            ),
+        )
+        NetImage(
+            anime.poster.ifBlank { anime.cover },
+            Modifier.fillMaxHeight().width(72.dp).sharedKey(sharedPosterKey(anime.id, origin)),
+            anime.title,
+        )
+        Column(Modifier.align(Alignment.CenterStart).padding(start = 86.dp, end = 78.dp)) {
+            Text(
+                anime.title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val meta = listOf(
+                typeLabel(res, anime.type).takeIf { it.isNotBlank() },
+                anime.displayYear.takeIf { it.isNotBlank() },
+                anime.views.takeIf { it > 0 }?.let { compactNumber(res, it) + " ditonton" },
+            ).filterNotNull().joinToString(" · ")
+            if (meta.isNotBlank()) {
                 Text(
-                    "${index + 1}",
-                    style = TextStyle(
-                        fontFamily = PlusJakarta,
-                        fontSize = 26.sp,
-                        lineHeight = 26.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = (-0.04).em,
-                    ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
-                    modifier = Modifier.width(30.dp),
+                    meta,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color(0xFFC7D0E2),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 3.dp),
                 )
-                NetImage(
-                    anime.poster,
-                    Modifier
-                        .width(58.dp)
-                        .height(84.dp)
-                        .sharedKey(sharedPosterKey(anime.id, origin))
-                        .clip(ListCardShape),
-                    anime.title,
-                )
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        anime.title,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    val meta = listOf(
-                        typeLabel(res, anime.type).takeIf { it.isNotBlank() },
-                        anime.displayYear.takeIf { it.isNotBlank() },
-                        if (anime.isOngoing) stringResource(R.string.common_status_airing) else null,
-                    ).filterNotNull().joinToString(" · ")
-                    if (meta.isNotBlank()) {
-                        Text(
-                            meta,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(top = 2.dp),
-                        )
-                    }
-                    if (anime.views > 0) {
-                        Text(
-                            stringResource(R.string.browse_views, compactNumber(res, anime.views)),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(top = 2.dp),
-                        )
-                    }
-                    if (anime.genres.isNotEmpty()) {
-                        Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            anime.genres.take(2).forEach { g -> TagChip(g, onClick = { onClick(anime) }, compact = true) }
-                        }
-                    }
-                }
             }
         }
+        Text(
+            "$rank",
+            style = TextStyle(
+                fontFamily = PlusJakarta,
+                fontSize = 52.sp,
+                lineHeight = 52.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = (-0.04).em,
+                brush = Brush.linearGradient(listOf(c1, c2)),
+            ),
+            modifier = Modifier.align(Alignment.CenterEnd).padding(end = 16.dp),
+        )
     }
 }
