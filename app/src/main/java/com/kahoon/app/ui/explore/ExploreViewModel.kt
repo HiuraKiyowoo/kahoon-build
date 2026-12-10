@@ -315,6 +315,9 @@ class ExploreViewModel(
         val merged = (filtered + krFiltered + akFiltered)
             .distinctBy { it.id }
             .distinctBy { titleKey(it.title).ifEmpty { it.title.trim().lowercase() } }
+            // "Terbaru" has no server support: each page arrives in popular order, so sort the whole list by release
+            // date here or the order would shuffle as pages load. Stable, so ties keep the server's ranking.
+            .let { list -> if (f.sort == SortOrder.LATEST) list.sortedByDescending { it.airedStart } else list }
         _state.update { it.copy(results = merged) }
         if (fillPage) {
             if (merged.size < MIN_BATCH && !_state.value.endReached) loadMore()

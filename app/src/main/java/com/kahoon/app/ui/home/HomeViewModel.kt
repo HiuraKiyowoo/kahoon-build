@@ -50,8 +50,8 @@ data class HomeFeed(
     val latest: List<LatestRelease> = emptyList(),
     /** Editorial trending picks, rendered as landscape (16:9) cards. */
     val hot: List<Anime> = emptyList(),
-    /** Titles newly added to the catalogue (not new episodes of existing ones). */
-    val fresh: List<Anime> = emptyList(),
+    /** Catalogue of one featured studio, ordered by views; backs the "Studio Pilihan" section. */
+    val studio: List<Anime> = emptyList(),
     /** Recommendations from the collection's genres; empty until there is something to learn from. */
     val forYou: List<Anime> = emptyList(),
     val loading: Boolean = true,

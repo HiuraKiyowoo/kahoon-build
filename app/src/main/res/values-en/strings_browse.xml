@@ -76,4 +76,7 @@
     <string name="browse_hot_audience">Viewers</string>
     <string name="browse_hot_favorite">Favorites</string>
     <string name="browse_hot_release">Release</string>
+    <string name="browse_home_studio">Studio Picks</string>
+    <string name="browse_home_studio_subtitle">The Studio Ghibli collection</string>
+    <string name="browse_home_studio_featured">%1$s views</string>
 </resources>

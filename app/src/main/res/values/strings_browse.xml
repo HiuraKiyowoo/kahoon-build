@@ -76,4 +76,7 @@
     <string name="browse_hot_audience">Penonton</string>
     <string name="browse_hot_favorite">Favorit</string>
     <string name="browse_hot_release">Rilis</string>
+    <string name="browse_home_studio">Studio Pilihan</string>
+    <string name="browse_home_studio_subtitle">Koleksi Studio Ghibli</string>
+    <string name="browse_home_studio_featured">%1$s ditonton</string>
 </resources>

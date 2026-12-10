@@ -10,6 +10,7 @@ import com.kahoon.app.util.UiText
 import com.kahoon.app.util.friendlyText
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import java.util.Calendar
 
 val OFFLINE_EMPTY = UiText(R.string.common_offline_empty)
 
@@ -20,7 +21,7 @@ data class FeedResult(
     val season: List<Anime>,
     val latest: List<LatestRelease>?,
     val hot: List<Anime>? = null,
-    val fresh: List<Anime>? = null,
+    val studio: List<Anime>? = null,
     val error: Throwable?,
 ) {
     val hasData: Boolean get() = !popular.isNullOrEmpty() || season.isNotEmpty() || !latest.isNullOrEmpty()
@@ -32,27 +33,30 @@ class HomeFeedLoader(private val anime: AnimeRepository, private val today: Day)
         val popularJob = async { anime.explore(page = 0, sort = SortOrder.POPULAR, cacheOnly = cacheOnly) }
         val latestJob = async { anime.latestReleases(LATEST_LIMIT, cacheOnly = cacheOnly) }
         val picksJob = async { anime.homePicks(cacheOnly = cacheOnly) }
-        // Every day's schedule together approximates "currently airing this season".
-        val dayJobs = Day.entries.map { day -> day to async { anime.schedule(day.apiValue, cacheOnly = cacheOnly) } }
+        // Airing titles come from one year listing (2 pages) instead of seven weekday schedule calls.
+        val airingJob = async { anime.airingThisYear(Calendar.getInstance().get(Calendar.YEAR).toString(), cacheOnly = cacheOnly) }
+        // Only today's weekday is needed; the other six days were fetched purely to approximate "this season".
+        val todayJob = async { anime.schedule(today.apiValue, cacheOnly = cacheOnly) }
+        val studioJob = async { anime.byStudio(STUDIO_FEATURED, cacheOnly = cacheOnly) }
 
         val popular = popularJob.await()
-        val days = dayJobs.map { (day, job) -> day to job.await() }
-        val season = days.flatMap { it.second.getOrDefault(emptyList()) }
-            .distinctBy { it.id }
-            .sortedByDescending { it.views }
+        val season = airingJob.await().getOrDefault(emptyList())
         FeedResult(
             popular = popular.getOrNull(),
-            today = days.first { it.first == today }.second.getOrDefault(emptyList()),
+            today = todayJob.await().getOrDefault(emptyList()),
             season = season,
             latest = latestJob.await().getOrNull(),
-            hot = picksJob.await().getOrNull()?.hot,
-            fresh = picksJob.await().getOrNull()?.fresh,
+            hot = picksJob.await().getOrNull(),
+            studio = studioJob.await().getOrNull(),
             error = popular.exceptionOrNull()?.takeIf { season.isEmpty() },
         )
     }
 
     private companion object {
         const val LATEST_LIMIT = 20
+
+        /** Studio whose catalogue backs the "Studio Pilihan" section; 25 titles, all with poster + cover. */
+        const val STUDIO_FEATURED = "Studio Ghibli"
     }
 }
 
@@ -75,7 +79,7 @@ fun HomeFeed.reduce(
         thisSeason = result.season,
         latest = result.latest.orEmpty(),
         hot = result.hot.orEmpty(),
-        fresh = result.fresh.orEmpty(),
+        studio = result.studio.orEmpty(),
         loading = false,
         syncing = true,
         stale = true,
@@ -86,7 +90,7 @@ fun HomeFeed.reduce(
         thisSeason = result.season,
         latest = result.latest ?: latest,
         hot = result.hot ?: hot,
-        fresh = result.fresh ?: fresh,
+        studio = result.studio ?: studio,
         loading = false,
         stale = servedFromCache,
     )

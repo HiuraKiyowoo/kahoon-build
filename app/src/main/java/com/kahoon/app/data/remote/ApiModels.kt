@@ -90,9 +90,24 @@ data class ServerDto(
     @Json(name = "type") val type: String? = null,
 )
 
-/** Beranda aggregate (`data/home/list`); only `hot` is consumed. Every item ships poster + cover. */
+/**
+ * Beranda aggregate (`data/home/list`). The endpoint sends eight lists of three titles each; only [hot] and [new] are
+ * mapped because the rest duplicate dedicated endpoints (`home/popular`, `home/random`, `schedule/data`) that page
+ * properly. `slider` is a different shape (image + link, no title) and is not mapped here.
+ */
 @JsonClass(generateAdapter = true)
 data class HomeListData(
     @Json(name = "hot") val hot: List<AnimeDto>? = null,
     @Json(name = "new") val fresh: List<AnimeDto>? = null,
+)
+
+/** `3/2/explore/year`: the years [AnimeApiService.exploreByYear] accepts, newest first. */
+@JsonClass(generateAdapter = true)
+data class YearListData(
+    @Json(name = "year") val year: List<YearDto>? = null,
+)
+
+@JsonClass(generateAdapter = true)
+data class YearDto(
+    @Json(name = "name") val name: String = "",
 )

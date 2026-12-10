@@ -76,4 +76,7 @@
     <string name="browse_hot_audience">观看</string>
     <string name="browse_hot_favorite">收藏</string>
     <string name="browse_hot_release">年份</string>
+    <string name="browse_home_studio">精选工作室</string>
+    <string name="browse_home_studio_subtitle">吉卜力工作室合集</string>
+    <string name="browse_home_studio_featured">%1$s 次观看</string>
 </resources>

@@ -18,10 +18,18 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 
+/**
+ * Sort options the API actually honours. `sort` is a server-side switch with only two working values: `views` and
+ * `alphabet`. Every other value (`latest`, `newest`, `update`, `date`, …) is silently ignored and the server falls back
+ * to its id order, so offering "Terbaru" as a server sort would show wrong results. Newest-first is done client-side
+ * instead — see [LATEST] and `ExploreViewModel.refilter`.
+ */
 enum class SortOrder(val apiValue: String, @StringRes val label: Int) {
     POPULAR("views", R.string.common_sort_popular),
     TITLE("alphabet", R.string.common_sort_title),
-    LATEST("latest", R.string.common_sort_latest),
+
+    /** No server support: [apiValue] is blank, so callers ask for the popular page and re-sort the list themselves. */
+    LATEST("", R.string.common_sort_latest),
 }
 
 /**
@@ -29,8 +37,6 @@ enum class SortOrder(val apiValue: String, @StringRes val label: Int) {
  * (e.g. a poster tapped on Home) while the full payload loads.
  */
 /** [cachedApi] answers from the disk cache only (see ForceCache); it backs the cache-first read on Beranda. */
-/** Editorial picks from one `data/home/list` call: trending (`hot`) and newly added titles (`new`). */
-data class HomePicks(val hot: List<Anime>, val fresh: List<Anime>)
 
 class AnimeRepository(
     private val api: AnimeApiService,
@@ -86,23 +92,35 @@ class AnimeRepository(
         io {
             val source = if (cacheOnly) cachedApi else api
             val q = keyword.trim()
+            // The API only orders by `views` or `alphabet`; ask for the popular page when sorting locally.
+            val serverSort = sort.apiValue.ifBlank { SortOrder.POPULAR.apiValue }
             // Server endpoints are specialized: keyword search, type listing, or genre listing.
             // Prefer keyword when searching; otherwise prefer a selected genre for accurate genre browsing.
             val response = when {
-                q.isNotBlank() -> source.explore(page = page, sort = sort.apiValue, keyword = q)
+                q.isNotBlank() -> source.explore(page = page, sort = serverSort, keyword = q)
                 genre != null -> {
                     val ids = ensureGenreIds()
                     val genreId = ids[genre.trim().lowercase()]
-                    if (genreId != null) source.exploreByGenre(genreId, page, sort.apiValue)
-                    else if (type != null) source.exploreByType(type = type, page = page, sort = sort.apiValue)
-                    else source.explore(page = page, sort = sort.apiValue, keyword = "")
+                    if (genreId != null) source.exploreByGenre(genreId, page, serverSort)
+                    else if (type != null) source.exploreByType(type = type, page = page, sort = serverSort)
+                    else source.explore(page = page, sort = serverSort, keyword = "")
                 }
-                type != null -> source.exploreByType(type = type, page = page, sort = sort.apiValue)
-                else -> source.explore(page = page, sort = sort.apiValue, keyword = "")
+                type != null -> source.exploreByType(type = type, page = page, sort = serverSort)
+                else -> source.explore(page = page, sort = serverSort, keyword = "")
             }
             val items = response.data?.movie.orEmpty()
+            // `SortOrder.LATEST` has no server support; the caller orders the assembled list (a per-page sort would
+            // shuffle as pages load, since each page arrives in popular order).
             remember(visible(items.map { it.toAnime() }.distinctBy { it.id }))
         }
+
+    /** One page of a studio's catalogue, ordered by views. The endpoint caps at [AnimeApiService.EXPLORE_PAGE_SIZE]. */
+    suspend fun byStudio(studio: String, cacheOnly: Boolean = false): Result<List<Anime>> = io {
+        val items = (if (cacheOnly) cachedApi else api)
+            .exploreByStudio(studio = studio, page = 0, sort = SortOrder.POPULAR.apiValue)
+            .data?.movie.orEmpty()
+        remember(visible(items.map { it.toAnime() }.distinctBy { it.id }))
+    }
 
     private suspend fun ensureGenreIds(): Map<String, String> {
         genreIds?.let { return it }
@@ -147,13 +165,31 @@ class AnimeRepository(
         if (mature()) merged else merged.filterNot { it.anime.hasMatureGenre() }
     }
 
-    /** Editorial trending picks; wide cards render [Anime.cover] (16:9), posters stay 2:3. */
-    suspend fun homePicks(cacheOnly: Boolean = false): Result<HomePicks> = io {
-        val data = (if (cacheOnly) cachedApi else api).homeList().data
-        val hot = visible(data?.hot.orEmpty().map { it.toAnime() })
-        val fresh = visible(data?.fresh.orEmpty().map { it.toAnime() })
-        remember(hot + fresh)
-        HomePicks(hot, fresh)
+    /**
+     * Beranda picks. `hot` comes from `3/2/home/hot`, which takes a real limit — `data/home/list` caps its own `hot` at
+     * three titles, which is too few for the ticket rail. Falls back to the aggregate list when the ranked call fails.
+     */
+    suspend fun homePicks(cacheOnly: Boolean = false): Result<List<Anime>> = io {
+        val source = if (cacheOnly) cachedApi else api
+        val ranked = runCatching { source.homeHot(HOT_LIMIT).data?.movie.orEmpty() }.getOrDefault(emptyList())
+        val items = ranked.ifEmpty { source.homeList().data?.hot.orEmpty() }
+        remember(visible(items.map { it.toAnime() }.distinctBy { it.id }))
+    }
+
+    /** Currently airing titles: one year listing (2 pages) instead of one schedule call per weekday. */
+    suspend fun airingThisYear(year: String, cacheOnly: Boolean = false): Result<List<Anime>> = io {
+        val source = if (cacheOnly) cachedApi else api
+        val pages = coroutineScope {
+            (0 until AIRING_PAGES).map { page ->
+                async { runCatching { source.exploreByYear(year, page, SortOrder.POPULAR.apiValue).data?.movie.orEmpty() }.getOrDefault(emptyList()) }
+            }.awaitAll()
+        }
+        val airing = pages.flatten()
+            .map { it.toAnime() }
+            .filter { it.isOngoing }
+            .distinctBy { it.id }
+            .sortedByDescending { it.views }
+        remember(visible(airing))
     }
 
     suspend fun schedule(day: String, cacheOnly: Boolean = false): Result<List<Anime>> = io {
@@ -339,5 +375,13 @@ class AnimeRepository(
         } catch (e: Exception) {
             Result.failure(e)
         }
+    }
+
+    private companion object {
+        /** Ticket rail length. The endpoint accepts up to 100; 12 keeps one row of scrolling cards. */
+        const val HOT_LIMIT = 12
+
+        /** Two year pages hold every ONGOING title of the current year (78 at the time of writing). */
+        const val AIRING_PAGES = 2
     }
 }

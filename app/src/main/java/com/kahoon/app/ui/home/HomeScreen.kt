@@ -438,6 +438,19 @@ private fun HomeScreen(
                 }
             }
 
+            // Sedang Hangat sits directly under Quick Summary — the first thing to browse — and the
+            // latest-episode rail follows it.
+            if (feed.hot.isNotEmpty()) {
+                item(key = "hot") {
+                    Section(
+                        stringResource(R.string.browse_home_hot),
+                        subtitle = stringResource(R.string.browse_home_hot_subtitle),
+                    ) {
+                        TicketRow(feed.hot) { onAnimeClick(it, "home-hot") }
+                    }
+                }
+            }
+
             if (feed.loading || feed.latest.isNotEmpty()) {
                 item(key = "latest") {
                     Section(stringResource(R.string.browse_home_latest)) {
@@ -455,16 +468,6 @@ private fun HomeScreen(
                 }
             }
 
-            if (feed.hot.isNotEmpty()) {
-                item(key = "hot") {
-                    Section(
-                        stringResource(R.string.browse_home_hot),
-                        subtitle = stringResource(R.string.browse_home_hot_subtitle),
-                    ) {
-                        TicketRow(feed.hot) { onAnimeClick(it, "home-hot") }                    }
-                }
-            }
-
             if (feed.loading || feed.today.isNotEmpty()) {
                 item(key = "today") {
                     Section(stringResource(R.string.browse_home_today), subtitle = todayLabel, onSeeAll = onSchedule) {
@@ -472,6 +475,18 @@ private fun HomeScreen(
                         PosterRow(feed.today, feed.loading, { onAnimeClick(it, "home-today") }, origin = "home-today", caption = { a ->
                             a.nextAirTime.takeIf { it.isNotBlank() }?.let { releaseFmt.format(airTime(it)) }
                         })
+                    }
+                }
+            }
+
+            // "Studio Pilihan": one studio's catalogue in the featured + trio layout (large cover, then three posters).
+            if (feed.studio.isNotEmpty()) {
+                item(key = "studio") {
+                    Section(
+                        stringResource(R.string.browse_home_studio),
+                        subtitle = stringResource(R.string.browse_home_studio_subtitle),
+                    ) {
+                        StudioSpotlight(feed.studio, { onAnimeClick(it, "home-studio") })
                     }
                 }
             }
@@ -1033,6 +1048,165 @@ private fun TicketMetric(label: String, value: String, color: Color, modifier: M
         )
         Spacer(Modifier.height(2.dp))
         Text(value, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/**
+ * "Studio Pilihan": one studio's catalogue in the reference's spotlight layout — a 204dp featured card showing the
+ * 16:9 cover, then a row of three 170dp poster cards. Items come sorted by views, so the featured title is the studio's
+ * most watched one. Cover falls back to the poster when the API has no cover for a title.
+ */
+@Composable
+private fun StudioSpotlight(items: List<Anime>, onClick: (Anime) -> Unit) {
+    val featured = items.first()
+    val trio = items.drop(1).take(3)
+    Column(Modifier.padding(horizontal = 20.dp)) {
+        FeaturedStudioCard(featured, onClick)
+        if (trio.isNotEmpty()) {
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+                trio.forEach { anime ->
+                    PosterTrioCard(anime, Modifier.weight(1f), onClick)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FeaturedStudioCard(anime: Anime, onClick: (Anime) -> Unit) {
+    val res = LocalContext.current.resources
+    val shape = RoundedCornerShape(20.dp)
+    val viewsFmt = stringResource(R.string.browse_home_studio_featured, "%1\$s")
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(204.dp)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .border(1.dp, Color.White.copy(alpha = 0.09f), shape)
+            .clickable { onClick(anime) }
+            .semantics(mergeDescendants = true) { contentDescription = anime.title },
+    ) {
+        // Landscape cover is the point of this card; the poster is only a fallback.
+        NetImage(anime.cover.ifBlank { anime.poster }, Modifier.fillMaxSize(), null)
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    0f to Color(0xFF080A10).copy(alpha = 0.14f),
+                    0.48f to Color(0xFF080A10).copy(alpha = 0.62f),
+                    1f to Color(0xFF080A10).copy(alpha = 0.96f),
+                ),
+            ),
+        )
+        Text(
+            viewsFmt.format(compactNumber(res, anime.views)),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF090B11),
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(14.dp)
+                .background(Color(0xFFFBBF24), RoundedCornerShape(999.dp))
+                .padding(horizontal = 10.dp, vertical = 4.dp),
+        )
+        Row(
+            Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    anime.title,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    lineHeight = 20.4.sp,
+                    color = Color.White,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    listOfNotNull(
+                        typeLabel(res, anime.type).takeIf { it.isNotBlank() },
+                        // The API's `year` is wrong for older catalogue entries (every Ghibli title reports 2024 while
+                        // `aired_start` holds the real date), so use displayYear, which prefers the date.
+                        anime.displayYear.takeIf { it.isNotBlank() },
+                        anime.genres.take(2).takeIf { it.isNotEmpty() }?.joinToString(" · "),
+                    ).joinToString(" · "),
+                    fontSize = 11.5.sp,
+                    color = Color(0xFFB8C0D0),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Row(
+                Modifier
+                    .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(999.dp))
+                    .padding(horizontal = 14.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Rounded.PlayArrow, null, Modifier.size(16.dp), tint = Color.White)
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    stringResource(R.string.browse_watch),
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PosterTrioCard(anime: Anime, modifier: Modifier, onClick: (Anime) -> Unit) {
+    val res = LocalContext.current.resources
+    val shape = RoundedCornerShape(16.dp)
+    Box(
+        modifier
+            .height(170.dp)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .border(1.dp, Color.White.copy(alpha = 0.09f), shape)
+            .clickable { onClick(anime) }
+            .semantics(mergeDescendants = true) { contentDescription = anime.title },
+    ) {
+        NetImage(anime.poster.ifBlank { anime.cover }, Modifier.fillMaxSize(), null)
+        Box(
+            Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .height(94.dp)
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color(0xFF080A10).copy(alpha = 0f),
+                        0.55f to Color(0xFF080A10).copy(alpha = 0.80f),
+                        1f to Color(0xFF080A10).copy(alpha = 0.96f),
+                    ),
+                ),
+        )
+        Text(
+            compactNumber(res, anime.views),
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFFFBBF24),
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(8.dp)
+                .background(Color(0xFF080A10).copy(alpha = 0.85f), RoundedCornerShape(999.dp))
+                .padding(horizontal = 7.dp, vertical = 3.dp),
+        )
+        Text(
+            anime.title,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            lineHeight = 14.4.sp,
+            color = Color.White,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.align(Alignment.BottomStart).padding(start = 9.dp, end = 9.dp, bottom = 10.dp),
+        )
     }
 }
 

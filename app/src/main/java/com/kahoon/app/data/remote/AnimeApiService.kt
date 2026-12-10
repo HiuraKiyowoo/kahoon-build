@@ -28,11 +28,53 @@ interface AnimeApiService {
         @Query("sort") sort: String = "views",
     ): ApiResponse<MovieListData>
 
+    /**
+     * Server-side studio filter. A blank [studio] is not the same as "all": the endpoint then pages by id, so callers
+     * must always pass a name. Response is capped at [EXPLORE_PAGE_SIZE] items and does not page reliably.
+     */
+    @GET("3/2/explore/movie_studio")
+    suspend fun exploreByStudio(
+        @Query("studio") studio: String,
+        @Query("page") page: Int = 0,
+        @Query("sort") sort: String = "views",
+    ): ApiResponse<MovieListData>
+
+    /** Titles of one release year. Pages properly; `status` still needs filtering client-side. */
+    @GET("3/2/explore/movie_year")
+    suspend fun exploreByYear(
+        @Query("year") year: String,
+        @Query("page") page: Int = 0,
+        @Query("sort") sort: String = "views",
+    ): ApiResponse<MovieListData>
+
+    /** Every year [exploreByYear] accepts, newest first. */
+    @GET("3/2/explore/year")
+    suspend fun years(): ApiResponse<YearListData>
+
+    /**
+     * Server-ranked "hot" list. Unlike `data/home/list`'s three-item `hot`, this one takes a real [limit] (100 works)
+     * and is ordered by current interest. Ignores [page]: the same items come back for every page.
+     */
+    @GET("3/2/home/hot")
+    suspend fun homeHot(@Query("limit") limit: Int = 12): ApiResponse<MovieListData>
+
+    /** All-time most watched; same shape and limits as [homeHot]. */
+    @GET("3/2/home/popular")
+    suspend fun homePopular(@Query("limit") limit: Int = 12): ApiResponse<MovieListData>
+
+    /** Newest additions; same shape and limits as [homeHot]. */
+    @GET("3/2/home/new")
+    suspend fun homeNew(@Query("limit") limit: Int = 12): ApiResponse<MovieListData>
+
+    /** Random picks; same shape and limits as [homeHot]. */
+    @GET("3/2/home/random")
+    suspend fun homeRandom(@Query("limit") limit: Int = 12): ApiResponse<MovieListData>
+
     /** Titles with a recently released episode; `genre` holds the episode label, e.g. "Episode 5". */
     @GET("data/home/list_new_episode")
     suspend fun latestEpisodes(@Query("limit") limit: Int = 20): ApiResponse<MovieListData>
 
-    /** Beranda aggregate (slider/hot/new/today); only `hot` is consumed today. */
+    /** Beranda aggregate (slider/hot/new/today/waiting/…); only `hot` and `new` are mapped, and both cap at 3. */
     @GET("data/home/list")
     suspend fun homeList(): ApiResponse<HomeListData>
 
