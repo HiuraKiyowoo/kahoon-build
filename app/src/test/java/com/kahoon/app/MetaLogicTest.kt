@@ -18,6 +18,12 @@ import com.kahoon.app.data.meta.AniListCharacters
 import com.kahoon.app.data.meta.AniListImage
 import com.kahoon.app.data.meta.AniListName
 import com.kahoon.app.data.meta.AniListPerson
+import com.kahoon.app.data.meta.AniListStaff
+import com.kahoon.app.data.meta.AniListCharacterMedia
+import com.kahoon.app.data.meta.AniListCharacterMediaEdge
+import com.kahoon.app.data.meta.AniListMediaNode
+import com.kahoon.app.data.meta.VoiceActorMedia
+import com.kahoon.app.data.meta.voiceActorInfoOf
 import com.kahoon.app.data.meta.CastEntry
 import com.kahoon.app.data.meta.CastRole
 import com.kahoon.app.data.meta.AniListStreamingEpisode
@@ -206,5 +212,39 @@ class MetaLogicTest {
         assertEquals(cast[0], back[0])
         assertEquals(CastEntry("Tab Name", null, CastRole.SUPPORTING, null), back[1])
         assertEquals(emptyList<CastEntry>(), decodeCast(""))
+    }
+
+    @Test fun voiceActorInfoKeepsOnlyAnimeWithUsableTitles() {
+        val staff = AniListStaff(
+            name = AniListName("Yuuki Kaji"),
+            image = AniListImage(large = "https://img/va.jpg"),
+            characterMedia = AniListCharacterMedia(
+                listOf(
+                    AniListCharacterMediaEdge(
+                        "MAIN",
+                        AniListMediaNode(
+                            id = 16498, type = "ANIME", format = "TV", seasonYear = 2013, episodes = 25,
+                            title = AniListTitle("Shingeki no Kyojin"), coverImage = AniListImage(large = "https://img/aot.jpg"),
+                        ),
+                    ),
+                    // A manga credit must not leak into the anime rail.
+                    AniListCharacterMediaEdge(
+                        "SUPPORTING",
+                        AniListMediaNode(id = 900, type = "MANGA", format = "MANGA", title = AniListTitle("Some Manga")),
+                    ),
+                    // A node with no title at any language is dropped too.
+                    AniListCharacterMediaEdge(
+                        "SUPPORTING",
+                        AniListMediaNode(id = 1, type = "ANIME", format = "TV", title = AniListTitle(null, null, null)),
+                    ),
+                ),
+            ),
+        )
+        val info = voiceActorInfoOf(staff)
+        assertEquals("https://img/va.jpg", info.photo)
+        assertEquals(
+            listOf(VoiceActorMedia(16498, "Shingeki no Kyojin", "https://img/aot.jpg", "TV", 2013, 25, "MAIN")),
+            info.media,
+        )
     }
 }

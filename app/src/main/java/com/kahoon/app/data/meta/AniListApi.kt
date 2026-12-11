@@ -28,11 +28,16 @@ private const val MEDIA_FIELDS = "id idMal format seasonYear startDate{year} tit
     "averageScore popularity favourites episodes duration trailer{id site thumbnail} studios(isMain:true){nodes{name}} " +
     "tags{name rank isMediaSpoiler} nextAiringEpisode{episode airingAt} streamingEpisodes{title thumbnail} " +
     "relations{edges{relationType(version:2) node{type format title{romaji english native} synonyms}}} " +
-    "characters(perPage:12,sort:[ROLE,RELEVANCE,ID]){edges{role node{name{full} image{medium}} " +
-    "voiceActors(language:JAPANESE,sort:[RELEVANCE,ID]){name{full}}}}"
+    "characters(perPage:12,sort:[ROLE,RELEVANCE,ID]){edges{role node{id name{full} image{medium}} " +
+    "voiceActors(language:JAPANESE,sort:[RELEVANCE,ID]){id name{full}}}}"
 
 const val SEARCH_QUERY = "query(\$s:String){Page(perPage:6){media(search:\$s,type:ANIME){$MEDIA_FIELDS}}}"
 const val BY_ID_QUERY = "query(\$id:Int){Media(id:\$id,type:ANIME){$MEDIA_FIELDS}}"
+
+/** Everything the voice-actor sheet shows: their photo and the anime they have voiced, most popular first. */
+const val STAFF_MEDIA_QUERY = "query(\$id:Int){Staff(id:\$id){name{full} image{large} " +
+    "characterMedia(perPage:25,sort:[POPULARITY_DESC]){edges{characterRole " +
+    "node{id type format seasonYear episodes title{romaji english native} coverImage{large}}}}}}"
 
 @JsonClass(generateAdapter = true)
 data class GraphQlRequest(val query: String, val variables: Map<String, Any?>)
@@ -44,6 +49,7 @@ data class GraphQlResponse(val data: GraphQlData? = null)
 data class GraphQlData(
     @Json(name = "Page") val page: AniListPage? = null,
     @Json(name = "Media") val media: AniListMedia? = null,
+    @Json(name = "Staff") val staff: AniListStaff? = null,
 )
 
 @JsonClass(generateAdapter = true)
@@ -120,16 +126,41 @@ data class AniListCharacterEdge(
 )
 
 @JsonClass(generateAdapter = true)
-data class AniListCharacter(val name: AniListName? = null, val image: AniListImage? = null)
+data class AniListCharacter(val name: AniListName? = null, val image: AniListImage? = null, val id: Int? = null)
 
 @JsonClass(generateAdapter = true)
-data class AniListPerson(val name: AniListName? = null)
+data class AniListPerson(val name: AniListName? = null, val id: Int? = null)
 
 @JsonClass(generateAdapter = true)
 data class AniListName(val full: String? = null)
 
 @JsonClass(generateAdapter = true)
-data class AniListImage(val medium: String? = null)
+data class AniListImage(val medium: String? = null, val large: String? = null)
+
+@JsonClass(generateAdapter = true)
+data class AniListStaff(
+    val name: AniListName? = null,
+    val image: AniListImage? = null,
+    val characterMedia: AniListCharacterMedia? = null,
+)
+
+@JsonClass(generateAdapter = true)
+data class AniListCharacterMedia(val edges: List<AniListCharacterMediaEdge> = emptyList())
+
+@JsonClass(generateAdapter = true)
+data class AniListCharacterMediaEdge(val characterRole: String? = null, val node: AniListMediaNode? = null)
+
+/** The subset of a media node the voice-actor sheet needs (title/cover/shape only). */
+@JsonClass(generateAdapter = true)
+data class AniListMediaNode(
+    val id: Int? = null,
+    val type: String? = null,
+    val format: String? = null,
+    val seasonYear: Int? = null,
+    val episodes: Int? = null,
+    val title: AniListTitle = AniListTitle(),
+    val coverImage: AniListImage? = null,
+)
 
 @JsonClass(generateAdapter = true)
 data class AniListTrailer(val id: String? = null, val site: String? = null, val thumbnail: String? = null)

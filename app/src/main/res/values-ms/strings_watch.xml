@@ -96,6 +96,10 @@
     <string name="watch_cast">Watak &amp; Pelakon Suara</string>
     <string name="watch_cast_main">Utama</string>
     <string name="watch_cast_supporting">Sampingan</string>
+    <string name="watch_va_role">Seiyuu (pelakon suara Jepun)</string>
+    <string name="watch_va_rail">Anime yang disuarakan</string>
+    <string name="watch_va_empty">Belum ada anime diketahui</string>
+    <string name="watch_va_not_in_catalog">Tiada dalam katalog Kahoon</string>
     <string name="watch_trailer">Tonton treler</string>
     <string name="trailer_embed_error">Treler tidak boleh dimainkan di sini. Cuba buka terus di YouTube.</string>
     <string name="watch_read_manga">Baca versi manga</string>

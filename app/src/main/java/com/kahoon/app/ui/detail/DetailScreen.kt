@@ -156,6 +156,9 @@ import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import com.kahoon.app.data.meta.VoiceActorMedia
 import com.kahoon.app.ui.components.KahoonSnackbarHost
 import com.kahoon.app.data.Episode
 import com.kahoon.app.data.local.WatchHistoryEntity
@@ -198,12 +201,19 @@ fun DetailRoute(
     val progress by vm.progress.collectAsStateWithLifecycle()
     val downloads by vm.downloadMap.collectAsStateWithLifecycle()
     val message by vm.messages.collectAsStateWithLifecycle()
+    val vaPick by vm.vaPick.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val res = LocalContext.current.resources
     LaunchedEffect(message) {
         message?.let {
             vm.messageShown()
             snackbar.showSnackbar(it(res))
+        }
+    }
+    LaunchedEffect(vaPick) {
+        vaPick?.let {
+            vm.vaPickShown()
+            onAnimeClick(it, "voice-$entryKey")
         }
     }
     LaunchedEffect(state.mangaLookup) {
@@ -228,6 +238,9 @@ fun DetailRoute(
             onGenre,
         )
         KahoonSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+        state.vaSheet?.let { sheet ->
+            VoiceActorBottomSheet(sheet, onDismiss = vm::closeVoiceActor, onPick = vm::openVoiceActorAnime)
+        }
     }
 }
 
@@ -471,7 +484,7 @@ private fun DetailScreen(
                         Column(Modifier.padding(top = 24.dp)) {
                             SectionHeader(stringResource(R.string.watch_cast))
                             Spacer(Modifier.height(12.dp))
-                            CastRow(cast)
+                            CastRow(cast, onVoiceActor = vm::openVoiceActor)
                         }
                     }
                 }
@@ -1262,12 +1275,13 @@ private fun ReadMangaButton(lookup: MangaLookup, onClick: () -> Unit, modifier: 
     }
 }
 
-/** Characters and their Japanese voice actors from AniList, main cast first; swipe for more. */
+/** Characters and their Japanese voice actors from AniList, main cast first; swipe for more. A named voice actor is tappable. */
 @Composable
-private fun CastRow(cast: List<CastEntry>) {
+private fun CastRow(cast: List<CastEntry>, onVoiceActor: (Int, String) -> Unit) {
     LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         items(cast, key = { it.role.name + it.character + it.voiceActor.orEmpty() }) { c ->
             val role = stringResource(if (c.role == CastRole.MAIN) R.string.watch_cast_main else R.string.watch_cast_supporting)
+            val vaId = c.voiceActorId
             Column(
                 Modifier.width(88.dp).semantics(mergeDescendants = true) {},
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -1278,12 +1292,93 @@ private fun CastRow(cast: List<CastEntry>) {
                 Text(
                     c.voiceActor ?: role,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (vaId != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
+                    modifier = if (vaId != null) {
+                        Modifier.clip(RoundedCornerShape(6.dp)).clickable { onVoiceActor(vaId, c.voiceActor.orEmpty()) }
+                    } else {
+                        Modifier
+                    },
                 )
             }
         }
     }
 }
+
+/** Voice actor's other anime: photo/name header and a horizontal rail of posters, each opening its catalog entry. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun VoiceActorBottomSheet(sheet: VoiceActorSheet, onDismiss: () -> Unit, onPick: (VoiceActorMedia) -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().padding(bottom = 20.dp).navigationBarsPadding()) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                NetImage(sheet.photo.orEmpty(), Modifier.size(56.dp).clip(CircleShape))
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(sheet.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        stringResource(R.string.watch_va_role),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (sheet.searching) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            }
+            Spacer(Modifier.height(16.dp))
+            when {
+                sheet.loading -> Box(Modifier.fillMaxWidth().height(180.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.dp)
+                }
+                sheet.items.isEmpty() -> Text(
+                    stringResource(R.string.watch_va_empty),
+                    Modifier.padding(horizontal = 20.dp, vertical = 24.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                else -> Column {
+                    Text(
+                        stringResource(R.string.watch_va_rail),
+                        Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 20.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        items(sheet.items, key = { it.anilistId }) { item ->
+                            Column(
+                                Modifier.width(116.dp).clip(RoundedCornerShape(12.dp)).clickable(enabled = !sheet.searching) { onPick(item) },
+                            ) {
+                                NetImage(item.coverUrl.orEmpty(), Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(12.dp)))
+                                Spacer(Modifier.height(6.dp))
+                                Text(item.title, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                val meta = vaMetaLine(item)
+                                if (meta.isNotEmpty()) Text(
+                                    meta,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** "TV · 2013 · 25 eps" for a voice-actor credit; blanks are dropped. */
+private fun vaMetaLine(item: VoiceActorMedia): String =
+    listOfNotNull(
+        item.format?.replace('_', ' ')?.lowercase()?.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() },
+        item.year?.toString(),
+        item.episodes?.let { "$it eps" },
+    ).joinToString(" · ")

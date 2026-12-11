@@ -96,6 +96,10 @@
     <string name="watch_cast">Characters &amp; Voice Actors</string>
     <string name="watch_cast_main">Main</string>
     <string name="watch_cast_supporting">Supporting</string>
+    <string name="watch_va_role">Seiyuu (Japanese voice actor)</string>
+    <string name="watch_va_rail">Anime voiced</string>
+    <string name="watch_va_empty">No known anime yet</string>
+    <string name="watch_va_not_in_catalog">Not in the Kahoon catalog</string>
     <string name="watch_trailer">Watch trailer</string>
     <string name="trailer_embed_error">The trailer can\'t be played here. Try opening it directly on YouTube.</string>
     <string name="watch_read_manga">Read the manga</string>

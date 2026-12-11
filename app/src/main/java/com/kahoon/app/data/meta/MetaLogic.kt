@@ -32,7 +32,28 @@ data class AnimeMeta(
 
 enum class CastRole { MAIN, SUPPORTING }
 
-data class CastEntry(val character: String, val imageUrl: String?, val role: CastRole, val voiceActor: String?)
+/** [voiceActorId] is the AniList staff id, used to open that person's other anime; null when AniList named none. */
+data class CastEntry(
+    val character: String,
+    val imageUrl: String?,
+    val role: CastRole,
+    val voiceActor: String?,
+    val voiceActorId: Int? = null,
+)
+
+/** One anime from a voice actor's filmography, as the [AniListStaff] characterMedia edge reports it. */
+data class VoiceActorMedia(
+    val anilistId: Int,
+    val title: String,
+    val coverUrl: String?,
+    val format: String?,
+    val year: Int?,
+    val episodes: Int?,
+    val role: String?,
+)
+
+/** Photo plus the anime a voice actor has voiced, ANIME entries only, in AniList's popularity order. */
+data class VoiceActorInfo(val photo: String?, val media: List<VoiceActorMedia>)
 
 enum class SegmentKind { OP, ED, RECAP }
 
@@ -137,19 +158,50 @@ fun castOf(m: AniListMedia): List<CastEntry> = m.characters?.edges.orEmpty().map
         else -> return@mapNotNull null
     }
     val name = e.node?.name?.full?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
-    CastEntry(name, e.node.image?.medium, role, e.voiceActors.firstOrNull()?.name?.full?.trim()?.takeIf { it.isNotEmpty() })
+    val va = e.voiceActors.firstOrNull()
+    CastEntry(
+        name,
+        e.node.image?.medium,
+        role,
+        va?.name?.full?.trim()?.takeIf { it.isNotEmpty() },
+        va?.id,
+    )
+}
+
+/** AniList staff -> the sheet's photo and anime list; MANGA credits are dropped, as are entries with no usable title. */
+fun voiceActorInfoOf(staff: AniListStaff): VoiceActorInfo {
+    val media = staff.characterMedia?.edges.orEmpty().mapNotNull { edge ->
+        val node = edge.node ?: return@mapNotNull null
+        if (node.type != "ANIME") return@mapNotNull null
+        val id = node.id ?: return@mapNotNull null
+        val title = listOfNotNull(node.title.romaji, node.title.english, node.title.native)
+            .mapNotNull { it?.trim()?.takeIf(String::isNotEmpty) }
+            .firstOrNull() ?: return@mapNotNull null
+        VoiceActorMedia(
+            anilistId = id,
+            title = title,
+            coverUrl = node.coverImage?.large?.trim()?.takeIf { it.isNotEmpty() },
+            format = node.format,
+            year = node.seasonYear,
+            episodes = node.episodes?.takeIf { it > 0 },
+            role = edge.characterRole,
+        )
+    }.distinctBy { it.anilistId }
+    return VoiceActorInfo(staff.image?.large?.trim()?.takeIf { it.isNotEmpty() }, media)
 }
 
 /** One cast entry per line, fields tab-separated, for the anime_link cache. */
 fun encodeCast(cast: List<CastEntry>): String = cast.joinToString("\n") { c ->
-    listOf(c.role.name, c.character, c.voiceActor.orEmpty(), c.imageUrl.orEmpty()).joinToString("\t") { it.replace('\t', ' ').replace('\n', ' ') }
+    listOf(c.role.name, c.character, c.voiceActor.orEmpty(), c.imageUrl.orEmpty(), c.voiceActorId?.toString().orEmpty())
+        .joinToString("\t") { it.replace('\t', ' ').replace('\n', ' ') }
 }
 
 fun decodeCast(text: String): List<CastEntry> = text.lines().mapNotNull { line ->
     val f = line.split('\t')
     if (f.size < 4) return@mapNotNull null
     val role = CastRole.entries.firstOrNull { it.name == f[0] } ?: return@mapNotNull null
-    CastEntry(f[1], f[3].ifEmpty { null }, role, f[2].ifEmpty { null })
+    // Rows written before the voice-actor id existed carry four fields; the id then stays null.
+    CastEntry(f[1], f[3].ifEmpty { null }, role, f[2].ifEmpty { null }, f.getOrNull(4)?.toIntOrNull())
 }
 
 /**

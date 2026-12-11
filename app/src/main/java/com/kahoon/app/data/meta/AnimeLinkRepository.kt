@@ -36,6 +36,12 @@ class AnimeLinkRepository(
         dao.get(animeId)?.takeIf { it.state == LinkState.LINKED.name }?.malId
     }
 
+    /** A voice actor's photo and other anime, fetched fresh on each sheet open (never cached; not bulk collection). */
+    suspend fun voiceActorInfo(staffId: Int): VoiceActorInfo = withContext(Dispatchers.IO) {
+        val staff = request(STAFF_MEDIA_QUERY, mapOf("id" to staffId))?.staff ?: return@withContext VoiceActorInfo(null, emptyList())
+        voiceActorInfoOf(staff)
+    }
+
     /** Title first (same year), then up to three synonyms (±1 year); at most four requests. */
     private suspend fun search(anime: Anime): AnimeMeta? {
         val synonyms = synonymsOf(anime.alternativeTitles)
@@ -51,7 +57,9 @@ class AnimeLinkRepository(
 
     /** New metadata for a stale link, or null when it is fresh or the refresh failed. */
     private suspend fun refreshed(row: AnimeLinkEntity): AnimeMeta? {
-        if (!needsRefresh(LinkState.LINKED, row.fetchedAt, row.nextAiringAt, now())) return null
+        // Rows cached before voice-actor ids existed get one refresh, so their cast becomes tappable.
+        val staleCast = row.cast.isNotEmpty() && row.meta().cast.any { it.voiceActor != null && it.voiceActorId == null }
+        if (!staleCast && !needsRefresh(LinkState.LINKED, row.fetchedAt, row.nextAiringAt, now())) return null
         val id = row.anilistId ?: return null
         val media = request(BY_ID_QUERY, mapOf("id" to id))?.media ?: return null
         return store(row.animeId, media)

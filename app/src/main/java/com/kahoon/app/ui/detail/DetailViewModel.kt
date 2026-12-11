@@ -16,6 +16,9 @@ import com.kahoon.app.data.local.CollectionListEntity
 import com.kahoon.app.data.SeasonEntry
 import com.kahoon.app.data.meta.AnimeLinkRepository
 import com.kahoon.app.data.meta.AnimeMeta
+import com.kahoon.app.data.meta.VoiceActorMedia
+import com.kahoon.app.data.meta.airedYearOf
+import com.kahoon.app.data.meta.normTitle
 import com.kahoon.app.data.manga.MangaRepository
 import com.kahoon.app.data.rankSimilar
 import com.kahoon.app.data.local.WatchHistoryEntity
@@ -69,6 +72,19 @@ data class DetailUiState(
     val meta: AnimeMeta? = null,
     /** "Baca versi manga": where the lookup of the source manga stands. */
     val mangaLookup: MangaLookup = MangaLookup.Idle,
+    /** The open voice-actor sheet, or null when none is shown. */
+    val vaSheet: VoiceActorSheet? = null,
+)
+
+/** The voice-actor bottom sheet: their photo plus the anime they have voiced, loaded on open. */
+data class VoiceActorSheet(
+    val staffId: Int,
+    val name: String,
+    val photo: String? = null,
+    val loading: Boolean = true,
+    val items: List<VoiceActorMedia> = emptyList(),
+    /** True while a tapped item is being matched against the catalog. */
+    val searching: Boolean = false,
 )
 
 sealed interface MangaLookup {
@@ -276,6 +292,61 @@ class DetailViewModel(
     private fun say(text: UiText) { _messages.value = text::resolve }
     private fun say(@androidx.annotation.StringRes id: Int, vararg args: Any) = say(UiText(id, args.toList()))
     fun messageShown() { _messages.value = null }
+
+    private val _vaPick = MutableStateFlow<Anime?>(null)
+    /** One-shot: an anime matched from the voice-actor sheet; the screen opens Detail and clears it. */
+    val vaPick: StateFlow<Anime?> = _vaPick.asStateFlow()
+    fun vaPickShown() { _vaPick.value = null }
+
+    /** Opens the voice-actor sheet; fetch runs once per staff id and never blocks the detail page. */
+    fun openVoiceActor(staffId: Int, name: String) {
+        val current = _state.value.vaSheet
+        if (current?.staffId == staffId && (current.loading || current.items.isNotEmpty())) return
+        _state.update { it.copy(vaSheet = VoiceActorSheet(staffId, name)) }
+        viewModelScope.launch {
+            val info = links.voiceActorInfo(staffId)
+            _state.update { s ->
+                val sheet = s.vaSheet
+                if (sheet == null || sheet.staffId != staffId) s
+                else s.copy(vaSheet = sheet.copy(photo = info.photo, items = info.media, loading = false))
+            }
+        }
+    }
+
+    fun closeVoiceActor() { _state.update { it.copy(vaSheet = null) } }
+
+    /** Matches a tapped voice-actor credit against the catalog, then opens it or reports the miss. */
+    fun openVoiceActorAnime(item: VoiceActorMedia) {
+        val sheet = _state.value.vaSheet ?: return
+        if (sheet.searching) return
+        _state.update { it.copy(vaSheet = sheet.copy(searching = true)) }
+        viewModelScope.launch {
+            val found = findInCatalog(item.title, item.year)
+            _state.update { s ->
+                if (found != null) s.copy(vaSheet = null) else s.copy(vaSheet = s.vaSheet?.copy(searching = false))
+            }
+            if (found != null) _vaPick.value = found else say(R.string.watch_va_not_in_catalog)
+        }
+    }
+
+    /** Catalog search by title (accents/punctuation folded); exact then substring, year within ±1 when known. */
+    private suspend fun findInCatalog(title: String, year: Int?): Anime? {
+        val wanted = normTitle(title)
+        if (wanted.isEmpty()) return null
+        val items = repo.explore(page = 0, keyword = title).getOrNull().orEmpty()
+        if (items.isEmpty()) return null
+        fun yearOk(a: Anime): Boolean {
+            if (year == null) return true
+            val y = airedYearOf(a.airedStart) ?: return true
+            return kotlin.math.abs(y - year) <= 1
+        }
+        items.firstOrNull { normTitle(it.title) == wanted && yearOk(it) }?.let { return it }
+        items.firstOrNull { normTitle(it.title) == wanted }?.let { return it }
+        return items.firstOrNull { a ->
+            val n = normTitle(a.title)
+            n.isNotEmpty() && (n.contains(wanted) || wanted.contains(n)) && yearOk(a)
+        }
+    }
 
     fun download(episode: Episode) {
         val anime = _state.value.anime ?: return
