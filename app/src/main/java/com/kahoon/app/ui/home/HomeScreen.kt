@@ -430,7 +430,6 @@ private fun HomeScreen(
                             onClick = { onAnimeClick(it, "home-collection") },
                             origin = "home-collection",
                             caption = { a -> state.collectionLatest.firstOrNull { it.anime.id == a.id }?.episodeLabel },
-                            airingBadge = false,
                         )
                     }
                 }
@@ -454,7 +453,7 @@ private fun HomeScreen(
                     Section(stringResource(R.string.browse_home_latest)) {
                         val releases = remember(feed.latest) { feed.latest.associateBy { it.anime.id } }
                         val res = LocalContext.current.resources
-                        PosterRow(feed.latest.map { it.anime }, feed.loading, { onAnimeClick(it, "home-latest") }, origin = "home-latest", isNew = { true }, airingBadge = false, caption = { a ->
+                        PosterRow(feed.latest.map { it.anime }, feed.loading, { onAnimeClick(it, "home-latest") }, origin = "home-latest", isNew = { true }, caption = { a ->
                             releases[a.id]?.let { r ->
                                 listOf(r.episodeLabel.trim(), relativeTime(res, r.updatedAt))
                                     .filter { it.isNotBlank() }
@@ -470,7 +469,7 @@ private fun HomeScreen(
                 item(key = "today") {
                     Section(stringResource(R.string.browse_home_today), subtitle = todayLabel, onSeeAll = onSchedule) {
                         val releaseFmt = stringResource(R.string.browse_release_at, "%1\$s")
-                        PosterRow(feed.today, feed.loading, { onAnimeClick(it, "home-today") }, origin = "home-today", airingBadge = false, caption = { a ->
+                        PosterRow(feed.today, feed.loading, { onAnimeClick(it, "home-today") }, origin = "home-today", caption = { a ->
                             a.nextAirTime.takeIf { it.isNotBlank() }?.let { releaseFmt.format(airTime(it)) }
                         })
                     }
@@ -495,7 +494,7 @@ private fun HomeScreen(
                         stringResource(R.string.browse_home_for_you),
                         subtitle = stringResource(R.string.browse_home_for_you_subtitle),
                     ) {
-                        PosterRow(feed.forYou, false, { onAnimeClick(it, "home-for-you") }, origin = "home-for-you", airingBadge = false)
+                        PosterRow(feed.forYou, false, { onAnimeClick(it, "home-for-you") }, origin = "home-for-you")
                     }
                 }
             }
@@ -508,7 +507,7 @@ private fun HomeScreen(
                         val viewsFmt = stringResource(R.string.browse_views, "%1\$s")
                         PosterRow(
                             feed.thisSeason, feed.loading, { onAnimeClick(it, "home-season") },
-                            origin = "home-season", airingBadge = false,
+                            origin = "home-season",
                             caption = { viewsFmt.format(compactNumber(seasonRes, it.views)) },
                         )
                     }
@@ -519,7 +518,7 @@ private fun HomeScreen(
                 Section(stringResource(R.string.common_sort_popular), subtitle = stringResource(R.string.browse_home_popular_subtitle), onSeeAll = { onExplore(null) }) {
                     val top = feed.popular.take(10)
                     if (top.isEmpty()) {
-                        PosterRow(top, feed.loading, { onAnimeClick(it, "home-popular") }, airingBadge = false)
+                        PosterRow(top, feed.loading, { onAnimeClick(it, "home-popular") })
                     } else {
                         PopularChart(top, { onAnimeClick(it, "home-popular") }, origin = "home-popular")
                     }

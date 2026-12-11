@@ -7,6 +7,7 @@ import androidx.compose.ui.res.stringResource
 import com.kahoon.app.ui.components.LocalNavBarPadding
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,18 +17,20 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.EventBusy
-import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.Badge
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Tab
@@ -44,6 +47,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -59,7 +65,6 @@ import com.kahoon.app.data.local.SettingsStore
 import com.kahoon.app.ui.components.ErrorState
 import com.kahoon.app.ui.components.MessageState
 import com.kahoon.app.ui.components.NetImage
-import com.kahoon.app.ui.components.Pill
 import com.kahoon.app.ui.components.SkeletonBox
 import com.kahoon.app.ui.components.TagChip
 import com.kahoon.app.util.Day
@@ -221,10 +226,14 @@ fun ScheduleRoute(onAnimeClick: OpenAnime) {
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.fillMaxSize(),
                     ) {
-                        items(shown, key = { it.id }) { anime ->
-                            ScheduleRow(anime, origin = "schedule-${day.apiValue}", onClick = { onAnimeClick(anime, "schedule-${day.apiValue}") })
-                        }
-                    }
+                        itemsIndexed(shown, key = { _, anime -> anime.id }) { index, anime ->
+                            ScheduleRow(
+                                anime,
+                                origin = "schedule-${day.apiValue}",
+                                onClick = { onAnimeClick(anime, "schedule-${day.apiValue}") },
+                                isLast = index == shown.lastIndex,
+                            )
+                        }                    }
                 }
             }
         }
@@ -280,8 +289,13 @@ private fun SeasonPage(
                                 modifier = Modifier.padding(top = 8.dp),
                             )
                         }
-                        items(list, key = { "$title-${it.id}" }) { anime ->
-                            ScheduleRow(anime, origin = "schedule-season", onClick = { onAnimeClick(anime, "schedule-season") })
+                        itemsIndexed(list, key = { _, anime -> "$title-${anime.id}" }) { index, anime ->
+                            ScheduleRow(
+                                anime,
+                                origin = "schedule-season",
+                                onClick = { onAnimeClick(anime, "schedule-season") },
+                                isLast = index == list.lastIndex,
+                            )
                         }
                     }
                 }
@@ -290,52 +304,93 @@ private fun SeasonPage(
     }
 }
 
+/**
+ * One schedule entry, laid out as a timeline: the air time on the left, a rail with a dot, then the poster and the
+ * title. Reading down the rail gives the day's order at a glance, which a plain poster row does not.
+ *
+ * The rail is drawn behind the row rather than composed as a Box, so it follows whatever height the text ends up
+ * with (large font scales, two-line titles) and still reaches into the gap before the next entry.
+ */
 @Composable
-private fun ScheduleRow(anime: Anime, origin: String, onClick: () -> Unit) {
-    Row(
+private fun ScheduleRow(anime: Anime, origin: String, onClick: () -> Unit, isLast: Boolean = false) {
+    val time = airTime(anime.nextAirTime)
+    val dot = MaterialTheme.colorScheme.tertiary
+    val hairline = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
+    val gap = 12.dp
+    Box(
         Modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.medium)
-            .clickable(onClick = onClick)
-            .padding(4.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .drawBehind {
+                val cx = 50.dp.toPx()
+                drawCircle(dot, 4.dp.toPx(), Offset(cx, 13.dp.toPx()))
+                if (!isLast) {
+                    // Ends inside the next entry, where its dot takes over, so the track reads as one line.
+                    drawRect(
+                        hairline,
+                        topLeft = Offset(cx - 0.75.dp.toPx(), 22.dp.toPx()),
+                        size = Size(1.5.dp.toPx(), size.height + gap.toPx() - 22.dp.toPx()),
+                    )
+                }
+            },
     ) {
-        NetImage(
-            anime.poster,
-            Modifier.width(76.dp).aspectRatio(2f / 3f).sharedKey(sharedPosterKey(anime.id, origin)).clip(MaterialTheme.shapes.small),
-            // The clickable row merges its texts for TalkBack; an image description would replace them.
-            null,
-        )
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            val time = airTime(anime.nextAirTime)
-            if (time.isNotBlank()) {
-                Pill(
-                    time,
-                    leading = Icons.Rounded.Schedule,
-                    container = MaterialTheme.colorScheme.primaryContainer,
-                    content = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
-                Spacer(Modifier.height(6.dp))
-            }
-            Text(anime.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(4.dp))
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(MaterialTheme.shapes.medium)
+                .clickable(onClick = onClick),
+            verticalAlignment = Alignment.Top,
+        ) {
+            // Time gutter: fixed width so every rail dot lines up, blank when the API has no air time.
             Text(
-                anime.genres.take(3).joinToString(" • "),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                time,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.tertiary,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 6.dp).width(44.dp),
             )
-            // Schedule items from Animekompi carry no view count; hide the pill instead of showing "0".
-            if (anime.views > 0) {
-                Spacer(Modifier.height(6.dp))
-                Pill(
-                    compactNumber(LocalContext.current.resources, anime.views),
-                    leading = Icons.Rounded.Visibility,
-                    container = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    content = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            Spacer(Modifier.width(12.dp))
+            NetImage(
+                anime.poster,
+                Modifier
+                    .width(62.dp)
+                    .aspectRatio(2f / 3f)
+                    .sharedKey(sharedPosterKey(anime.id, origin))
+                    .clip(RoundedCornerShape(10.dp)),
+                // The clickable row merges its texts for TalkBack; an image description would replace them.
+                null,
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f).padding(top = 2.dp)) {
+                Text(anime.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                val genres = anime.genres.take(3).joinToString(" • ")
+                if (genres.isNotBlank()) {
+                    Text(
+                        genres,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+                // Schedule items from Animekompi carry no view count; hide the line instead of showing "0".
+                if (anime.views > 0) {
+                    Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Rounded.Visibility,
+                            null,
+                            Modifier.size(13.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            compactNumber(LocalContext.current.resources, anime.views),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
         }
     }

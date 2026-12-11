@@ -35,12 +35,25 @@ class PlaybackHolder(private val app: Application, private val videoHttpClient: 
     /** Episode the live player belongs to, so returning from the mini window reuses it instead of re-buffering. */
     private var currentKey: String? = null
 
+    /**
+     * True when the last [acquireOrReuse] handed back the already-playing player instead of building a new one.
+     * The player screen reads it once on entry to know it must not re-prepare the stream.
+     */
+    var reusedLive: Boolean = false
+        private set
+
     /** Reuses the live player when it already plays [key] (mini window -> full screen); otherwise builds a new one. */
     fun acquireOrReuse(key: String): ExoPlayer {
         val live = player
-        if (live != null && currentKey == key) return live
+        // A blank key means the caller has not resolved its episode yet (the screen is still restoring state).
+        // Reusing the live player is right in that case: tearing it down would restart a stream that is fine.
+        if (live != null && (currentKey == key || key.isBlank())) {
+            reusedLive = true
+            return live
+        }
         val p = acquire()
         currentKey = key
+        reusedLive = false
         return p
     }
 

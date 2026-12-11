@@ -976,6 +976,18 @@ private fun EpisodeRow(
                 // The row's texts already say which episode; a description would replace them in TalkBack.
                 null,
             )
+            // The thumbnail fades out toward its right edge so the artwork dissolves into the row instead of
+            // ending on a hard rectangle — the gradient stops at the poster, the text beside it stays clean.
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.horizontalGradient(
+                        0f to Color.Transparent,
+                        0.30f to Color.Transparent,
+                        0.72f to Color.Black.copy(alpha = 0.60f),
+                        1f to Color.Black.copy(alpha = 0.95f),
+                    ),
+                ),
+            )
             if (finished) {
                 Icon(Icons.Rounded.Check, stringResource(R.string.watch_watched_cd), tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.align(Alignment.Center).size(22.dp))
             }

@@ -171,11 +171,6 @@ fun Pill(
     }
 }
 
-@Composable
-fun LiveDot(modifier: Modifier = Modifier) {
-    Box(modifier.size(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.tertiary))
-}
-
 /** Corner radius of a poster badge tab: the top-start corner matches the card, the free corner stays rounded. */
 val CornerTabShape = RoundedCornerShape(topStart = 6.dp, bottomEnd = 9.dp)
 
@@ -213,8 +208,6 @@ fun PosterCard(
     sharedOrigin: String? = null,
     /** Shows the BARU badge (it wins over Tayang). */
     isNew: Boolean = false,
-    /** Shows the "Tayang" corner badge (with its live dot) for ongoing titles. Off on Beranda, which is decluttered. */
-    airingBadge: Boolean = true,
     /** Marks the title the user is on, e.g. the open season in "Season & Terkait". */
     highlighted: Boolean = false,
     /** Short count pill in the top-right corner, e.g. "3 baru". */
@@ -236,8 +229,6 @@ fun PosterCard(
         (if (width != null) modifier.width(width) else modifier)
             .pressScale(interaction)
             .clip(ListCardShape)
-            // Tonal filled card; the active/selected title gets the primary container instead.
-            .background(if (marked) colors.primaryContainer else colors.surfaceContainerLow)
             .combinedClickable(
                 interactionSource = interaction,
                 indication = LocalIndication.current,
@@ -248,8 +239,7 @@ fun PosterCard(
             .semantics(mergeDescendants = true) {
                 contentDescription = posterDescription(res, anime.title, caption, badge, isNew, anime.isOngoing, selected, rating)
                 if (onLongClick != null) customActions = listOf(CustomAccessibilityAction(longClickLabel) { onLongClick(); true })
-            }
-            .padding(8.dp),
+            },
     ) {
         val poster = rememberSharedKey(sharedOrigin?.let { sharedPosterKey(anime.id, it) })
         Box(
@@ -271,9 +261,7 @@ fun PosterCard(
             val cornerBadge = Modifier.align(Alignment.TopStart).aboveSharedElements().revealWhenLanded(poster)
             when {
                 isNew -> NewBadge(cornerBadge)
-                airingBadge && anime.isOngoing -> CornerTab(cornerBadge, container = ImageScrim.copy(alpha = 0.82f), contentColor = Color.White) {
-                    LiveDot()
-                    Spacer(Modifier.width(6.dp))
+                anime.isOngoing -> CornerTab(cornerBadge, container = ImageScrim.copy(alpha = 0.82f), contentColor = Color.White) {
                     Text(stringResource(R.string.common_status_airing), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color.White)
                 }
             }
@@ -444,8 +432,6 @@ fun PosterRow(
     /** Shared-poster origin for this row, e.g. "home-popular"; null disables the poster transition. */
     origin: String? = null,
     isNew: (Anime) -> Boolean = { false },
-    /** Shows the "Tayang" corner badge for ongoing titles; off on Beranda. */
-    airingBadge: Boolean = true,
     /** Pil badge per kartu (mis. "Hentai · Sub"); null menyembunyikan. */
     badge: (Anime) -> String? = { null },
     highlightId: String? = null,
@@ -470,7 +456,6 @@ fun PosterRow(
                         badge = badge(anime),
                         sharedOrigin = origin,
                         isNew = isNew(anime),
-                        airingBadge = airingBadge,
                         highlighted = anime.id == highlightId,
                     )
                 }

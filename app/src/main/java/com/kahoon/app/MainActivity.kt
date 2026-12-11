@@ -10,13 +10,18 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.colorResource
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kahoon.app.data.local.ThemeMode
@@ -42,6 +47,9 @@ class MainActivity : ComponentActivity() {
     /** Where a notification, shortcut or widget tap wants to land; consumed once by the nav host. */
     private val pendingTarget = mutableStateOf<LaunchTarget?>(null)
 
+    /** Shortcuts and the update check run once per process; onStart fires on every return to the app. */
+    private var startWorkDone = false
+
     private fun Intent.launchTarget() = parseLaunchTarget(
         getStringExtra(EXTRA_OPEN_ANIME_ID), getStringExtra(EXTRA_OPEN_TAB), getStringExtra(EXTRA_RESUME_EPISODE_ID),
         getStringExtra(EXTRA_OPEN_MANGA_ID),
@@ -62,9 +70,14 @@ class MainActivity : ComponentActivity() {
         setContent {
             val settings by settingsFlow.collectAsStateWithLifecycle(initialValue = null)
             val ageConfirmed by ageFlow.collectAsStateWithLifecycle(initialValue = null)
-            // Wait for persisted settings so the first frame already uses the right theme.
-            val current = settings ?: return@setContent
-            val confirmed = ageConfirmed ?: return@setContent
+            // First frame: DataStore has not answered yet. Paint the window colour (the same one the pre-Compose
+            // window uses) instead of composing nothing, so the launch never shows a dead, empty frame.
+            val current = settings
+            val confirmed = ageConfirmed
+            if (current == null || confirmed == null) {
+                Box(Modifier.fillMaxSize().background(colorResource(R.color.window_background)))
+                return@setContent
+            }
             val scope = rememberCoroutineScope()
 
             val dark = when (current.themeMode) {
@@ -110,6 +123,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        // Once per process, not per start: the shortcuts and the update check do the same work every time and
+        // each call is a binder round-trip to the launcher / a WorkManager enqueue on the main thread.
+        if (startWorkDone) return
+        startWorkDone = true
         Shortcuts.publishFixed(this)
         AppUpdateWorker.runNow(this)
         (application as KahoonApp).container.refreshHomeSurfaces()

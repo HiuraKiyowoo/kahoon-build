@@ -62,36 +62,46 @@ import okhttp3.OkHttpClient
 // Code contributor: Andra
 /** Manual DI: one instance of each dependency for the whole process. */
 class AppContainer(private val app: Application) {
+    /**
+     * Everything here is built on first use. Application.onCreate runs on the main thread before the first frame,
+     * so constructing the database, five OkHttp clients and the repositories up front delayed the launch for
+     * dependencies that most sessions never touch (manga, downloads, backup).
+     */
+
     // MangaDns only changes blocked Indonesian manga hosts; everything derived from this client inherits it.
-    val httpClient: OkHttpClient = AnimeApiService.createHttpClient().newBuilder().dns(MangaDns()).build()
+    val httpClient: OkHttpClient by lazy { AnimeApiService.createHttpClient().newBuilder().dns(MangaDns()).build() }
 
     /** Connectivity plus "showing cached data since"; drives the offline indicators. */
-    val networkStatus = NetworkStatus().also { it.start(app) }
+    val networkStatus by lazy { NetworkStatus().also { it.start(app) } }
 
     /** API-only client with the 50 MB disk cache; images keep [httpClient] and Coil's own cache. */
-    private val apiHttpClient = apiCacheClient(
-        httpClient,
-        runCatching { Cache(app.cacheDir.resolve("api_cache"), 50L * 1024 * 1024) }.getOrNull(),
-        networkStatus,
-    )
-    private val database = KahoonDatabase.create(app)
-    val settingsStore = SettingsStore(app)
-    val libraryRepository = LibraryRepository(database)
-    val collectionListRepository = CollectionListRepository(database)
-    val profileRepository = ProfileRepository(database)
-    val mangaLibrary = MangaLibrary(database)
-    val animeRepository = AnimeRepository(
-        AnimeApiService.create(apiHttpClient),
-        AnimeApiService.create(apiHttpClient.newBuilder().addInterceptor(ForceCache).build()),
-        kuramanime = KuramanimeSource(httpClient, mature = { settingsStore.matureContent.first() }),
-        animekompi = AnimekompiSource(httpClient, mature = { settingsStore.matureContent.first() }),
-        mature = { settingsStore.matureContent.first() },
-    )
+    private val apiHttpClient by lazy {
+        apiCacheClient(
+            httpClient,
+            runCatching { Cache(app.cacheDir.resolve("api_cache"), 50L * 1024 * 1024) }.getOrNull(),
+            networkStatus,
+        )
+    }
+    private val database by lazy { KahoonDatabase.create(app) }
+    val settingsStore by lazy { SettingsStore(app) }
+    val libraryRepository by lazy { LibraryRepository(database) }
+    val collectionListRepository by lazy { CollectionListRepository(database) }
+    val profileRepository by lazy { ProfileRepository(database) }
+    val mangaLibrary by lazy { MangaLibrary(database) }
+    val animeRepository by lazy {
+        AnimeRepository(
+            AnimeApiService.create(apiHttpClient),
+            AnimeApiService.create(apiHttpClient.newBuilder().addInterceptor(ForceCache).build()),
+            kuramanime = KuramanimeSource(httpClient, mature = { settingsStore.matureContent.first() }),
+            animekompi = AnimekompiSource(httpClient, mature = { settingsStore.matureContent.first() }),
+            mature = { settingsStore.matureContent.first() },
+        )
+    }
 
     /** For writes that must outlive the screen that started them (e.g. saving progress on exit). */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    val downloadRepository = DownloadRepository(app, database.downloadDao(), animeRepository, appScope, settingsStore)
+    val downloadRepository by lazy { DownloadRepository(app, database.downloadDao(), animeRepository, appScope, settingsStore) }
 
     /** Re-renders the "Lanjutkan" shortcut and widget after history changes. */
     fun refreshHomeSurfaces() {
@@ -99,26 +109,28 @@ class AppContainer(private val app: Application) {
     }
 
     /** In-app update checker against GitHub Releases. */
-    val updateRepository = UpdateRepository(settingsStore)
+    val updateRepository by lazy { UpdateRepository(settingsStore) }
 
     /** Video requests get the same UA as the API but none of its JSON headers. */
-    val videoHttpClient: OkHttpClient = httpClient.newBuilder().apply {
-        interceptors().clear()
-        // Animekompi's /api/episodes/stream proxy refuses requests that do not look like they come from its own page.
-        addInterceptor { chain ->
-            val req = chain.request()
-            chain.proceed(
-                if (req.url.host.endsWith("animekompi.sbs")) {
-                    req.newBuilder()
-                        .header("Referer", AnimekompiSource.BASE + "/")
-                        .header("Origin", AnimekompiSource.BASE)
-                        .build()
-                } else {
-                    req
-                },
-            )
-        }
-    }.build()
+    val videoHttpClient: OkHttpClient by lazy {
+        httpClient.newBuilder().apply {
+            interceptors().clear()
+            // Animekompi's /api/episodes/stream proxy refuses requests that do not look like they come from its own page.
+            addInterceptor { chain ->
+                val req = chain.request()
+                chain.proceed(
+                    if (req.url.host.endsWith("animekompi.sbs")) {
+                        req.newBuilder()
+                            .header("Referer", AnimekompiSource.BASE + "/")
+                            .header("Origin", AnimekompiSource.BASE)
+                            .build()
+                    } else {
+                        req
+                    },
+                )
+            }
+        }.build()
+    }
 
     /** Downloads a release APK and opens the system installer, so updating needs no browser. */
     val appInstaller by lazy { AppInstaller(app, videoHttpClient) }
@@ -203,10 +215,12 @@ class KahoonApp : Application(), SingletonImageLoader.Factory {
         super.onCreate()
         catatCrash()
         container = AppContainer(this)
-        EpisodeNotifyWorker.schedule(this)
-        ReleaseNotifyWorker.schedule(this)
-        AppUpdateWorker.schedule(this)
+        // WorkManager's first getInstance() touches the disk and its own SQLite; on the main thread that alone
+        // pushed the first frame back. Scheduling is not urgent — the workers run minutes later anyway.
         container.appScope.launch {
+            EpisodeNotifyWorker.schedule(this@KahoonApp)
+            ReleaseNotifyWorker.schedule(this@KahoonApp)
+            AppUpdateWorker.schedule(this@KahoonApp)
             val backup = container.settingsStore.backup.first()
             if (backup.treeUri != null && backup.auto) BackupWorker.schedule(this@KahoonApp)
         }

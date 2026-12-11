@@ -332,6 +332,9 @@ fun PlayerRoute(
     val mini = remember(context) { (context.applicationContext as KahoonApp).container.miniPlayer }
     // Returning from the mini window reuses the live player: no re-buffer, playback never stops.
     val player = remember { holder.acquireOrReuse(vm.state.value.episode.id) }
+    // True when this screen reopened the stream that was already playing (mini window -> full). The stream is
+    // prepared and buffered, so nothing below may stop or re-set it while the ViewModel reloads its sources.
+    val resumedLive = remember { holder.reusedLive }
     val initialEpisodeId = remember { state.episode.id }
     // The nav-arg thumbnail, which is what flew in; the stream may report a different URL for the same image.
     val initialThumbnail = remember { state.episode.thumbnail }
@@ -445,14 +448,21 @@ fun PlayerRoute(
     }
 
     LaunchedEffect(state.source?.url) {
-        playback.error = null
-        playback.ended = false
-        playback.pendingSeek = null
-        playback.firstFrame = false
         val source = state.source ?: run {
+            // Resumed from the mini window: the player is already playing, the ViewModel just has not reloaded
+            // its source list yet. Stopping here blanked the video and forced a re-buffer on every return, and
+            // clearing firstFrame would drop the thumbnail placeholder over a stream that is fine.
+            if (resumedLive) return@LaunchedEffect
+            playback.error = null
+            playback.ended = false
+            playback.pendingSeek = null
+            playback.firstFrame = false
             player.stop()
             return@LaunchedEffect
         }
+        playback.error = null
+        playback.ended = false
+        playback.pendingSeek = null
         // Returning from the mini window: this exact source is already loaded and playing, so re-setting
         // the media item would seek back to the saved position and restart the stream. Keep it untouched.
         val loadedUri = player.currentMediaItem?.localConfiguration?.uri?.toString()
@@ -467,6 +477,7 @@ fun PlayerRoute(
             playback.firstFrame = true
             return@LaunchedEffect
         }
+        playback.firstFrame = false
         player.setMediaItem(mediaItem(source.url, nowPlaying(res, state.episode, state.anime), source.mime), state.startPositionMs.coerceAtLeast(0))
         player.prepare()
         player.playWhenReady = !sleepExpired

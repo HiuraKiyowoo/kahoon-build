@@ -539,8 +539,10 @@ fun KahoonNavHost(initialTarget: LaunchTarget? = null, onInitialTargetConsumed: 
             ) {
                 MiniPlayerOverlay(
                     player = container.playbackHolder.player,
-                    animeTitle = mini.animeTitle,
-                    episodeLabel = mini.episodeLabel,
+                    // Title strip over the video: what is playing, in one line.
+                    title = listOf(mini.animeTitle, mini.episodeLabel)
+                        .filter { it.isNotBlank() }
+                        .joinToString(" · "),
                     // Detail and friends have no tab bar, so navPad is 0 there: keep the system nav inset
                     // or the bar sits under the gesture area.
                     bottomPadding = maxOf(navPad, systemNav),
