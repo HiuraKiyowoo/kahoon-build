@@ -8,7 +8,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
@@ -1225,9 +1227,17 @@ private class TicketShape(
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
         val r = with(density) { corner.toPx() }.coerceAtMost(size.minDimension / 2f)
         val nr = with(density) { notchRadius.toPx() }
-        val nx = with(density) { notchX.toPx() }.coerceIn(r + nr + 2f, size.width - r - nr - 2f)
+        // Compose may request the outline at Size.Zero before the node is measured. The notch clamp
+        // range would then be empty (min > max) and coerceIn would throw; fall back to a plain
+        // rounded rectangle whenever the surface is too narrow to hold the notch.
+        val min = r + nr + 2f
+        val max = size.width - r - nr - 2f
         val w = size.width
         val h = size.height
+        if (max <= min) {
+            return Outline.Rounded(RoundRect(Rect(0f, 0f, w, h), CornerRadius(r, r)))
+        }
+        val nx = with(density) { notchX.toPx() }.coerceIn(min, max)
         val path = Path().apply {
             moveTo(r, 0f)
             lineTo(nx - nr, 0f)
