@@ -500,7 +500,6 @@ fun KahoonNavHost(initialTarget: LaunchTarget? = null, onInitialTargetConsumed: 
                                 SettingsRoute(
                                     onBack = { nav.popBackStack() },
                                     onOpenLegal = { type -> nav.navigate(Routes.legal(type)) },
-                                    onOpenProfile = { nav.navigate(Routes.PROFILE) },
                                     onQrSend = { nav.navigate(Routes.QR_EXPORT) },
                                     onQrReceive = { nav.navigate(Routes.QR_SCAN) },
                                 )

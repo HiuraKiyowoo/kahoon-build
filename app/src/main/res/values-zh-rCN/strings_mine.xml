@@ -80,6 +80,15 @@
     <string name="mine_theme_system">跟随系统</string>
     <string name="mine_theme_light">浅色</string>
     <string name="mine_theme_dark">深色</string>
+    <string name="mine_app_color">应用配色</string>
+    <string name="mine_app_color_desc">整个应用的强调色</string>
+    <string name="mine_app_color_dynamic_note">动态配色已开启，应用配色将跟随壁纸。</string>
+    <string name="theme_preset_kahoon">Kahoon 蓝</string>
+    <string name="theme_preset_purple">紫色</string>
+    <string name="theme_preset_emerald">翠绿</string>
+    <string name="theme_preset_orange">橙色</string>
+    <string name="theme_preset_sakura">樱花</string>
+    <string name="theme_preset_cyan">青色</string>
     <string name="mine_language">语言</string>
     <string name="mine_language_system">跟随系统</string>
     <string name="mine_dynamic_color">动态配色</string>

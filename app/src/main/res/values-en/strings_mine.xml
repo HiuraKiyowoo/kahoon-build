@@ -80,6 +80,15 @@
     <string name="mine_theme_system">System</string>
     <string name="mine_theme_light">Light</string>
     <string name="mine_theme_dark">Dark</string>
+    <string name="mine_app_color">App color</string>
+    <string name="mine_app_color_desc">Accent color for the whole app</string>
+    <string name="mine_app_color_dynamic_note">Dynamic color is on, so the app color follows your wallpaper.</string>
+    <string name="theme_preset_kahoon">Kahoon Blue</string>
+    <string name="theme_preset_purple">Purple</string>
+    <string name="theme_preset_emerald">Emerald</string>
+    <string name="theme_preset_orange">Orange</string>
+    <string name="theme_preset_sakura">Sakura</string>
+    <string name="theme_preset_cyan">Cyan</string>
     <string name="mine_language">Language</string>
     <string name="mine_language_system">Follow system</string>
     <string name="mine_dynamic_color">Dynamic color</string>

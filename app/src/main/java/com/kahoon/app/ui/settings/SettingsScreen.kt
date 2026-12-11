@@ -1,6 +1,25 @@
 package com.kahoon.app.ui.settings
 
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.annotation.StringRes
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import com.kahoon.app.data.local.ThemePreset
+import com.kahoon.app.ui.theme.presetSeed
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Checkbox
 import androidx.compose.material.icons.rounded.Explicit
@@ -163,7 +182,7 @@ class SettingsViewModel(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onOpenProfile: () -> Unit, onQrSend: () -> Unit = {}, onQrReceive: () -> Unit = {}) {
+fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onQrSend: () -> Unit = {}, onQrReceive: () -> Unit = {}) {
     val vm: SettingsViewModel = kahoonViewModel { c, _ ->
         SettingsViewModel(c.settingsStore, c.libraryRepository, c.downloadRepository, c.mangaDownloads, c.backupRepository, c::refreshHomeSurfaces)
     }
@@ -295,7 +314,6 @@ fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onOpenProfi
             Modifier.fillMaxHeight().readableWidth().hazeSource(hazeState),
             contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = 32.dp),
         ) {
-            item { ActionRow(Icons.Rounded.Person, stringResource(R.string.profile_title), stringResource(R.string.profile_settings_desc), onOpenProfile) }
             item { Group(stringResource(R.string.mine_group_display)) }
             item {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
@@ -312,6 +330,46 @@ fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onOpenProfi
                                 shape = SegmentedButtonDefaults.itemShape(i, modes.size),
                             ) { Text(label) }
                         }
+                    }
+                }
+            }
+            item {
+                val dynamicOn = s.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                Column(Modifier.padding(top = 4.dp)) {
+                    Row(
+                        Modifier.padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Rounded.Palette, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = 16.dp, start = 8.dp))
+                        Column {
+                            Text(stringResource(R.string.mine_app_color), style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                stringResource(R.string.mine_app_color_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    LazyRow(
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        items(ThemePreset.entries) { preset ->
+                            ThemePresetCard(
+                                preset = preset,
+                                selected = s.themePreset == preset,
+                                enabled = !dynamicOn,
+                                onClick = { vm.update { setThemePreset(preset) } },
+                            )
+                        }
+                    }
+                    if (dynamicOn) {
+                        Text(
+                            stringResource(R.string.mine_app_color_dynamic_note),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 24.dp, end = 16.dp, top = 2.dp, bottom = 4.dp),
+                        )
                     }
                 }
             }
@@ -737,3 +795,96 @@ private fun backupMessage(res: Resources, outcome: BackupOutcome): String = when
 /** "Download/Anime" from a tree id like "primary:Download/Anime". */
 internal fun folderName(res: Resources, tree: Uri): String =
     runCatching { DocumentsContract.getTreeDocumentId(tree).substringAfterLast(':') }.getOrNull()?.ifEmpty { null } ?: res.getString(R.string.mine_backup_folder_storage)
+
+/**
+ * One colour card in the "Warna aplikasi" strip. It previews the app itself — wordmark, hero, CTA and the
+ * active nav tab — in the preset's seed colour, so the choice reads without a separate colour legend.
+ */
+@Composable
+private fun ThemePresetCard(
+    preset: ThemePreset,
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val seed = presetSeed(preset)
+    val shape = RoundedCornerShape(16.dp)
+    val border = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+    Column(
+        Modifier
+            .width(104.dp)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .border(if (selected) 2.dp else 1.dp, border, shape)
+            .clickable(enabled = enabled, onClick = onClick)
+            .alpha(if (enabled) 1f else 0.45f)
+            .padding(7.dp),
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .background(Color(0xFF0F0D15))
+                .padding(7.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Ka", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = seed)
+                Text("hoon", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFEDEBF5))
+            }
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp)
+                    .height(38.dp)
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(Brush.linearGradient(listOf(seed, Color(0xFF100E1B)))),
+            )
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp)
+                    .height(16.dp)
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(seed),
+            )
+            Row(
+                Modifier.fillMaxWidth().padding(top = 7.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+            ) {
+                repeat(4) { i ->
+                    Box(
+                        Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(if (i == 0) seed else Color.White.copy(alpha = 0.28f)),
+                    )
+                }
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(top = 7.dp, start = 2.dp, end = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                stringResource(presetLabel(preset)),
+                style = MaterialTheme.typography.labelMedium,
+                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                modifier = Modifier.weight(1f),
+            )
+            if (selected) {
+                Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
+            }
+        }
+    }
+}
+
+@StringRes
+private fun presetLabel(preset: ThemePreset): Int = when (preset) {
+    ThemePreset.KAHOON -> R.string.theme_preset_kahoon
+    ThemePreset.PURPLE -> R.string.theme_preset_purple
+    ThemePreset.EMERALD -> R.string.theme_preset_emerald
+    ThemePreset.ORANGE -> R.string.theme_preset_orange
+    ThemePreset.SAKURA -> R.string.theme_preset_sakura
+    ThemePreset.CYAN -> R.string.theme_preset_cyan
+}

@@ -24,11 +24,33 @@ import androidx.compose.ui.unit.sp
 import com.kahoon.app.R
 import com.kahoon.app.data.local.AppSettings
 import com.kahoon.app.data.local.ThemeMode
+import com.kahoon.app.data.local.ThemePreset
 import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamicColorScheme
 
 /** Seed for the app's default Material 3 palette: a vivid, friendly blue. */
 internal val BlueSeed = Color(0xFF2F6BFF)
+
+/** Seed colour per [ThemePreset]; the whole Material 3 scheme is generated from it. */
+internal fun presetSeed(preset: ThemePreset): Color = when (preset) {
+    ThemePreset.KAHOON -> BlueSeed
+    ThemePreset.PURPLE -> Color(0xFF7B4DFF)
+    ThemePreset.EMERALD -> Color(0xFF10B981)
+    ThemePreset.ORANGE -> Color(0xFFFF7A2F)
+    ThemePreset.SAKURA -> Color(0xFFF472B6)
+    ThemePreset.CYAN -> Color(0xFF06B6D4)
+}
+
+/**
+ * Scheme for a preset. KAHOON reuses the pre-tuned blue/navy pair so the default look is byte-for-byte
+ * the same; the other presets generate their roles from their seed but keep the same deep navy dark
+ * surfaces, so glass and artwork contrast stay consistent.
+ */
+internal fun presetScheme(preset: ThemePreset, dark: Boolean): ColorScheme = when {
+    preset == ThemePreset.KAHOON -> if (dark) DarkScheme else LightScheme
+    dark -> dynamicColorScheme(seedColor = presetSeed(preset), isDark = true, style = PaletteStyle.TonalSpot).toNavy()
+    else -> dynamicColorScheme(seedColor = presetSeed(preset), isDark = false, style = PaletteStyle.TonalSpot)
+}
 
 /**
  * Generated Material 3 blue schemes (TonalSpot). Static so the Glance widgets can reuse them through
@@ -115,8 +137,7 @@ fun KahoonTheme(settings: AppSettings = AppSettings(), content: @Composable () -
     val base = when {
         settings.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
             if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        dark -> DarkScheme
-        else -> LightScheme
+        else -> presetScheme(settings.themePreset, dark)
     }
     val scheme = if (dark && settings.amoledBlack) base.toAmoled() else base
 

@@ -80,6 +80,15 @@
     <string name="mine_theme_system">Sistem</string>
     <string name="mine_theme_light">Terang</string>
     <string name="mine_theme_dark">Gelap</string>
+    <string name="mine_app_color">Warna aplikasi</string>
+    <string name="mine_app_color_desc">Warna aksen untuk seluruh app</string>
+    <string name="mine_app_color_dynamic_note">Warna dinamis aktif, jadi warna aplikasi mengikuti wallpaper.</string>
+    <string name="theme_preset_kahoon">Kahoon Blue</string>
+    <string name="theme_preset_purple">Ungu</string>
+    <string name="theme_preset_emerald">Emerald</string>
+    <string name="theme_preset_orange">Oranye</string>
+    <string name="theme_preset_sakura">Sakura</string>
+    <string name="theme_preset_cyan">Cyan</string>
     <string name="mine_language">Bahasa</string>
     <string name="mine_language_system">Ikuti sistem</string>
     <string name="mine_dynamic_color">Warna dinamis</string>

@@ -21,11 +21,18 @@ import kotlinx.coroutines.flow.map
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
+/**
+ * App-wide accent palette. Each value maps to a seed colour in `ui/theme` and the whole Material 3
+ * scheme is generated from it. Dynamic colour (Android 12+) overrides this when enabled.
+ */
+enum class ThemePreset { KAHOON, PURPLE, EMERALD, ORANGE, SAKURA, CYAN }
+
 /** How the video fills its area: whole picture (letterboxed) or cropped to fill. */
 enum class VideoResize { FIT, ZOOM }
 
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.DARK,
+    val themePreset: ThemePreset = ThemePreset.KAHOON,
     val dynamicColor: Boolean = false,
     val amoledBlack: Boolean = false,
     /** Preferred stream height (e.g. 720); the closest available source is picked. */
@@ -67,6 +74,7 @@ private val Context.dataStore by preferencesDataStore(name = "settings")
 
 internal object Keys {
     val themeMode = stringPreferencesKey("theme_mode")
+    val themePreset = stringPreferencesKey("theme_preset")
     val dynamicColor = booleanPreferencesKey("dynamic_color")
     val amoledBlack = booleanPreferencesKey("amoled_black")
     val preferredQuality = intPreferencesKey("preferred_quality")
@@ -200,6 +208,7 @@ class SettingsStore(private val context: Context) {
 
 
     suspend fun setThemeMode(mode: ThemeMode) = context.dataStore.edit { it[Keys.themeMode] = mode.name }
+    suspend fun setThemePreset(preset: ThemePreset) = context.dataStore.edit { it[Keys.themePreset] = preset.name }
     suspend fun setDynamicColor(enabled: Boolean) = context.dataStore.edit { it[Keys.dynamicColor] = enabled }
     suspend fun setAmoledBlack(enabled: Boolean) = context.dataStore.edit { it[Keys.amoledBlack] = enabled }
     suspend fun setPreferredQuality(height: Int) = context.dataStore.edit { it[Keys.preferredQuality] = height }
@@ -328,6 +337,7 @@ internal fun Preferences.toSettings(): AppSettings {
     val d = AppSettings()
     return AppSettings(
         themeMode = this[Keys.themeMode]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: d.themeMode,
+        themePreset = this[Keys.themePreset]?.let { runCatching { ThemePreset.valueOf(it) }.getOrNull() } ?: d.themePreset,
         dynamicColor = this[Keys.dynamicColor] ?: d.dynamicColor,
         amoledBlack = this[Keys.amoledBlack] ?: d.amoledBlack,
         preferredQuality = this[Keys.preferredQuality] ?: d.preferredQuality,
