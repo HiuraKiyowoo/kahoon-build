@@ -167,7 +167,6 @@ import com.kahoon.app.data.notify.notificationAccess
 import com.kahoon.app.data.notify.openNotificationSettings
 import com.kahoon.app.ui.components.ErrorState
 import com.kahoon.app.ui.components.AddToListDialog
-import com.kahoon.app.ui.components.PersonalRatingNoteCard
 import com.kahoon.app.ui.components.NetImage
 import com.kahoon.app.ui.components.PosterRow
 import com.kahoon.app.ui.components.SectionHeader
@@ -350,14 +349,16 @@ private fun DetailScreen(
                     val target: Episode? = resume?.let { Episode(it.episodeId, it.episodeNumber, it.episodeTitle, it.episodeThumbnail) }
                         ?: state.firstEpisode
                     // The three secondary chips stay neutral frosted: they read as tools, not
-                    // states. The CTA below is the one saturated element — it carries the poster
-                    // accent, because on a flat page a transparent "glass" CTA just turns grey.
+                    // states. The CTA carries the poster accent at a light glass strength, so it is
+                    // still the primary action without turning into a near-solid slab.
                     val actionShape = RoundedCornerShape(14.dp)
                     val glassSurface = Modifier.liquidGlass(actionShape)
                     val ctaBase = tint ?: MaterialTheme.colorScheme.primary
                     val ctaFill = if (tint != null) Color(lighten(ctaBase.toArgb(), 0.35)) else ctaBase
-                    val ctaContent = if (tint != null) Color(onColorFor(ctaFill.toArgb())) else MaterialTheme.colorScheme.onPrimary
-                    val ctaSurface = Modifier.liquidGlass(actionShape, tint = ctaFill, tintStrength = 0.88f)
+                    // Mostly the frosted surface now, so white reads better than an onColor picked
+                    // for the old near-solid fill.
+                    val ctaContent = Color.White
+                    val ctaSurface = Modifier.liquidGlass(actionShape, tint = ctaFill, tintStrength = 0.34f)
                     val chipColors = IconButtonDefaults.filledTonalIconButtonColors(
                         containerColor = Color.Transparent,
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -460,32 +461,6 @@ private fun DetailScreen(
                 }
                 item(key = "synopsis") { Box(Modifier.navEnter(180)) { Synopsis(anime.synopsis) } }
                 item(key = "info") { Box(Modifier.navEnter(200)) { InfoGrid(anime, state.meta) } }
-                item(key = "personal") {
-                    PersonalRatingNoteCard(
-                        rating = preference?.personalRating ?: 0,
-                        note = preference?.personalNote.orEmpty(),
-                        onSave = vm::setPersonal,
-                        modifier = Modifier.navEnter(210).padding(start = 20.dp, end = 20.dp, top = 12.dp),
-                    )
-                }
-                state.meta?.takeIf { it.trailerUrl.isNotBlank() }?.let { meta ->
-                    item(key = "trailer") {
-                        TrailerCard(
-                            thumbnail = meta.trailerThumbnail,
-                            fallbackThumbnail = anime?.let { a -> a.cover.ifBlank { a.poster } }.orEmpty(),
-                            onClick = {
-                                // The trailer plays on its own stream page (Media3, like episodes),
-                                // not in a WebView and not in an external app.
-                                onPlayTrailer(
-                                    meta.trailerUrl,
-                                    anime?.title.orEmpty(),
-                                    meta.trailerThumbnail.ifBlank { anime?.cover.orEmpty() },
-                                )
-                            },
-                            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp),
-                        )
-                    }
-                }
                 if (state.meta?.sourceTitles?.isNotEmpty() == true) {
                     item(key = "read-manga") {
                         ReadMangaButton(state.mangaLookup, vm::openManga, Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp))
@@ -1272,46 +1247,6 @@ private fun EpisodeDownloadButton(download: DownloadItem?, onDownload: () -> Uni
             text = { Text(stringResource(if (running) R.string.watch_cancel_download_msg else R.string.watch_delete_download_msg)) },
             confirmButton = { TextButton(onClick = { confirm = false; onDelete() }) { Text(stringResource(if (running) R.string.watch_stop_download else R.string.watch_delete)) } },
             dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.watch_close)) } },
-        )
-    }
-}
-
-/** Clickable trailer card: AniList's poster frame with a play badge; the trailer opens outside the app. */
-@Composable
-private fun TrailerCard(
-    thumbnail: String,
-    fallbackThumbnail: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val label = stringResource(R.string.watch_trailer)
-    Box(
-        modifier
-            .fillMaxWidth()
-            .aspectRatio(16f / 9f)
-            .clip(MaterialTheme.shapes.medium)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .clickable(onClick = onClick)
-            .semantics { contentDescription = label },
-    ) {
-        NetImage(thumbnail.ifBlank { fallbackThumbnail }, Modifier.fillMaxSize())
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.25f)), contentAlignment = Alignment.Center) {
-            Box(
-                Modifier.size(56.dp).background(Color.Black.copy(alpha = 0.65f), CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Icons.Rounded.PlayArrow, null, Modifier.size(34.dp), tint = Color.White)
-            }
-        }
-        Text(
-            label,
-            style = MaterialTheme.typography.labelLarge,
-            color = Color.White,
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(10.dp)
-                .background(Color.Black.copy(alpha = 0.55f), MaterialTheme.shapes.extraSmall)
-                .padding(horizontal = 8.dp, vertical = 3.dp),
         )
     }
 }

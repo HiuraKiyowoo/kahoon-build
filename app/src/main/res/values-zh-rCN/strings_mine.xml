@@ -41,6 +41,8 @@
     <string name="mine_week_cd_watched">本周统计，%1$s。打开统计</string>
     <string name="mine_week_cd_empty">统计。本周还没有观看记录。打开统计</string>
     <string name="mine_this_week">本周</string>
+    <string name="mine_profile_level">等级 %1$d</string>
+    <string name="mine_profile_banner_cd">%1$s，等级 %2$d。打开个人资料</string>
     <string name="mine_week_start">开始观看即可查看你的统计</string>
     <string name="mine_see_stats">查看统计 ›</string>
     <string name="mine_stats_title">统计</string>

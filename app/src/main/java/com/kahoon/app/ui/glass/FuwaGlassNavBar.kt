@@ -191,6 +191,7 @@ private fun NavPill(
                         shape = Capsule,
                         lift = lift,
                         outerRimAlpha = outerRim,
+                        shade = if (dark) GlassSpec.BarShadeDark else null,
                         modifier = Modifier.fillMaxSize(),
                     ) {
                         // Additive finger sheen: part of the material, not the glyphs.
@@ -428,6 +429,7 @@ private fun SearchCircle(
             shape = Capsule,
             lift = lift,
             outerRimAlpha = outerRim,
+            shade = if (dark) GlassSpec.BarShadeDark else null,
             modifier = modifier,
         ) { content() }
     } else {

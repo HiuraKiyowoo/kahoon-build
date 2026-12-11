@@ -74,6 +74,18 @@ internal object GlassSpec {
     const val BarBaseLiftLight = 0.45f
 
     /**
+     * Dark theme paints a vertical shade instead of the flat white lift: nearly
+     * clear at the top, darker toward the bottom. A white lift over a bright
+     * poster turned the capsule almost white and the icons vanished; a gradient
+     * keeps the glass (art still shows through) while the lower half stays dark
+     * enough for the labels. Light theme keeps the white lift.
+     */
+    val BarShadeDark: Brush = Brush.verticalGradient(
+        0f to Color.Black.copy(alpha = 0.04f),
+        1f to Color.Black.copy(alpha = 0.44f),
+    )
+
+    /**
      * Dark hairline paired with the bright rim. Wider than the light rim so it
      * reads as the outermost layer, dimmer so it does not dirty the glass.
      */

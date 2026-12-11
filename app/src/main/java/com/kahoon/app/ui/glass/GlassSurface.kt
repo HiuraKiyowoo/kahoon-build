@@ -14,7 +14,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import com.kahoon.app.ui.glass.backdrop.Backdrop
@@ -45,6 +48,8 @@ internal fun GlassSurface(
     lift: Float = GlassSpec.BarBaseLiftDark,
     rimAlpha: Float = GlassSpec.BarRimAlpha,
     outerRimAlpha: Float = GlassSpec.OuterRimAlphaDark,
+    /** Replaces the flat white lift when set: lets the bar paint a dark vertical shade instead. */
+    shade: Brush? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     Box(
@@ -69,7 +74,20 @@ internal fun GlassSurface(
                 },
                 shadow = { Shadow.Default },
                 onDrawSurface = {
-                    drawRect(Color.White.copy(alpha = lift))
+                    if (shade == null) {
+                        drawRect(Color.White.copy(alpha = lift))
+                    } else {
+                        // Fill the shape itself, not the full bounds: the backdrop layer can be
+                        // unclipped when it masks its own samplers, so a plain rect would square
+                        // off the capsule corners under the shade.
+                        val outline = shape.createOutline(size, layoutDirection, this)
+                        val path = when (outline) {
+                            is Outline.Generic -> outline.path
+                            is Outline.Rounded -> Path().apply { addRoundRect(outline.roundRect) }
+                            else -> null
+                        }
+                        if (path != null) drawPath(path, brush = shade) else drawRect(brush = shade)
+                    }
                 },
             )
             // Dark rim AFTER the glass: it must draw over the surface edge, but

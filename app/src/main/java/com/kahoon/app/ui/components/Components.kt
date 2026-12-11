@@ -204,6 +204,12 @@ fun PosterCard(
     modifier: Modifier = Modifier,
     width: Dp? = null,
     caption: String? = null,
+    /**
+     * Puts [caption] on the artwork (thin line over a bottom scrim) instead of under the title. For rows
+     * whose caption is airing context ("Episode 10 · 12 jam lalu"), the poster stays the label carrier and
+     * the row below is a single two-line title.
+     */
+    metaInCard: Boolean = false,
     /** Row the card sits in; when set, its poster flies into the detail header. */
     sharedOrigin: String? = null,
     /** Shows the BARU badge (it wins over Tayang). */
@@ -224,6 +230,7 @@ fun PosterCard(
     val interaction = remember { MutableInteractionSource() }
     val res = LocalContext.current.resources
     val colors = MaterialTheme.colorScheme
+    val meta = caption ?: listOf(anime.type.takeIf { it.isNotBlank() }?.let { typeLabel(LocalContext.current.resources, it) }.orEmpty(), anime.displayYear).filter { it.isNotBlank() }.joinToString(" · ")
     val marked = highlighted || selected
     Column(
         (if (width != null) modifier.width(width) else modifier)
@@ -296,7 +303,8 @@ fun PosterCard(
             if (rating > 0 && !selected) {
                 // Personal score on the artwork: scrim pill like the airing badge, theme-independent white.
                 Row(
-                    Modifier.align(Alignment.BottomStart).aboveSharedElements().revealWhenLanded(poster).padding(8.dp)
+                    Modifier.align(Alignment.BottomStart).aboveSharedElements().revealWhenLanded(poster)
+                        .padding(start = 8.dp, top = 8.dp, end = 8.dp, bottom = if (metaInCard) 32.dp else 8.dp)
                         .clip(RoundedCornerShape(50))
                         .background(ImageScrim.copy(alpha = 0.78f))
                         .padding(horizontal = 7.dp, vertical = 3.dp),
@@ -306,6 +314,32 @@ fun PosterCard(
                     Spacer(Modifier.width(3.dp))
                     Text("$rating", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color.White)
                 }
+            }
+            if (metaInCard && meta.isNotBlank()) {
+                // The airing line rides the artwork; the row under the poster stays a single title.
+                Box(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .aboveSharedElements()
+                        .revealWhenLanded(poster)
+                        .background(Brush.verticalGradient(listOf(Color.Transparent, ImageScrim.copy(alpha = 0.92f)))),
+                )
+                Text(
+                    meta,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                        .aboveSharedElements()
+                        .revealWhenLanded(poster)
+                        .padding(start = 8.dp, end = 8.dp, bottom = 7.dp),
+                )
             }
         }
         Text(
@@ -317,8 +351,7 @@ fun PosterCard(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 8.dp),
         )
-        val meta = caption ?: listOf(anime.type.takeIf { it.isNotBlank() }?.let { typeLabel(LocalContext.current.resources, it) }.orEmpty(), anime.displayYear).filter { it.isNotBlank() }.joinToString(" · ")
-        if (meta.isNotBlank()) {
+        if (!metaInCard && meta.isNotBlank()) {
             Text(
                 meta,
                 style = MaterialTheme.typography.labelSmall,
@@ -429,6 +462,8 @@ fun PosterRow(
     loading: Boolean,
     onClick: (Anime) -> Unit,
     caption: (Anime) -> String? = { null },
+    /** Draws each caption on its poster (see [PosterCard.metaInCard]) — rows whose caption is airing context. */
+    metaInCard: Boolean = false,
     /** Shared-poster origin for this row, e.g. "home-popular"; null disables the poster transition. */
     origin: String? = null,
     isNew: (Anime) -> Boolean = { false },
@@ -453,6 +488,7 @@ fun PosterRow(
                         modifier = Modifier.staggerIn(stagger, anime.id, index),
                         width = 124.dp,
                         caption = caption(anime),
+                        metaInCard = metaInCard,
                         badge = badge(anime),
                         sharedOrigin = origin,
                         isNew = isNew(anime),

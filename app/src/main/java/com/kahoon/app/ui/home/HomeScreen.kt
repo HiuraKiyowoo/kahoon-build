@@ -455,7 +455,7 @@ private fun HomeScreen(
                     Section(stringResource(R.string.browse_home_latest)) {
                         val releases = remember(feed.latest) { feed.latest.associateBy { it.anime.id } }
                         val res = LocalContext.current.resources
-                        PosterRow(feed.latest.map { it.anime }, feed.loading, { onAnimeClick(it, "home-latest") }, origin = "home-latest", isNew = { true }, caption = { a ->
+                        PosterRow(feed.latest.map { it.anime }, feed.loading, { onAnimeClick(it, "home-latest") }, origin = "home-latest", isNew = { true }, metaInCard = true, caption = { a ->
                             releases[a.id]?.let { r ->
                                 listOf(r.episodeLabel.trim(), relativeTime(res, r.updatedAt))
                                     .filter { it.isNotBlank() }
@@ -471,7 +471,7 @@ private fun HomeScreen(
                 item(key = "today") {
                     Section(stringResource(R.string.browse_home_today), subtitle = todayLabel, onSeeAll = onSchedule) {
                         val releaseFmt = stringResource(R.string.browse_release_at, "%1\$s")
-                        PosterRow(feed.today, feed.loading, { onAnimeClick(it, "home-today") }, origin = "home-today", caption = { a ->
+                        PosterRow(feed.today, feed.loading, { onAnimeClick(it, "home-today") }, origin = "home-today", metaInCard = true, caption = { a ->
                             a.nextAirTime.takeIf { it.isNotBlank() }?.let { releaseFmt.format(airTime(it)) }
                         })
                     }
@@ -1288,21 +1288,19 @@ fun HomeTopBar(
         tween(Motion.Medium, easing = Motion.Emphasized),
         label = "topbarBg",
     )
-    // Over artwork the glyphs go white with a soft shadow; once the bar solidifies they return to the theme.
+    // Over artwork the wordmark goes white with the bar; once the bar solidifies it returns to the theme.
     val floating = overImage && !solid
-    val glyph = if (floating) Color.White else MaterialTheme.colorScheme.onSurface
     Column(Modifier.background(bg)) {
         Row(
             Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+                .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // Search lives in the bottom bar and settings in Profil; the header keeps only the wordmark.
             Wordmark(onDark = floating)
             Spacer(Modifier.weight(1f))
-            IconWithTooltip(stringResource(R.string.browse_search), Icons.Rounded.Search, onSearch, tint = glyph)
-            IconWithTooltip(stringResource(R.string.browse_settings), Icons.Rounded.Settings, onSettings, tint = glyph)
         }
         RefreshHairline(syncing)
     }

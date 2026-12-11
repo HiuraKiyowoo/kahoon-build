@@ -41,6 +41,8 @@
     <string name="mine_week_cd_watched">Stats this week, %1$s. Open stats</string>
     <string name="mine_week_cd_empty">Stats. Nothing watched this week yet. Open stats</string>
     <string name="mine_this_week">This week</string>
+    <string name="mine_profile_level">Level %1$d</string>
+    <string name="mine_profile_banner_cd">%1$s, level %2$d. Open profile</string>
     <string name="mine_week_start">Start watching to see your stats</string>
     <string name="mine_see_stats">See stats ›</string>
     <string name="mine_stats_title">Stats</string>

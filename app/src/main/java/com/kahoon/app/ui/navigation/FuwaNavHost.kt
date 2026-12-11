@@ -430,6 +430,7 @@ fun KahoonNavHost(initialTarget: LaunchTarget? = null, onInitialTargetConsumed: 
                                     onSettings = { nav.navigate(Routes.SETTINGS) },
                                     onMangaClick = openManga,
                                     onOpenManga = { nav.navigateTab(Routes.MANGA_TAB) },
+                                    onOpenProfile = { nav.navigate(Routes.PROFILE) },
                                     onQrSend = { nav.navigate(Routes.QR_EXPORT) },
                                     onQrReceive = { nav.navigate(Routes.QR_SCAN) },
                                 )

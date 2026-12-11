@@ -1,9 +1,11 @@
 package com.kahoon.app.ui.library
 
-import com.kahoon.app.ui.manga.MangaShelfViewModel
-import com.kahoon.app.ui.manga.MangaDownloadRows
-import com.kahoon.app.ui.manga.MangaLibraryTab
 import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.unit.sp
+import com.kahoon.app.data.ProfileUi
+import com.kahoon.app.ui.profile.ProfileViewModel
 import androidx.compose.ui.res.pluralStringResource
 import com.kahoon.app.R
 import androidx.compose.ui.platform.LocalContext
@@ -43,6 +45,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -113,7 +116,6 @@ import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.DownloadForOffline
 import androidx.compose.material.icons.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import com.kahoon.app.data.LibraryRepository
 import com.kahoon.app.data.CollectionListRepository
 import com.kahoon.app.data.local.CollectionItemEntity
@@ -259,13 +261,14 @@ fun LibraryRoute(
     onSettings: () -> Unit,
     onMangaClick: (String) -> Unit,
     onOpenManga: () -> Unit = {},
+    onOpenProfile: () -> Unit = {},
     onQrSend: () -> Unit = {},
     onQrReceive: () -> Unit = {},
 ) {
     val vm: LibraryViewModel = kahoonViewModel { c, _ -> LibraryViewModel(c.libraryRepository, c.downloadRepository, c.settingsStore, c.collectionListRepository, c::refreshHomeSurfaces) }
+    val profileVm: ProfileViewModel = kahoonViewModel { c, _ -> ProfileViewModel(c.profileRepository) }
+    val profile by profileVm.ui.collectAsStateWithLifecycle()
     val downloads by vm.downloads.collectAsStateWithLifecycle()
-    val mangaVm: MangaShelfViewModel = kahoonViewModel { c, _ -> MangaShelfViewModel(c.mangaLibrary, c.mangaDownloads) }
-    val mangaDownloads by mangaVm.downloads.collectAsStateWithLifecycle()
     val history by vm.history.collectAsStateWithLifecycle()
     val favorites by vm.favorites.collectAsStateWithLifecycle()
     val favoriteCards by vm.favoriteCards.collectAsStateWithLifecycle()
@@ -276,7 +279,7 @@ fun LibraryRoute(
     val lists by vm.lists.collectAsStateWithLifecycle()
     val listItems by vm.listItems.collectAsStateWithLifecycle()
     val animePreferences by vm.animePreferences.collectAsStateWithLifecycle()
-    val pager = rememberPagerState { 3 }
+    val pager = rememberPagerState { 2 }
     val scope = rememberCoroutineScope()
     // Which Koleksi tab is open: Riwayat (permanent), Semua (favourites) or a custom list's id.
     var collectionTab by rememberSaveable { mutableStateOf(TAB_HISTORY) }
@@ -325,15 +328,21 @@ fun LibraryRoute(
                 if (pager.currentPage == 0 && collectionTab == TAB_HISTORY && !history.isNullOrEmpty()) {
                     IconButton(onClick = { confirmClear = true }) { Icon(Icons.Rounded.DeleteSweep, stringResource(R.string.mine_clear_history)) }
                 }
-                // The Manga hub no longer has a tab of its own; this keeps it one tap from the space it belongs to.
-                IconWithTooltip(stringResource(R.string.manga_tab), Icons.AutoMirrored.Rounded.MenuBook, onOpenManga)
                 IconWithTooltip(stringResource(R.string.mine_qr_transfer), Icons.Rounded.QrCode2, { transferChooser = true })
                 IconWithTooltip(stringResource(R.string.mine_settings), Icons.Rounded.Settings, onSettings)
             }
         }
+        ProfileBanner(
+            profile = profile,
+            historyCount = history?.size ?: 0,
+            favoriteCount = favorites?.size ?: 0,
+            downloadCount = downloads?.size ?: 0,
+            onOpenProfile = onOpenProfile,
+            modifier = Modifier.padding(bottom = 10.dp),
+        )
         week?.takeIf { !selecting }?.let { WeekCard(it, onStats) }
         SegmentedTabs(
-            listOf(R.string.mine_tab_collection to favorites?.size, R.string.manga_tab to null, R.string.mine_tab_downloads to downloads?.size?.plus(mangaDownloads?.size ?: 0))
+            listOf(R.string.mine_tab_collection to favorites?.size, R.string.mine_tab_downloads to downloads?.size)
                 .map { (label, count) -> stringResource(label).let { if (count != null && count > 0) stringResource(R.string.mine_tab_with_count, it, count) else it } },
             selected = pager.currentPage,
             onSelect = { scope.launch { pager.animateScrollToPage(it) } },
@@ -372,12 +381,9 @@ fun LibraryRoute(
                         }
                     }
                 }
-                1 -> MangaLibraryTab(onOpen = onMangaClick)
                 else -> Column(Modifier.fillMaxSize()) {
-                    // Manga downloads sit above the anime ones, one row per title.
-                    MangaDownloadRows(mangaDownloads.orEmpty(), onOpen = onMangaClick, onDelete = mangaVm::deleteDownloads)
                     Box(Modifier.weight(1f)) {
-                        DownloadList(downloads, watched, onPlayDownload, onDelete = { vm.deleteDownload(it) }, onDeleteWatched = { vm.deleteWatched() }, showEmpty = mangaDownloads.isNullOrEmpty())
+                        DownloadList(downloads, watched, onPlayDownload, onDelete = { vm.deleteDownload(it) }, onDeleteWatched = { vm.deleteWatched() })
                     }
                 }
             }
@@ -921,6 +927,128 @@ private fun DownloadList(
 }
 
 /** Koleksi's way into Statistik: this week at a glance, the whole card opens the full screen. */
+/**
+ * Identity banner at the top of the Profil tab: avatar, name, level + XP bar and the three
+ * collection counters. Tapping it opens the full profile (quests, borders, rename); everything
+ * here comes from data the app already owns — no network fields.
+ */
+@Composable
+private fun ProfileBanner(
+    profile: ProfileUi?,
+    historyCount: Int,
+    favoriteCount: Int,
+    downloadCount: Int,
+    onOpenProfile: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val name = profile?.name?.takeIf { it.isNotBlank() } ?: stringResource(R.string.profile_default_name)
+    val level = profile?.level ?: 1
+    val xp = profile?.xp ?: 0L
+    val start = profile?.levelStartXp ?: 0L
+    val next = profile?.nextLevelXp
+    val progress = if (next != null && next > start) ((xp - start).toFloat() / (next - start)).coerceIn(0f, 1f) else 1f
+    val accent = MaterialTheme.colorScheme.primary
+    val shape = RoundedCornerShape(20.dp)
+    val levelText = stringResource(R.string.mine_profile_level, level)
+    val bannerCd = stringResource(R.string.mine_profile_banner_cd, name, level)
+    Box(
+        modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .clip(shape)
+            .background(
+                Brush.linearGradient(
+                    listOf(
+                        accent.copy(alpha = 0.55f),
+                        MaterialTheme.colorScheme.surfaceContainerHigh,
+                        MaterialTheme.colorScheme.background,
+                    ),
+                ),
+            )
+            .border(1.dp, Color.White.copy(alpha = 0.10f), shape)
+            .clickable(onClick = onOpenProfile)
+            .semantics(mergeDescendants = true) {
+                contentDescription = bannerCd
+            }
+            .padding(16.dp),
+    ) {
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .size(56.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.18f))
+                        .border(2.dp, Color.White.copy(alpha = 0.35f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        name.take(1).uppercase(),
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White,
+                    )
+                }
+                Spacer(Modifier.width(13.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        name,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        levelText,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White.copy(alpha = 0.75f),
+                    )
+                }
+                Icon(
+                    Icons.Rounded.ArrowForward,
+                    null,
+                    tint = Color.White.copy(alpha = 0.85f),
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            Spacer(Modifier.height(13.dp))
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color.White.copy(alpha = 0.22f)),
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxWidth(progress)
+                        .fillMaxHeight()
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(accent, MaterialTheme.colorScheme.tertiary),
+                            ),
+                        ),
+                )
+            }
+            Spacer(Modifier.height(14.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                BannerStat(historyCount, stringResource(R.string.mine_tab_history), Modifier.weight(1f))
+                BannerStat(favoriteCount, stringResource(R.string.mine_tab_favorites), Modifier.weight(1f))
+                BannerStat(downloadCount, stringResource(R.string.mine_tab_downloads), Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun BannerStat(value: Int, label: String, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(value.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = Color.White)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.7f), maxLines = 1)
+    }
+}
+
 @Composable
 private fun WeekCard(week: WeekSummary, onClick: () -> Unit) {
     val watchedAny = week.watchedMs > 0 || week.episodes > 0
