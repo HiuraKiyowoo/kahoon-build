@@ -59,6 +59,8 @@ data class AppSettings(
     val notifyNewChapters: Boolean = true,
     /** Notify when a newer app version is published on GitHub Releases. */
     val notifyAppUpdates: Boolean = true,
+    /** Playful "we miss you" nudge when the app stays unopened for days. */
+    val notifyComeback: Boolean = true,
     /** Skip a marked opening without waiting for a tap. */
     val autoSkipOp: Boolean = false,
     /** Generic "+85 dtk" jump for anime whose opening is not marked yet. */
@@ -95,6 +97,11 @@ internal object Keys {
     val mobileDataQuality = intPreferencesKey("mobile_data_quality")
     val updateDismissedTag = stringPreferencesKey("update_dismissed_tag")
     val notifyAppUpdates = booleanPreferencesKey("notify_app_updates")
+    val notifyComeback = booleanPreferencesKey("notify_comeback")
+    /** Last time the app was opened; drives the comeback reminder ladder. */
+    val lastSeenMs = longPreferencesKey("last_seen_ms")
+    /** Highest comeback stage already announced (0 = none); reset on every app open. */
+    val comebackStage = intPreferencesKey("comeback_stage")
     val updateNotifiedTag = stringPreferencesKey("update_notified_tag")
     /** Previous Beranda visit, used for the "since you last opened" release summary. */
     val homeLastOpenMs = longPreferencesKey("home_last_open_ms")
@@ -191,6 +198,23 @@ class SettingsStore(private val context: Context) {
     suspend fun markHomeOpened(now: Long = System.currentTimeMillis()) =
         context.dataStore.edit { it[Keys.homeLastOpenMs] = now }
 
+    /** Records an app opening and clears the comeback reminder ladder, so presence resets the count. */
+    suspend fun markSeen(now: Long = System.currentTimeMillis()) = context.dataStore.edit {
+        it[Keys.lastSeenMs] = now
+        it[Keys.comebackStage] = 0
+    }
+
+    /** Last recorded app opening, or null before the first one. */
+    suspend fun lastSeen(): Long? = context.dataStore.data.first()[Keys.lastSeenMs]
+
+    /** Overwrites the last-open time; the debug comeback simulation uses it to fake elapsed days. */
+    suspend fun setLastSeen(ms: Long) = context.dataStore.edit { it[Keys.lastSeenMs] = ms }
+
+    /** Highest comeback stage already announced (0 = none). */
+    suspend fun comebackStage(): Int = context.dataStore.data.first()[Keys.comebackStage] ?: 0
+
+    suspend fun setComebackStage(stage: Int) = context.dataStore.edit { it[Keys.comebackStage] = stage }
+
     /** False until the user confirms they are 13+ on the first launch. */
     val ageConfirmed: Flow<Boolean> = context.dataStore.data.map { it[Keys.ageConfirmed] ?: false }
 
@@ -225,6 +249,7 @@ class SettingsStore(private val context: Context) {
     suspend fun setNotifyOngoingAnime(enabled: Boolean) = context.dataStore.edit { it[Keys.notifyOngoingAnime] = enabled }
     suspend fun setNotifyNewChapters(enabled: Boolean) = context.dataStore.edit { it[Keys.notifyNewChapters] = enabled }
     suspend fun setNotifyAppUpdates(enabled: Boolean) = context.dataStore.edit { it[Keys.notifyAppUpdates] = enabled }
+    suspend fun setNotifyComeback(enabled: Boolean) = context.dataStore.edit { it[Keys.notifyComeback] = enabled }
     suspend fun setAutoSkipOp(enabled: Boolean) = context.dataStore.edit { it[Keys.autoSkipOp] = enabled }
     suspend fun setJumpAheadButton(enabled: Boolean) = context.dataStore.edit { it[Keys.jumpAheadButton] = enabled }
     suspend fun setMobileDataQuality(height: Int) = context.dataStore.edit { it[Keys.mobileDataQuality] = height }
@@ -354,6 +379,7 @@ internal fun Preferences.toSettings(): AppSettings {
         notifyOngoingAnime = this[Keys.notifyOngoingAnime] ?: d.notifyOngoingAnime,
         notifyNewChapters = this[Keys.notifyNewChapters] ?: d.notifyNewChapters,
         notifyAppUpdates = this[Keys.notifyAppUpdates] ?: d.notifyAppUpdates,
+        notifyComeback = this[Keys.notifyComeback] ?: d.notifyComeback,
         autoSkipOp = this[Keys.autoSkipOp] ?: d.autoSkipOp,
         jumpAheadButton = this[Keys.jumpAheadButton] ?: d.jumpAheadButton,
         mobileDataQuality = this[Keys.mobileDataQuality] ?: d.mobileDataQuality,

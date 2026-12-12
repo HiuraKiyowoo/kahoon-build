@@ -121,6 +121,8 @@
     <string name="mine_notify_releases_desc">Episode baru dari semua anime yang sedang tayang, bukan hanya favorit</string>
     <string name="mine_notify_app_updates">Notifikasi pembaruan aplikasi</string>
     <string name="mine_notify_app_updates_desc">Beri tahu saat versi baru Kahoon tersedia (dicek saat aplikasi dibuka dan berkala)</string>
+    <string name="mine_notify_comeback">Pesan kangen</string>
+    <string name="mine_notify_comeback_desc">Notif jenaka kalau kamu beberapa hari tidak membuka Kahoon</string>
     <string name="mine_notify_blocked_title">Notifikasi diblokir</string>
     <string name="mine_notify_blocked_desc">Android memblokir notifikasi Kahoon. Aktifkan izin agar episode dan chapter baru bisa diberitahukan.</string>
     <string name="mine_notify_channel_blocked_title">Saluran notifikasi dimatikan</string>

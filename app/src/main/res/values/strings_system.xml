@@ -31,4 +31,33 @@
     <string name="system_channel_app_updates_name">Pembaruan aplikasi</string>
     <string name="system_channel_app_updates_desc">Notifikasi saat versi baru Kahoon tersedia</string>
     <string name="system_app_update_title">Pembaruan %1$s tersedia</string>
+    <string name="system_channel_comeback_name">Pesan kangen</string>
+    <string name="system_channel_comeback_desc">Pesan lucu saat kamu lama tidak membuka Kahoon</string>
+    <string name="system_comeback_title">Kahoon</string>
+    <!-- Pool acak per tahap; dipakai semua bahasa (nada otaku adalah identitas aplikasi). -->
+    <string-array name="system_comeback_day1">
+        <item>E-eh? Kamu belum datang hari ini?</item>
+        <item>Aku menunggumu di sini, lho!</item>
+        <item>Konbanwa~! Hari ini nggak nonton anime?</item>
+    </string-array>
+    <string-array name="system_comeback_day3">
+        <item>B-bukan berarti aku menunggumu! Baka!</item>
+        <item>Tiga hari nggak muncul?! Hmph!</item>
+        <item>Aku nggak kangen kok... mungkin.</item>
+    </string-array>
+    <string-array name="system_comeback_day5">
+        <item>Sudah lima hari... apakah ini akhir dari perjalanan kita?</item>
+        <item>Kapten! Awak kapal sudah menunggumu!</item>
+        <item>Dunia anime terasa sepi tanpamu...</item>
+    </string-array>
+    <string-array name="system_comeback_day7">
+        <item>Aku masih di sini... menunggumu kembali.</item>
+        <item>Kupikir hari ini kamu akan datang...</item>
+        <item>Mungkin besok... ya?</item>
+    </string-array>
+    <string-array name="system_comeback_day14">
+        <item>Kau berani meninggalkan dunia anime selama ini?</item>
+        <item>HAHAHA! Akhirnya kau kembali... atau belum?</item>
+        <item>Tak kusangka manusia bisa sekejam ini.</item>
+    </string-array>
 </resources>

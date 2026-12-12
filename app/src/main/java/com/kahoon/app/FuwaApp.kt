@@ -48,6 +48,7 @@ import com.kahoon.app.data.remote.NetworkStatus
 import com.kahoon.app.data.remote.apiCacheClient
 import com.kahoon.app.data.AppInstaller
 import com.kahoon.app.data.UpdateRepository
+import com.kahoon.app.data.notify.ComebackNotifyWorker
 import com.kahoon.app.data.notify.EpisodeNotifyWorker
 import com.kahoon.app.data.notify.ReleaseNotifyWorker
 import com.kahoon.app.data.notify.AppUpdateWorker
@@ -221,6 +222,7 @@ class KahoonApp : Application(), SingletonImageLoader.Factory {
             EpisodeNotifyWorker.schedule(this@KahoonApp)
             ReleaseNotifyWorker.schedule(this@KahoonApp)
             AppUpdateWorker.schedule(this@KahoonApp)
+            ComebackNotifyWorker.schedule(this@KahoonApp)
             val backup = container.settingsStore.backup.first()
             if (backup.treeUri != null && backup.auto) BackupWorker.schedule(this@KahoonApp)
         }

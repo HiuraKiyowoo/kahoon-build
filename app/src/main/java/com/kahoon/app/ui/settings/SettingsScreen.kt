@@ -89,6 +89,7 @@ import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.SmartDisplay
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.FastForward
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.LiveTv
@@ -145,6 +146,8 @@ import com.kahoon.app.data.notify.EpisodeNotifyWorker
 import com.kahoon.app.data.notify.NotificationAccess
 import com.kahoon.app.data.notify.ReleaseNotifyWorker
 import com.kahoon.app.data.notify.AppUpdateWorker
+import com.kahoon.app.data.notify.COMEBACK_DAY_MS
+import com.kahoon.app.data.notify.ComebackNotifyWorker
 import com.kahoon.app.data.notify.notificationAccess
 import com.kahoon.app.data.notify.openNotificationSettings
 import com.kahoon.app.util.kahoonViewModel
@@ -544,6 +547,19 @@ fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onQrSend: (
                 }
             }
             item {
+                SwitchRow(
+                    Icons.Rounded.Favorite,
+                    stringResource(R.string.mine_notify_comeback),
+                    stringResource(R.string.mine_notify_comeback_desc),
+                    s.notifyComeback,
+                ) { enabled ->
+                    if (enabled) enableNotifications {
+                        vm.update { setNotifyComeback(true) }
+                        ComebackNotifyWorker.runNow(context)
+                    } else vm.update { setNotifyComeback(false) }
+                }
+            }
+            item {
                 ActionRow(
                     Icons.Rounded.NotificationsActive,
                     stringResource(R.string.mine_notify_test),
@@ -578,6 +594,25 @@ fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onQrSend: (
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
                 )
+            }
+            if (BuildConfig.DEBUG) {
+                item { Group("Debug") }
+                listOf(1, 3, 5, 7, 14).forEach { day ->
+                    item {
+                        ActionRow(
+                            Icons.Rounded.Favorite,
+                            "Simulasi pesan kangen hari $day",
+                            "Setel 'terakhir dibuka' jadi $day hari lalu, lalu jalankan pemeriksaan",
+                        ) {
+                            scope.launch {
+                                vm.store.setLastSeen(System.currentTimeMillis() - day * COMEBACK_DAY_MS)
+                                vm.store.setComebackStage(0)
+                                ComebackNotifyWorker.runNow(context)
+                                say("Simulasi hari $day dijadwalkan — notif muncul sebentar lagi.")
+                            }
+                        }
+                    }
+                }
             }
 
             item { Group(stringResource(R.string.mine_group_downloads)) }

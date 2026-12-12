@@ -37,6 +37,7 @@ import com.kahoon.app.ui.player.LocalPipController
 import com.kahoon.app.ui.player.PipController
 import com.kahoon.app.ui.theme.KahoonTheme
 import com.kahoon.app.data.notify.AppUpdateWorker
+import com.kahoon.app.data.notify.ComebackNotifier
 import com.kahoon.app.util.localizedContext
 import kotlinx.coroutines.launch
 
@@ -123,6 +124,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        // Every foreground counts as "still here", so opening the app clears the comeback nudge ladder.
+        val container = (application as KahoonApp).container
+        container.appScope.launch { container.settingsStore.markSeen() }
+        ComebackNotifier(this).dismiss()
         // Once per process, not per start: the shortcuts and the update check do the same work every time and
         // each call is a binder round-trip to the launcher / a WorkManager enqueue on the main thread.
         if (startWorkDone) return
