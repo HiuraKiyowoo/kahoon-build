@@ -496,7 +496,7 @@ private fun HomeScreen(
                         stringResource(R.string.browse_home_for_you),
                         subtitle = stringResource(R.string.browse_home_for_you_subtitle),
                     ) {
-                        PosterRow(feed.forYou, false, { onAnimeClick(it, "home-for-you") }, origin = "home-for-you")
+                        PosterRow(feed.forYou, false, { onAnimeClick(it, "home-for-you") }, origin = "home-for-you", metaInCard = true)
                     }
                 }
             }
@@ -510,6 +510,7 @@ private fun HomeScreen(
                         PosterRow(
                             feed.thisSeason, feed.loading, { onAnimeClick(it, "home-season") },
                             origin = "home-season",
+                            metaInCard = true,
                             caption = { viewsFmt.format(compactNumber(seasonRes, it.views)) },
                         )
                     }
