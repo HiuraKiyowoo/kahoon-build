@@ -595,21 +595,20 @@ fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onQrSend: (
                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
                 )
             }
-            if (BuildConfig.DEBUG) {
-                item { Group("Debug") }
-                listOf(1, 3, 5, 7, 14).forEach { day ->
-                    item {
-                        ActionRow(
-                            Icons.Rounded.Favorite,
-                            "Simulasi pesan kangen hari $day",
-                            "Setel 'terakhir dibuka' jadi $day hari lalu, lalu jalankan pemeriksaan",
-                        ) {
-                            scope.launch {
-                                vm.store.setLastSeen(System.currentTimeMillis() - day * COMEBACK_DAY_MS)
-                                vm.store.setComebackStage(0)
-                                ComebackNotifyWorker.runNow(context)
-                                say("Simulasi hari $day dijadwalkan — notif muncul sebentar lagi.")
-                            }
+            // Sementara tampil di semua build untuk pengujian; sembunyikan lagi sebelum rilis final.
+            item { Group("Debug") }
+            listOf(1, 3, 5, 7, 14).forEach { day ->
+                item {
+                    ActionRow(
+                        Icons.Rounded.Favorite,
+                        "Simulasi pesan kangen hari $day",
+                        "Setel 'terakhir dibuka' jadi $day hari lalu, lalu jalankan pemeriksaan",
+                    ) {
+                        scope.launch {
+                            vm.store.setLastSeen(System.currentTimeMillis() - day * COMEBACK_DAY_MS)
+                            vm.store.setComebackStage(0)
+                            ComebackNotifyWorker.runNow(context)
+                            say("Simulasi hari $day dijadwalkan — notif muncul sebentar lagi.")
                         }
                     }
                 }
