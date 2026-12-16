@@ -1,6 +1,7 @@
 package com.kahoon.app.data.novel
 
 import android.text.Html
+import java.io.File
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
@@ -17,6 +18,7 @@ import org.json.JSONObject
  */
 class NovelRepository(
     private val client: OkHttpClient,
+    private val cacheDir: File? = null,
     private val mature: suspend () -> Boolean = { false },
 ) {
     @Volatile private var catalogCache: List<Novel>? = null
@@ -26,11 +28,24 @@ class NovelRepository(
     private val enrichmentCache = ConcurrentHashMap<String, NovelEnrichment>()
     private val chapterCache = ConcurrentHashMap<String, NovelChapterContent>()
 
-    suspend fun catalog(): List<Novel> {
+    suspend fun catalog(forceRefresh: Boolean = false): List<Novel> {
+        val mem = catalogCache
+        if (mem != null && !forceRefresh) return mem
+        val list = parseCatalog(JSONObject(getJsonText(API + "catalog.json", "catalog.json")))
+        catalogCache = list
+        return list
+    }
+
+    /** Disk-only read for the cache-first paint; null when nothing was ever fetched. */
+    suspend fun cachedCatalog(): List<Novel>? {
         catalogCache?.let { return it }
-        val root = getJson("$API${"catalog.json"}")
+        val body = readDisk("catalog.json") ?: return null
+        return runCatching { parseCatalog(JSONObject(body)) }.getOrNull()?.also { catalogCache = it }
+    }
+
+    private suspend fun parseCatalog(root: JSONObject): List<Novel> {
         val arr = root.optJSONArray("novels") ?: JSONArray()
-        val list = buildList {
+        return buildList {
             for (i in 0 until arr.length()) {
                 val o = arr.optJSONObject(i) ?: continue
                 val adult = o.optBoolean("isAdult", false)
@@ -38,17 +53,27 @@ class NovelRepository(
                 add(o.toNovel())
             }
         }
-        catalogCache = list
-        return list
     }
 
     suspend fun novelBySlug(slug: String): Novel? = catalog().firstOrNull { it.slug == slug }
 
-    suspend fun latest(): List<NovelUpdate> {
+    suspend fun latest(forceRefresh: Boolean = false): List<NovelUpdate> {
+        val mem = latestCache
+        if (mem != null && !forceRefresh) return mem
+        val list = parseLatest(JSONObject(getJsonText(API + "latest.json", "latest.json")))
+        latestCache = list
+        return list
+    }
+
+    suspend fun cachedLatest(): List<NovelUpdate>? {
         latestCache?.let { return it }
-        val root = getJson(API + "latest.json")
+        val body = readDisk("latest.json") ?: return null
+        return runCatching { parseLatest(JSONObject(body)) }.getOrNull()?.also { latestCache = it }
+    }
+
+    private fun parseLatest(root: JSONObject): List<NovelUpdate> {
         val arr = root.optJSONArray("updates") ?: JSONArray()
-        val list = buildList {
+        return buildList {
             for (i in 0 until arr.length()) {
                 val o = arr.optJSONObject(i) ?: continue
                 add(
@@ -63,22 +88,30 @@ class NovelRepository(
                 )
             }
         }
-        latestCache = list
-        return list
     }
 
     /** Weekly leaderboard slugs in rank order (mapped to novels by the caller). */
-    suspend fun weeklySlugs(): List<String> {
+    suspend fun weeklySlugs(forceRefresh: Boolean = false): List<String> {
+        val mem = weeklyCache
+        if (mem != null && !forceRefresh) return mem
+        val list = parseWeekly(JSONObject(getJsonText(API + "leaderboard.json", "leaderboard.json")))
+        weeklyCache = list
+        return list
+    }
+
+    suspend fun cachedWeeklySlugs(): List<String>? {
         weeklyCache?.let { return it }
-        val root = getJson(API + "leaderboard.json")
+        val body = readDisk("leaderboard.json") ?: return null
+        return runCatching { parseWeekly(JSONObject(body)) }.getOrNull()?.also { weeklyCache = it }
+    }
+
+    private fun parseWeekly(root: JSONObject): List<String> {
         val arr = root.optJSONArray("weekly") ?: JSONArray()
-        val list = buildList {
+        return buildList {
             for (i in 0 until arr.length()) {
                 arr.optJSONObject(i)?.optString("slug")?.takeIf { it.isNotBlank() }?.let { add(it) }
             }
         }
-        weeklyCache = list
-        return list
     }
 
     suspend fun volumes(slug: String): NovelBook {
@@ -175,6 +208,35 @@ class NovelRepository(
 
     private suspend fun getJson(url: String): JSONObject =
         JSONObject(get(url, mapOf("Accept" to "application/json")))
+
+    /** Network body with disk fallback (and disk write-through): mirrors the anime cache-first read. */
+    private suspend fun getJsonText(url: String, fileName: String): String {
+        try {
+            val body = get(url, mapOf("Accept" to "application/json"))
+            writeDisk(fileName, body)
+            return body
+        } catch (e: Exception) {
+            readDisk(fileName)?.let { return it }
+            throw e
+        }
+    }
+
+    private suspend fun readDisk(fileName: String): String? {
+        val dir = cacheDir ?: return null
+        return withContext(Dispatchers.IO) {
+            runCatching { File(dir, fileName).takeIf { it.exists() }?.readText() }.getOrNull()
+        }
+    }
+
+    private suspend fun writeDisk(fileName: String, body: String) {
+        val dir = cacheDir ?: return
+        withContext(Dispatchers.IO) {
+            runCatching {
+                dir.mkdirs()
+                File(dir, fileName).writeText(body)
+            }
+        }
+    }
 
     private suspend fun get(url: String, headers: Map<String, String> = emptyMap()): String =
         withContext(Dispatchers.IO) {

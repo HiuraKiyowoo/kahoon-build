@@ -197,7 +197,11 @@ class AppContainer(private val app: Application) {
 
     /** Novel: katalog dari repo kahoon-ln-api, detail/chapter dari asal (archtranslation). */
     val novelRepository by lazy {
-        NovelRepository(apiHttpClient, mature = { settingsStore.matureContent.first() })
+        NovelRepository(
+            apiHttpClient,
+            cacheDir = app.cacheDir.resolve("novel_cache"),
+            mature = { settingsStore.matureContent.first() },
+        )
     }
 
     val mangaDownloadDao by lazy { database.mangaDownloadDao() }

@@ -27,6 +27,8 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -162,10 +164,25 @@ class NovelHomeViewModel(
         refreshing.value = true
         if (catalog.value.isEmpty()) loading.value = true
         viewModelScope.launch {
+            // Cache-first seperti Beranda Anime: gambar dari disk dulu, jaringan menyusul di belakang.
+            if (catalog.value.isEmpty()) {
+                repo.cachedCatalog()?.let { catalog.value = it }
+                repo.cachedLatest()?.let { updates.value = it }
+                repo.cachedWeeklySlugs()?.let { weekly.value = it }
+                if (catalog.value.isNotEmpty()) {
+                    loading.value = false
+                    error.value = null
+                }
+            }
             try {
-                catalog.value = repo.catalog()
-                updates.value = repo.latest()
-                weekly.value = repo.weeklySlugs()
+                coroutineScope {
+                    val c = async { repo.catalog(forceRefresh = true) }
+                    val u = async { repo.latest(forceRefresh = true) }
+                    val w = async { repo.weeklySlugs(forceRefresh = true) }
+                    catalog.value = c.await()
+                    updates.value = u.await()
+                    weekly.value = w.await()
+                }
                 error.value = null
             } catch (e: CancellationException) {
                 throw e

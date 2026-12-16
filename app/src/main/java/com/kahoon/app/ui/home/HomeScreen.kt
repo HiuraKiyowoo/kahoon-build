@@ -204,7 +204,8 @@ fun HomeRoute(
     val favoriteIds by vm.favoriteIds.collectAsStateWithLifecycle()
     val showRestore by vm.showRestorePrompt.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.onOpened() }
-    LaunchedEffect(Unit) { novelVm.start() }
+    // Novel baru dimuat saat kategorinya dipilih — mode Anime tetap enteng tanpa fetch novel di latar.
+    LaunchedEffect(category) { if (category == "novel") novelVm.start() }
     val switch = remember { SourceSwitchState() }
     val mature by vm.matureContent.collectAsStateWithLifecycle()
     val sumberId by vm.homeSource.collectAsStateWithLifecycle()
