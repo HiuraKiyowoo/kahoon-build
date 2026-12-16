@@ -50,14 +50,15 @@ data class NovelHomeState(
     val progress: Map<String, NovelProgress> = emptyMap(),
     val lastOpen: Long? = null,
 ) {
-    private fun bySlug(slug: String): Novel? = catalog.firstOrNull { it.slug == slug }
+    // Semua turunan dihitung sekali per state, bukan tiap kartu membacanya lagi saat scroll.
+    private val catalogBySlug: Map<String, Novel> by lazy { catalog.associateBy { it.slug } }
+    private fun bySlug(slug: String): Novel? = catalogBySlug[slug]
 
-    val heroNovels: List<Novel>
-        get() {
-            val weekly = weeklySlugs.mapNotNull { bySlug(it) }
-            return (weekly.ifEmpty { catalog.filter { it.isOngoing } }
-                .sortedByDescending { it.rawViews }).distinctBy { it.slug }.take(8)
-        }
+    val heroNovels: List<Novel> by lazy {
+        val weekly = weeklySlugs.mapNotNull { bySlug(it) }
+        (weekly.ifEmpty { catalog.filter { it.isOngoing } }
+            .sortedByDescending { it.rawViews }).distinctBy { it.slug }.take(8)
+    }
 
     /**
      * Rank per source, then blend by percentile inside each source. LiteNovel has no views, so it
@@ -75,20 +76,21 @@ data class NovelHomeState(
             .map { it.first }
 
     /** Trending this week, blended across sources. */
-    val hot: List<Novel>
-        get() = blendedRank {
+    val hot: List<Novel> by lazy {
+        blendedRank {
             if (it.source == SOURCE_LITENOVEL) it.bookmarkCount else it.weekViews.coerceAtLeast(it.rawViews)
         }.take(12)
+    }
 
     /** Latest chapters from the merged index, one entry per novel. */
-    val terbaru: List<NovelUpdate>
-        get() = updates.distinctBy { it.novelSlug }.take(15)
+    val terbaru: List<NovelUpdate> by lazy { updates.distinctBy { it.novelSlug }.take(15) }
 
     /** Same index, only LiteNovel entries: archtranslation dominates recency, so give them their own rail. */
-    val liteTerbaru: List<NovelUpdate>
-        get() = updates.filter { it.source == SOURCE_LITENOVEL }.distinctBy { it.novelSlug }.take(12)
+    val liteTerbaru: List<NovelUpdate> by lazy {
+        updates.filter { it.source == SOURCE_LITENOVEL }.distinctBy { it.novelSlug }.take(12)
+    }
 
-    /** Updates from the last 24h, deduped per novel with a new-chapter count. */
+    /** Updates in a window, deduped per novel with a new-chapter count. */
     private fun releasesWithin(days: Int): List<Pair<NovelUpdate, Int>> {
         val now = System.currentTimeMillis()
         val cutoff = now - days * 24L * 60L * 60L * 1000L
@@ -103,55 +105,62 @@ data class NovelHomeState(
      * "Rilis Terbaru" widens its window until it has enough titles: 24h is often just two novels,
      * while old entries in the index are months old. 1 = 24 jam, 7/30 = hari.
      */
-    val rilisWindowDays: Int
-        get() = listOf(1, 7, 30).firstOrNull { releasesWithin(it).size >= 6 } ?: 30
+    private val rilisInfo: Pair<Int, List<Pair<NovelUpdate, Int>>> by lazy {
+        for (days in listOf(1, 7, 30)) {
+            val items = releasesWithin(days)
+            if (items.size >= 6 || days == 30) return@lazy days to items
+        }
+        30 to emptyList()
+    }
 
-    val rilisTerbaru: List<Pair<NovelUpdate, Int>>
-        get() = releasesWithin(rilisWindowDays)
+    val rilisWindowDays: Int get() = rilisInfo.first
+    val rilisTerbaru: List<Pair<NovelUpdate, Int>> get() = rilisInfo.second
 
     /** LiteNovel has no views; bookmarkCount is its only popularity signal. */
-    val pilihanLite: List<Novel>
-        get() = catalog.filter { it.source == SOURCE_LITENOVEL }
+    val pilihanLite: List<Novel> by lazy {
+        catalog.filter { it.source == SOURCE_LITENOVEL }
             .sortedWith(compareByDescending<Novel> { it.bookmarkCount }.thenByDescending { it.rating })
             .take(12)
+    }
 
-    val berjalan: List<Novel> get() = catalog.filter { it.isOngoing }.sortedByDescending { it.rawViews }.take(12)
+    val berjalan: List<Novel> by lazy { catalog.filter { it.isOngoing }.sortedByDescending { it.rawViews }.take(12) }
 
-    val populer: List<Novel>
-        get() = blendedRank { if (it.source == SOURCE_LITENOVEL) it.bookmarkCount else it.rawViews }.take(10)
+    val populer: List<Novel> by lazy {
+        blendedRank { if (it.source == SOURCE_LITENOVEL) it.bookmarkCount else it.rawViews }.take(10)
+    }
 
     /** Bookmarked novels with fresh chapters, newest first. */
-    val koleksi: List<NovelUpdate>
-        get() = updates.filter { it.novelSlug in bookmarks }.distinctBy { it.novelSlug }.take(12)
+    val koleksi: List<NovelUpdate> by lazy {
+        updates.filter { it.novelSlug in bookmarks }.distinctBy { it.novelSlug }.take(12)
+    }
 
     /** New chapters in bookmarked novels since the previous Beranda visit. */
-    val updateCount: Int
-        get() {
-            val last = lastOpen ?: return 0
-            return updates.count { it.novelSlug in bookmarks && novelInstant(it.releasedAtRaw) > last }
-        }
+    val updateCount: Int by lazy {
+        val last = lastOpen ?: return@lazy 0
+        updates.count { it.novelSlug in bookmarks && novelInstant(it.releasedAtRaw) > last }
+    }
 
     /** Genre-taste picks from bookmarks + reading progress; popularity fallback for new users. */
-    val rekomendasi: List<Novel>
-        get() {
-            val taste = mutableMapOf<String, Int>()
-            (bookmarks.mapNotNull { bySlug(it) } + progress.keys.mapNotNull { bySlug(it) })
-                .forEach { n -> n.genres.forEach { g -> taste[g.lowercase()] = (taste[g.lowercase()] ?: 0) + 1 } }
-            if (taste.isEmpty()) return populer
-            val seen = bookmarks + progress.keys
-            return catalog.filter { it.slug !in seen }
-                .sortedWith(
-                    compareByDescending<Novel> { n -> n.genres.sumOf { taste[it.lowercase()] ?: 0 } }
-                        .thenByDescending { it.rawViews },
-                )
-                .take(10)
-        }
+    val rekomendasi: List<Novel> by lazy {
+        val taste = mutableMapOf<String, Int>()
+        (bookmarks.mapNotNull { bySlug(it) } + progress.keys.mapNotNull { bySlug(it) })
+            .forEach { n -> n.genres.forEach { g -> taste[g.lowercase()] = (taste[g.lowercase()] ?: 0) + 1 } }
+        if (taste.isEmpty()) return@lazy populer
+        val seen = bookmarks + progress.keys
+        catalog.filter { it.slug !in seen }
+            .sortedWith(
+                compareByDescending<Novel> { n -> n.genres.sumOf { taste[it.lowercase()] ?: 0 } }
+                    .thenByDescending { it.rawViews },
+            )
+            .take(10)
+    }
 
     /** Continue-reading entries, newest activity first. */
-    val continueItems: List<Pair<Novel, NovelProgress>>
-        get() = progress.entries.sortedByDescending { it.value.updatedAt }
+    val continueItems: List<Pair<Novel, NovelProgress>> by lazy {
+        progress.entries.sortedByDescending { it.value.updatedAt }
             .mapNotNull { (slug, p) -> bySlug(slug)?.let { it to p } }
             .take(15)
+    }
 }
 
 class NovelHomeViewModel(
@@ -309,6 +318,12 @@ fun LazyListScope.novelHomeItems(
     onRead: (slug: String, chapterSlug: String) -> Unit,
     onRefresh: () -> Unit,
 ) {
+    // Satu lookup map per komposisi; sebelumnya tiap kartu memindai seluruh katalog (264 item).
+    val catalogBySlug = state.catalog.associateBy { it.slug }
+    val koleksiBySlug = state.koleksi.associateBy { it.novelSlug }
+    val terbaruBySlug = state.terbaru.associateBy { it.novelSlug }
+    val liteTerbaruBySlug = state.liteTerbaru.associateBy { it.novelSlug }
+    val rilisBySlug = state.rilisTerbaru.associate { it.first.novelSlug to it }
     if (state.error != null && state.catalog.isEmpty()) {
         item(key = "novelError") {
             Column(Modifier.padding(horizontal = 20.dp, vertical = 32.dp)) {
@@ -340,13 +355,13 @@ fun LazyListScope.novelHomeItems(
         item(key = "novelKoleksi") {
             NovelSection("Update dari Koleksimu") {
                 PosterRow(
-                    state.koleksi.mapNotNull { u -> state.catalog.firstOrNull { it.slug == u.novelSlug }?.toPosterAnime() },
+                    state.koleksi.mapNotNull { u -> catalogBySlug[u.novelSlug]?.toPosterAnime() },
                     loading = false,
                     onClick = { onNovelClick(novelSlugOf(it.id)) },
                     origin = "novel-koleksi",
                     badge = { "Baru" },
                     caption = { a ->
-                        state.koleksi.firstOrNull { it.novelSlug == novelSlugOf(a.id) }
+                        koleksiBySlug[novelSlugOf(a.id)]
                             ?.let { listOf(it.chapterTitle, novelRelTime(it.releasedAtRaw)).filter { s -> s.isNotBlank() }.joinToString(" · ") }
                     },
                 )
@@ -363,14 +378,14 @@ fun LazyListScope.novelHomeItems(
     item(key = "novelTerbaru") {
         NovelSection("Chapter Terbaru") {
             PosterRow(
-                state.terbaru.mapNotNull { u -> state.catalog.firstOrNull { it.slug == u.novelSlug }?.toPosterAnime() },
+                state.terbaru.mapNotNull { u -> catalogBySlug[u.novelSlug]?.toPosterAnime() },
                 state.loading,
                 onClick = { onNovelClick(novelSlugOf(it.id)) },
                 origin = "novel-latest",
                 isNew = { true },
                 metaInCard = true,
                 caption = { a ->
-                    state.terbaru.firstOrNull { it.novelSlug == novelSlugOf(a.id) }
+                    terbaruBySlug[novelSlugOf(a.id)]
                         ?.let { listOf(it.chapterTitle, novelRelTime(it.releasedAtRaw)).filter { s -> s.isNotBlank() }.joinToString(" · ") }
                 },
             )
@@ -381,13 +396,13 @@ fun LazyListScope.novelHomeItems(
         item(key = "novelLiteTerbaru") {
             NovelSection("Terbaru dari LiteNovel", "Sumber kedua katalog") {
                 PosterRow(
-                    state.liteTerbaru.mapNotNull { u -> state.catalog.firstOrNull { it.slug == u.novelSlug }?.toPosterAnime() },
+                    state.liteTerbaru.mapNotNull { u -> catalogBySlug[u.novelSlug]?.toPosterAnime() },
                     loading = false,
                     onClick = { onNovelClick(novelSlugOf(it.id)) },
                     origin = "novel-lite-latest",
                     badge = { "LiteNovel" },
                     caption = { a ->
-                        state.liteTerbaru.firstOrNull { it.novelSlug == novelSlugOf(a.id) }
+                        liteTerbaruBySlug[novelSlugOf(a.id)]
                             ?.let { listOf(it.chapterTitle, novelRelTime(it.releasedAtRaw)).filter { s -> s.isNotBlank() }.joinToString(" · ") }
                     },
                 )
@@ -403,16 +418,16 @@ fun LazyListScope.novelHomeItems(
                     "${state.rilisTerbaru.sumOf { it.second }} bab dari ${state.rilisTerbaru.size} novel",
             ) {
                 PosterRow(
-                    state.rilisTerbaru.mapNotNull { (u, _) -> state.catalog.firstOrNull { it.slug == u.novelSlug }?.toPosterAnime() },
+                    state.rilisTerbaru.mapNotNull { (u, _) -> catalogBySlug[u.novelSlug]?.toPosterAnime() },
                     loading = false,
                     onClick = { onNovelClick(novelSlugOf(it.id)) },
                     origin = "novel-latest-window",
                     badge = { a ->
-                        state.rilisTerbaru.firstOrNull { it.first.novelSlug == novelSlugOf(a.id) }
+                        rilisBySlug[novelSlugOf(a.id)]
                             ?.let { if (it.second > 1) "+${it.second} bab" else "Baru" }
                     },
                     caption = { a ->
-                        state.rilisTerbaru.firstOrNull { it.first.novelSlug == novelSlugOf(a.id) }
+                        rilisBySlug[novelSlugOf(a.id)]
                             ?.let { novelRelTime(it.first.releasedAtRaw) }
                     },
                 )

@@ -80,30 +80,30 @@ data class KomikHomeState(
     val refreshing: Boolean = false,
     val error: String? = null,
 ) {
-    val favoriteIds: Set<String> get() = favorites.mapTo(HashSet()) { it.mangaId }
+    val favoriteIds: Set<String> by lazy { favorites.mapTo(HashSet()) { it.mangaId } }
 
     /** Fresh chapters of bookmarked comics, one row per title. */
-    val koleksiUpdates: List<MangaRelease> get() = releases.filter { it.mangaId in favoriteIds }.distinctBy { it.mangaId }
+    val koleksiUpdates: List<MangaRelease> by lazy {
+        releases.filter { it.mangaId in favoriteIds }.distinctBy { it.mangaId }
+    }
 
     val updateCount: Int get() = koleksiUpdates.size
 
-    val rekomendasi: List<Manga>
-        get() {
-            val seen = favoriteIds + continueReading.map { it.mangaId }
-            return (trending + archive).filter { it.id !in seen }.distinctBy { it.id }.take(12)
-        }
+    val rekomendasi: List<Manga> by lazy {
+        val seen = favoriteIds + continueReading.map { it.mangaId }
+        (trending + archive).filter { it.id !in seen }.distinctBy { it.id }.take(12)
+    }
 
     val terpopuler: List<Manga> get() = archive.take(10)
 
     /** Studio-spotlight analog: the tag with the most titles across the loaded shelves. */
-    val pilihanGenre: Pair<String, List<Manga>>?
-        get() {
-            val all = (archive + trending + latest + fresh).distinctBy { it.id }
-            return all.flatMap { m -> m.tags.map { it to m } }
-                .groupBy({ it.first }, { it.second })
-                .maxByOrNull { it.value.size }
-                ?.let { (tag, list) -> tag to list.distinctBy { it.id }.take(12) }
-        }
+    val pilihanGenre: Pair<String, List<Manga>>? by lazy {
+        val all = (archive + trending + latest + fresh).distinctBy { it.id }
+        all.flatMap { m -> m.tags.map { it to m } }
+            .groupBy({ it.first }, { it.second })
+            .maxByOrNull { it.value.size }
+            ?.let { (tag, list) -> tag to list.distinctBy { it.id }.take(12) }
+    }
 }
 
 class KomikHomeViewModel(private val repo: MangaRepository, private val library: MangaLibrary) : ViewModel() {
@@ -218,11 +218,13 @@ fun KomikHomeScreen(
                 modifier = Modifier.fillMaxSize(),
             ) {
                 item(key = "komikHero") {
-                    if (state.hero.isNotEmpty()) {
+                    val heroById = remember(state.hero) { state.hero.associateBy { it.id } }
+                    val heroItems = remember(state.hero) { state.hero.map { it.toPoster() } }
+                    if (heroItems.isNotEmpty()) {
                         HeroPager(
-                            items = state.hero.map { it.toPoster() },
+                            items = heroItems,
                             favoriteIds = favoriteIds,
-                            onToggleFavorite = { a -> state.hero.firstOrNull { it.id == a.id }?.let(onToggleFavorite) },
+                            onToggleFavorite = { a -> heroById[a.id]?.let(onToggleFavorite) },
                             onOpen = { a -> onMangaClick(a.id) },
                         )
                     } else {

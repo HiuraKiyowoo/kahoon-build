@@ -73,9 +73,10 @@ fun NovelHomeScreen(
                 modifier = Modifier.fillMaxSize(),
             ) {
                 item(key = "novelHero") {
-                    if (state.heroNovels.isNotEmpty()) {
+                    val heroItems = remember(state.heroNovels) { state.heroNovels.map { it.toPosterAnime() } }
+                    if (heroItems.isNotEmpty()) {
                         HeroPager(
-                            items = state.heroNovels.map { it.toPosterAnime() },
+                            items = heroItems,
                             favoriteIds = favoriteIds,
                             onToggleFavorite = { onToggleBookmark(novelSlugOf(it.id)) },
                             onOpen = { onNovelClick(novelSlugOf(it.id)) },
