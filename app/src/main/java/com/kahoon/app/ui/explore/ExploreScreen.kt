@@ -114,6 +114,7 @@ import com.kahoon.app.ui.components.PosterSkeleton
 import com.kahoon.app.ui.components.TagChip
 import com.kahoon.app.ui.manga.mangaStatusLabel
 import com.kahoon.app.ui.manga.toPoster
+import com.kahoon.app.ui.novel.toPosterAnime
 import com.kahoon.app.ui.motion.Motion
 import com.kahoon.app.ui.motion.OpenAnime
 import com.kahoon.app.ui.motion.rememberStaggerState
@@ -132,9 +133,14 @@ fun availableAnimeGenres(matureContent: Boolean): List<String> =
     if (matureContent) GeneralAnimeGenres + MATURE_ANIME_GENRES else GeneralAnimeGenres
 
 @Composable
-fun ExploreRoute(focusSearch: Boolean, onAnimeClick: OpenAnime, onMangaClick: (String) -> Unit) {
+fun ExploreRoute(
+    focusSearch: Boolean,
+    onAnimeClick: OpenAnime,
+    onMangaClick: (String) -> Unit,
+    onNovelClick: (String) -> Unit,
+) {
     val vm: ExploreViewModel = kahoonViewModel { c, h ->
-        ExploreViewModel(c.animeRepository, c.libraryRepository, c.mangaRepository, c.settingsStore, h)
+        ExploreViewModel(c.animeRepository, c.libraryRepository, c.mangaRepository, c.novelRepository, c.settingsStore, h)
     }
     val state by vm.state.collectAsStateWithLifecycle()
     val recent by vm.recentSearches.collectAsStateWithLifecycle()
@@ -148,7 +154,7 @@ fun ExploreRoute(focusSearch: Boolean, onAnimeClick: OpenAnime, onMangaClick: (S
     val gerbang = remember(packSumber?.id) { packSumber?.let { registry.gerbang(it) } }
 
     ExploreScreen(
-        state, recent, matureContent, focusSearch, vm, onAnimeClick, onMangaClick,
+        state, recent, matureContent, focusSearch, vm, onAnimeClick, onMangaClick, onNovelClick,
         gerbang = gerbang,
         packSumber = packSumber,
         sumberAktif = matureContent,
@@ -164,6 +170,7 @@ private fun ExploreScreen(
     vm: ExploreViewModel,
     onAnimeClick: OpenAnime,
     onMangaClick: (String) -> Unit,
+    onNovelClick: (String) -> Unit,
     gerbang: com.kahoon.app.data.source.SourceGateway? = null,
     packSumber: com.kahoon.app.data.source.SourcePack? = null,
     sumberAktif: Boolean = false,
@@ -243,7 +250,7 @@ private fun ExploreScreen(
             )
         } else {
             ResultsGrid(
-                state, vm, onAnimeClick, onMangaClick,
+                state, vm, onAnimeClick, onMangaClick, onNovelClick,
                 topPad = headerDp,
                 hentai = if (sumberAktif) hentaiHasil else emptyList(),
                 hentaiMemuat = sumberAktif && hentaiMemuat,
@@ -308,7 +315,12 @@ private fun ExploreScreen(
         if (!showRecent) {
             Spacer(Modifier.height(12.dp))
             FilterBar(state.filters, matureContent, vm)
-            ResultsHeader(state.filters, vm, onRandom = state.results.takeIf { it.isNotEmpty() }?.let { r -> { pickRandom(r)?.let { onAnimeClick(it, "explore") } } })
+            ResultsHeader(
+                state.filters, vm,
+                onRandom = state.results
+                    .takeIf { it.isNotEmpty() && (state.filters.category == ExploreCategory.ALL || state.filters.category == ExploreCategory.ANIME) }
+                    ?.let { r -> { pickRandom(r)?.let { onAnimeClick(it, "explore") } } },
+            )
         }
     }
 
@@ -394,11 +406,21 @@ private fun RecentSearches(items: List<String>, topPad: Dp, onPick: (String) -> 
     }
 }
 
+private fun ExploreCategory.label(): String = when (this) {
+    ExploreCategory.ALL -> "Semua"
+    ExploreCategory.ANIME -> "Anime"
+    ExploreCategory.NOVEL -> "Novel"
+    ExploreCategory.KOMIK -> "Komik"
+}
+
 @Composable
 private fun FilterBar(filters: ExploreFilters, matureContent: Boolean, vm: ExploreViewModel) {
     // One row: the genre picker (a sheet) then the content types, instead of a second endless row of genres.
     var genresOpen by remember { mutableStateOf(false) }
     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(ExploreCategory.entries, key = { "cat-" + it.name }) { c ->
+            TagChip(c.label(), onClick = { vm.setCategory(c) }, selected = c == filters.category)
+        }
         item(key = "genre") { GenreChip(filters.genres.size) { genresOpen = true } }
         items(TypeFilter.entries, key = { it.name }) { t ->
             TagChip(stringResource(t.label), onClick = { vm.setType(t) }, selected = t == filters.type)
@@ -429,7 +451,10 @@ private fun ResultsHeader(filters: ExploreFilters, vm: ExploreViewModel, onRando
     ) {
         Text(
             filters.query.trim().takeIf { it.isNotEmpty() }?.let { stringResource(R.string.browse_results_for, it) }
-                ?: filters.genres.takeIf { it.isNotEmpty() }?.joinToString(" + ") ?: filters.type.takeIf { it != TypeFilter.ALL }?.let { stringResource(it.label) } ?: stringResource(R.string.browse_all_anime),
+                ?: filters.genres.takeIf { it.isNotEmpty() }?.joinToString(" + ")
+                ?: filters.type.takeIf { it != TypeFilter.ALL }?.let { stringResource(it.label) }
+                ?: filters.category.takeIf { it != ExploreCategory.ALL }?.label()
+                ?: stringResource(R.string.browse_all_anime),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.weight(1f),
@@ -519,6 +544,7 @@ private fun ResultsGrid(
     vm: ExploreViewModel,
     onAnimeClick: OpenAnime,
     onMangaClick: (String) -> Unit,
+    onNovelClick: (String) -> Unit,
     topPad: Dp,
     hentai: List<com.kahoon.app.data.source.SourceItem> = emptyList(),
     hentaiMemuat: Boolean = false,
@@ -527,6 +553,10 @@ private fun ResultsGrid(
 ) {
     val stagger = rememberStaggerState()
     val mangaCaption = mangaStatusLabel()
+    val category = state.filters.category
+    val showAnime = category == ExploreCategory.ALL || category == ExploreCategory.ANIME
+    val showNovel = category == ExploreCategory.ALL || category == ExploreCategory.NOVEL
+    val showKomik = category == ExploreCategory.ALL || category == ExploreCategory.KOMIK
     val gridState = rememberLazyGridState()
     val nearEnd by remember {
         derivedStateOf {
@@ -535,14 +565,24 @@ private fun ResultsGrid(
         }
     }
     LaunchedEffect(nearEnd, state.results.size) {
-        if (nearEnd && state.results.isNotEmpty() && !state.loading) vm.loadMore()
+        if (showAnime && nearEnd && state.results.isNotEmpty() && !state.loading) vm.loadMore()
     }
 
+    val animeItems = if (showAnime) state.results else emptyList()
+    val mangaItems = if (showKomik) state.mangaResults else emptyList()
+    val novelItems = if (showNovel) state.novelResults else emptyList()
+    val visibleLoading =
+        (showAnime && (state.loading || state.kuramanimeLoading || state.animekompiLoading)) ||
+            (showKomik && state.mangaLoading) ||
+            (showNovel && state.novelLoading) ||
+            (showAnime && hentaiMemuat)
+    val anyVisible = animeItems.isNotEmpty() || mangaItems.isNotEmpty() || novelItems.isNotEmpty() ||
+        (showAnime && hentai.isNotEmpty())
+
     val branch = when {
-        state.loading && state.results.isEmpty() && state.mangaResults.isEmpty() && hentai.isEmpty() -> ResultsBranch.LOADING
-        state.error != null && state.results.isEmpty() && state.mangaResults.isEmpty() && hentai.isEmpty() -> ResultsBranch.ERROR
-        state.results.isEmpty() && state.mangaResults.isEmpty() && hentai.isEmpty() && !hentaiMemuat &&
-            !state.loadingMore && !state.mangaLoading && !state.kuramanimeLoading && !state.animekompiLoading -> ResultsBranch.EMPTY
+        !anyVisible && visibleLoading -> ResultsBranch.LOADING
+        state.error != null && !anyVisible -> ResultsBranch.ERROR
+        !anyVisible && !visibleLoading && !(showAnime && state.loadingMore) -> ResultsBranch.EMPTY
         else -> ResultsBranch.RESULTS
     }
     Crossfade(branch, animationSpec = tween(Motion.Medium), label = "exploreResults") { shown ->
@@ -572,16 +612,37 @@ private fun ResultsGrid(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (state.mangaResults.isNotEmpty()) {
-                item(span = { GridItemSpan(maxLineSpan) }, key = "manga-header") {
+            if (novelItems.isNotEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }, key = "novel-header") {
                     Text(
-                        stringResource(R.string.manga_tab),
+                        "Novel · ${novelItems.size}",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(top = 4.dp, bottom = 2.dp),
                     )
                 }
-                items(state.mangaResults, key = { "manga-" + it.id }) { manga ->
+                items(novelItems, key = { "novel-" + it.slug }) { novel ->
+                    PosterCard(
+                        novel.toPosterAnime(),
+                        onClick = { onNovelClick(novel.slug) },
+                        modifier = Modifier.animateItem(),
+                        caption = listOf(novel.author, novel.status)
+                            .filter { it.isNotBlank() }
+                            .joinToString(" · ")
+                            .takeIf { it.isNotBlank() },
+                    )
+                }
+            }
+            if (mangaItems.isNotEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }, key = "manga-header") {
+                    Text(
+                        "${stringResource(R.string.manga_tab)} · ${mangaItems.size}",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(top = 4.dp, bottom = 2.dp),
+                    )
+                }
+                items(mangaItems, key = { "manga-" + it.id }) { manga ->
                     PosterCard(
                         manga.toPoster(),
                         onClick = { onMangaClick(manga.id) },
@@ -590,25 +651,27 @@ private fun ResultsGrid(
                     )
                 }
             }
-            if (state.mangaResults.isNotEmpty() && state.results.isNotEmpty()) {
+            if (animeItems.isNotEmpty() && (novelItems.isNotEmpty() || mangaItems.isNotEmpty())) {
                 item(span = { GridItemSpan(maxLineSpan) }, key = "anime-header") {
                     Text(
-                        stringResource(R.string.browse_all_anime),
+                        "${stringResource(R.string.browse_all_anime)} · ${animeItems.size}",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(top = 8.dp, bottom = 2.dp),
                     )
                 }
             }
-            itemsIndexed(state.results, key = { _, a -> a.id }) { index, anime ->
-                PosterCard(
-                    anime,
-                    onClick = { onAnimeClick(anime, "explore") },
-                    modifier = Modifier.animateItem().staggerIn(stagger, anime.id, index),
-                    sharedOrigin = "explore",
-                )
+            if (showAnime) {
+                itemsIndexed(animeItems, key = { _, a -> a.id }) { index, anime ->
+                    PosterCard(
+                        anime,
+                        onClick = { onAnimeClick(anime, "explore") },
+                        modifier = Modifier.animateItem().staggerIn(stagger, anime.id, index),
+                        sharedOrigin = "explore",
+                    )
+                }
             }
-            if (hentai.isNotEmpty() || hentaiMemuat) {
+            if (showAnime && (hentai.isNotEmpty() || hentaiMemuat)) {
                 item(span = { GridItemSpan(maxLineSpan) }, key = "hentai-header") {
                     Row(
                         Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 2.dp),
@@ -638,14 +701,14 @@ private fun ResultsGrid(
                     }
                 }
             }
-            if (state.mangaLoading || state.kuramanimeLoading || state.animekompiLoading) {
+            if (visibleLoading) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
                     }
                 }
             }
-            if (state.loadingMore || (!state.endReached && state.error == null)) {
+            if (showAnime && (state.loadingMore || (!state.endReached && state.error == null))) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp)

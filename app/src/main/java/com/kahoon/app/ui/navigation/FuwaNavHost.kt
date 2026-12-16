@@ -395,6 +395,7 @@ fun KahoonNavHost(initialTarget: LaunchTarget? = null, onInitialTargetConsumed: 
                                     focusSearch = entry.arguments?.getBoolean("focus") == true,
                                     onAnimeClick = openAnime,
                                     onMangaClick = openManga,
+                                    onNovelClick = { slug -> nav.navigate(Routes.novelDetail(slug)) },
                                 )
                             }
                         }

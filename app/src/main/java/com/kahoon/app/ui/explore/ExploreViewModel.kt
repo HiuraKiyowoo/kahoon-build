@@ -38,6 +38,9 @@ enum class StatusFilter(@StringRes val label: Int) {
     ALL(R.string.browse_all), ONGOING(R.string.common_status_airing), FINISHED(R.string.common_status_finished),
 }
 
+/** Which media category the Jelajah grid shows. */
+enum class ExploreCategory { ALL, ANIME, NOVEL, KOMIK }
+
 /** [apiType] is the API's `type` value; null means no type filter. */
 enum class TypeFilter(@StringRes val label: Int, val apiType: String?) {
     ALL(R.string.browse_all, null),
@@ -59,10 +62,13 @@ data class ExploreFilters(
     val status: StatusFilter = StatusFilter.ALL,
     val type: TypeFilter = TypeFilter.ALL,
     val sort: SortOrder = SortOrder.POPULAR,
+    /** Media category: keeps Anime, Novel and Komik results from mixing. */
+    val category: ExploreCategory = ExploreCategory.ALL,
 ) {
     val activeCount: Int get() = genres.size + listOfNotNull(
         status.takeIf { it != StatusFilter.ALL },
         type.takeIf { it != TypeFilter.ALL },
+        category.takeIf { it != ExploreCategory.ALL },
     ).size
 }
 
@@ -76,6 +82,9 @@ data class ExploreUiState(
     /** Universal search: manga hits shown next to the anime results. */
     val mangaResults: List<Manga> = emptyList(),
     val mangaLoading: Boolean = false,
+    /** Universal search: novel hits from the kahoon-ln-api catalog. */
+    val novelResults: List<com.kahoon.app.data.novel.Novel> = emptyList(),
+    val novelLoading: Boolean = false,
     val kuramanimeLoading: Boolean = false,
     val animekompiLoading: Boolean = false,
 )
@@ -84,6 +93,7 @@ class ExploreViewModel(
     private val repo: AnimeRepository,
     private val library: LibraryRepository,
     private val mangaRepository: MangaRepository,
+    private val novelRepository: com.kahoon.app.data.novel.NovelRepository,
     private val settingsStore: SettingsStore,
     savedState: SavedStateHandle,
 ) : ViewModel() {
@@ -105,6 +115,7 @@ class ExploreViewModel(
     private var loadJob: Job? = null
     private var debounceJob: Job? = null
     private var mangaJob: Job? = null
+    private var novelJob: Job? = null
     private var kuramanimeJob: Job? = null
     private var kuramanimeRaw = emptyList<Anime>()
     private var animekompiJob: Job? = null
@@ -146,6 +157,7 @@ class ExploreViewModel(
     fun toggleGenre(genre: String) = updateFilters { it.copy(genres = if (genre in it.genres) it.genres - genre else it.genres + genre) }
     fun setStatus(status: StatusFilter) = updateFilters { it.copy(status = status) }
     fun setType(type: TypeFilter) = updateFilters { it.copy(type = type) }
+    fun setCategory(category: ExploreCategory) = updateFilters { it.copy(category = category) }
     fun setSort(sort: SortOrder) = updateFilters { it.copy(sort = sort) }
     fun clearFilters() = updateFilters { it.copy(genres = emptySet(), status = StatusFilter.ALL, type = TypeFilter.ALL) }
 
@@ -154,9 +166,15 @@ class ExploreViewModel(
         val after = change(before)
         if (after == before) return
         _state.update { it.copy(filters = after) }
-        // Sort, query, type and genre affect the server query; status is filtered client-side.
+        // Sort, query, type, genre and category affect the server query; status is filtered client-side.
         if (after.sort != before.sort || after.query != before.query || after.type != before.type || after.genres != before.genres) reload()
-        else refilter(fillPage = true)
+        else if (after.category != before.category) {
+            if (after.query.isBlank()) {
+                searchManga("")
+                searchNovel("")
+            }
+            refilter(fillPage = true)
+        } else refilter(fillPage = true)
     }
 
     fun reload() {
@@ -169,6 +187,7 @@ class ExploreViewModel(
         _state.update { it.copy(results = emptyList(), loading = true, endReached = false, error = null) }
         loadMore()
         searchManga(_state.value.filters.query)
+        searchNovel(_state.value.filters.query)
         searchKuramanime(_state.value.filters.query)
         searchAnimekompi(_state.value.filters.query)
     }
@@ -178,7 +197,23 @@ class ExploreViewModel(
         mangaJob?.cancel()
         val q = query.trim()
         if (q.length < 2) {
-            _state.update { it.copy(mangaResults = emptyList(), mangaLoading = false) }
+            val category = _state.value.filters.category
+            if (category == ExploreCategory.KOMIK) {
+                // Preview katalog komik saat kategori dipilih tanpa kata kunci.
+                mangaJob = viewModelScope.launch {
+                    _state.update { it.copy(mangaLoading = true) }
+                    val items = try {
+                        mangaRepository.popularIndonesia(1).items
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        emptyList()
+                    }
+                    _state.update { it.copy(mangaResults = items.take(40), mangaLoading = false) }
+                }
+            } else {
+                _state.update { it.copy(mangaResults = emptyList(), mangaLoading = false) }
+            }
             return
         }
         mangaJob = viewModelScope.launch {
@@ -201,7 +236,38 @@ class ExploreViewModel(
         }
     }
 
-    /** Kuramanime as an additive anime source: search when typing, popular browse when query is empty. */
+    /** Novel search is local: the catalog is already downloaded for Beranda, so filter it here. */
+    private fun searchNovel(query: String) {
+        novelJob?.cancel()
+        val q = query.trim()
+        val category = _state.value.filters.category
+        if (q.length < 2 && category != ExploreCategory.NOVEL) {
+            _state.update { it.copy(novelResults = emptyList(), novelLoading = false) }
+            return
+        }
+        novelJob = viewModelScope.launch {
+            _state.update { it.copy(novelLoading = true) }
+            val catalog = try {
+                novelRepository.cachedCatalog() ?: novelRepository.catalog()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                emptyList()
+            }
+            val hits = if (q.length >= 2) {
+                catalog.filter { n ->
+                    n.title.contains(q, ignoreCase = true) ||
+                        n.author.contains(q, ignoreCase = true) ||
+                        n.genres.any { it.contains(q, ignoreCase = true) }
+                }
+            } else {
+                catalog.sortedByDescending { it.rawViews }
+            }
+            _state.update { it.copy(novelResults = hits.take(40), novelLoading = false) }
+        }
+    }
+
+
     private fun searchKuramanime(query: String) {
         kuramanimeJob?.cancel()
         val q = query.trim()
