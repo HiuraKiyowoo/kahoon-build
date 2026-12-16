@@ -58,8 +58,26 @@ data class NovelHomeState(
                 .sortedByDescending { it.rawViews }).distinctBy { it.slug }.take(8)
         }
 
-    /** Trending this week (weekViews). */
-    val hot: List<Novel> get() = catalog.sortedByDescending { it.weekViews }.take(12)
+    /**
+     * Rank per source, then blend by percentile inside each source. LiteNovel has no views, so it
+     * is scored by bookmarkCount; archtranslation keeps its own metric. Without this, views-based
+     * rails are always 100% arch and the 61 LiteNovel titles never surface.
+     */
+    private fun blendedRank(metric: (Novel) -> Long): List<Novel> =
+        catalog.groupBy { it.source }
+            .flatMap { (_, list) ->
+                val sorted = list.sortedByDescending(metric)
+                val span = (sorted.size - 1).coerceAtLeast(1)
+                sorted.mapIndexed { index, novel -> novel to (1.0 - index.toDouble() / span) }
+            }
+            .sortedByDescending { it.second }
+            .map { it.first }
+
+    /** Trending this week, blended across sources. */
+    val hot: List<Novel>
+        get() = blendedRank {
+            if (it.source == SOURCE_LITENOVEL) it.bookmarkCount else it.weekViews.coerceAtLeast(it.rawViews)
+        }.take(12)
 
     /** Latest chapters from the merged index, one entry per novel. */
     val terbaru: List<NovelUpdate>
@@ -89,7 +107,8 @@ data class NovelHomeState(
 
     val berjalan: List<Novel> get() = catalog.filter { it.isOngoing }.sortedByDescending { it.rawViews }.take(12)
 
-    val populer: List<Novel> get() = catalog.sortedByDescending { it.rawViews }.take(10)
+    val populer: List<Novel>
+        get() = blendedRank { if (it.source == SOURCE_LITENOVEL) it.bookmarkCount else it.rawViews }.take(10)
 
     /** Bookmarked novels with fresh chapters, newest first. */
     val koleksi: List<NovelUpdate>
