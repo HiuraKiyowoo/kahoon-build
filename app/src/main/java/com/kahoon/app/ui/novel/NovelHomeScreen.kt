@@ -36,7 +36,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
+import coil3.compose.AsyncImage
 import com.kahoon.app.ui.components.LocalNavBarPadding
 import com.kahoon.app.ui.home.HeroPager
 import com.kahoon.app.ui.home.HomeTopBar
