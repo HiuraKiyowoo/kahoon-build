@@ -2,6 +2,10 @@ package com.kahoon.app.data.novel
 
 import androidx.compose.runtime.Immutable
 
+/** Catalog origins the app can read from. */
+const val SOURCE_ARCHTRANSLATION = "archtranslation"
+const val SOURCE_LITENOVEL = "litenovel"
+
 /** Novel (light novel / web novel) from the kahoon-ln-api repo: only fields the origin API actually sends. */
 @Immutable
 data class Novel(
@@ -25,6 +29,8 @@ data class Novel(
     val rawViews: Long = 0,
     val weekViews: Long = 0,
     val bookmarkCount: Long = 0,
+    /** Origin the catalog entry came from: "archtranslation" or "litenovel". */
+    val source: String = SOURCE_ARCHTRANSLATION,
     val latestChapter: NovelLatestChapter? = null,
 ) {
     val id: String get() = "nv:$slug"
@@ -51,6 +57,7 @@ data class NovelUpdate(
     val chapterSlug: String = "",
     val chapterTitle: String = "",
     val releasedAtRaw: String = "",
+    val source: String = SOURCE_ARCHTRANSLATION,
 )
 
 @Immutable
@@ -88,6 +95,7 @@ data class NovelBook(
     val slug: String,
     val title: String = "",
     val format: String = "",
+    val source: String = SOURCE_ARCHTRANSLATION,
     val volumes: List<NovelVolume> = emptyList(),
     val arts: List<NovelArt> = emptyList(),
 ) {

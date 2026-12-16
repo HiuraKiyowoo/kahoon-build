@@ -378,6 +378,8 @@ fun KahoonNavHost(initialTarget: LaunchTarget? = null, onInitialTargetConsumed: 
                                     onExplore = { g -> openExplore(g, false) },
                                     onNovelClick = { slug -> nav.navigate(Routes.novelDetail(slug)) },
                                     onNovelRead = { slug, chapter -> nav.navigate(Routes.novelReader(slug, chapter)) },
+                                    onKomikClick = { id -> nav.navigate(Routes.mangaDetail(id)) },
+                                    onKomikRead = { m, c -> nav.navigate(Routes.mangaReader(m, c)) },
                                 )
                             }
                         }

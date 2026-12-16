@@ -62,6 +62,48 @@ fun parseKomikuList(html: String): List<Manga> =
         .distinctBy { it.id }
         .toList()
 
+/** "51 detik lalu" / "2 jam lalu" from a Komiku card as an instant; 0 when the label is missing. */
+private fun komikuAgoMillis(label: String, now: Long): Long {
+    val m = Regex("""(\d+)\s*(detik|menit|jam|hari|minggu|bulan|tahun)\s*lalu""", RegexOption.IGNORE_CASE).find(label)
+        ?: return 0L
+    val n = m.groupValues[1].toLongOrNull() ?: return 0L
+    val unit = when (m.groupValues[2].lowercase()) {
+        "detik" -> 1_000L
+        "menit" -> 60_000L
+        "jam" -> 3_600_000L
+        "hari" -> 86_400_000L
+        "minggu" -> 604_800_000L
+        "bulan" -> 2_592_000_000L
+        else -> 31_536_000_000L
+    }
+    return now - n * unit
+}
+
+/**
+ * Release feed from a Komiku list page: one entry per card with its newest chapter link and the
+ * relative upload time the card prints. Cards without a "Terbaru" chapter are skipped.
+ */
+fun parseKomikuReleases(html: String, now: Long = System.currentTimeMillis()): List<MangaRelease> =
+    html.split("""<div class="bge">""").drop(1).mapNotNull { block ->
+        val slug = Regex("""/manga/([^/"?]+)""").find(block)?.groupValues?.get(1) ?: return@mapNotNull null
+        val title = Regex("""<h3>\s*(.*?)\s*</h3>""", RegexOption.DOT_MATCHES_ALL)
+            .find(block)?.groupValues?.get(1)?.let(::htmlLine).orEmpty()
+        if (title.isBlank()) return@mapNotNull null
+        val latest = Regex(
+            """<div class="new1">\s*<a href="([^"]+)"[^>]*>\s*<span>\s*Terbaru:\s*</span>\s*<span>(.*?)</span>""",
+            RegexOption.DOT_MATCHES_ALL,
+        ).find(block) ?: return@mapNotNull null
+        val timeLabel = Regex("""<span class="judul2">\s*(.*?)\s*</span>""", RegexOption.DOT_MATCHES_ALL)
+            .find(block)?.groupValues?.get(1)?.let(::htmlLine).orEmpty()
+        MangaRelease(
+            mangaId = KM_PREFIX + slug,
+            title = title,
+            chapterId = KM_PREFIX + latest.groupValues[1],
+            chapter = htmlLine(latest.groupValues[2]),
+            publishAt = komikuAgoMillis(timeLabel, now),
+        )
+    }.distinctBy { it.mangaId }
+
 private fun infoRow(html: String, label: String): String? =
     Regex("""<td>$label:</td><td[^>]*>(.*?)</td>""", RegexOption.DOT_MATCHES_ALL).find(html)?.groupValues?.get(1)?.let(::htmlText)?.ifBlank { null }
 
@@ -143,6 +185,17 @@ class KomikuSource(private val client: OkHttpClient) {
 
     suspend fun chapters(id: String): List<MangaChapter> =
         pickChapters(parseKomikuChapters(get("$SITE/manga/${id.removePrefix(KM_PREFIX)}/")), "id")
+
+    /** Newest chapter per title from the "latest" listing; relative times become instants. */
+    suspend fun releases(limit: Int = 40): List<MangaRelease> {
+        val pages = ((limit + 9) / 10).coerceIn(1, 5)
+        val out = mutableListOf<MangaRelease>()
+        for (page in 1..pages) {
+            val path = if (page <= 1) "manga/" else "manga/page/$page/"
+            out += runCatching { parseKomikuReleases(get("$API$path?orderby=modified")) }.getOrDefault(emptyList())
+        }
+        return latestPerManga(out).take(limit)
+    }
 
     suspend fun pages(chapterId: String): List<String> = parseKomikuPages(get(SITE + chapterId.removePrefix(KM_PREFIX)))
 

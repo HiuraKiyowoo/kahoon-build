@@ -164,6 +164,8 @@ import com.kahoon.app.ui.components.PosterRow
 import com.kahoon.app.ui.components.SectionHeader
 import com.kahoon.app.ui.novel.NovelHomeScreen
 import com.kahoon.app.ui.novel.NovelHomeViewModel
+import com.kahoon.app.ui.manga.KomikHomeScreen
+import com.kahoon.app.ui.manga.KomikHomeViewModel
 import com.kahoon.app.ui.components.SkeletonBox
 import com.kahoon.app.util.airTime
 import com.kahoon.app.util.compactNumber
@@ -182,6 +184,8 @@ fun HomeRoute(
     onExplore: (genre: String?) -> Unit,
     onNovelClick: (slug: String) -> Unit,
     onNovelRead: (slug: String, chapterSlug: String) -> Unit,
+    onKomikClick: (mangaId: String) -> Unit,
+    onKomikRead: (mangaId: String, chapterId: String) -> Unit,
 ) {
     val vm: HomeViewModel = kahoonViewModel { c, _ ->
         HomeViewModel(
@@ -192,7 +196,11 @@ fun HomeRoute(
     val novelVm: NovelHomeViewModel = kahoonViewModel { c, _ ->
         NovelHomeViewModel(c.novelRepository, c.settingsStore)
     }
+    val komikVm: KomikHomeViewModel = kahoonViewModel { c, _ ->
+        KomikHomeViewModel(c.mangaRepository, c.mangaLibrary)
+    }
     val novelState by novelVm.state.collectAsStateWithLifecycle()
+    val komikState by komikVm.state.collectAsStateWithLifecycle()
     val category by vm.homeCategory.collectAsStateWithLifecycle()
     val state by vm.state.collectAsStateWithLifecycle()
     val update by vm.update.collectAsStateWithLifecycle()
@@ -204,8 +212,11 @@ fun HomeRoute(
     val favoriteIds by vm.favoriteIds.collectAsStateWithLifecycle()
     val showRestore by vm.showRestorePrompt.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.onOpened() }
-    // Novel baru dimuat saat kategorinya dipilih — mode Anime tetap enteng tanpa fetch novel di latar.
-    LaunchedEffect(category) { if (category == "novel") novelVm.start() }
+    // Novel/Komik baru dimuat saat kategorinya dipilih — mode Anime tetap enteng tanpa fetch di latar.
+    LaunchedEffect(category) {
+        if (category == "novel") novelVm.start()
+        if (category == "komik") komikVm.start()
+    }
     val switch = remember { SourceSwitchState() }
     val mature by vm.matureContent.collectAsStateWithLifecycle()
     val sumberId by vm.homeSource.collectAsStateWithLifecycle()
@@ -213,6 +224,7 @@ fun HomeRoute(
     val animeList = rememberLazyListState()
     val sourceList = rememberLazyListState()
     val novelList = rememberLazyListState()
+    val komikList = rememberLazyListState()
     // Layar dalam sumber: switcher hanya tampil di beranda, bukan di detail/pemutar.
     var layarSumber by remember { mutableStateOf("beranda") }
     LaunchedEffect(sumberId, mature) {
@@ -234,7 +246,19 @@ fun HomeRoute(
     )
     Box(Modifier.fillMaxSize()) {
         val paket = if (mature) packs.firstOrNull() else null
-        val kategori = if (category == "novel") "novel" else if (switch.hentai && paket != null) "sumber" else "anime"
+        val kategori = when {
+            category == "novel" -> "novel"
+            category == "komik" -> "komik"
+            switch.hentai && paket != null -> "sumber"
+            else -> "anime"
+        }
+        // Siklus kategori: Anime -> Novel -> Komik -> Anime.
+        val nextCategory = when (category) {
+            "anime" -> "novel"
+            "novel" -> "komik"
+            else -> "anime"
+        }
+        val cycleCategory = { vm.setHomeCategory(nextCategory) }
         androidx.compose.animation.Crossfade(
             targetState = kategori,
             animationSpec = androidx.compose.animation.core.tween(220),
@@ -251,7 +275,20 @@ fun HomeRoute(
                 onSettings = onSettings,
                 listState = novelList,
                 categoryLabel = "Novel",
-                onCategoryClick = { vm.setHomeCategory("anime") },
+                onCategoryClick = cycleCategory,
+            )
+        } else if (k == "komik") {
+            KomikHomeScreen(
+                state = komikState,
+                onMangaClick = onKomikClick,
+                onRead = onKomikRead,
+                onToggleFavorite = komikVm::toggleFavorite,
+                onRefresh = komikVm::refresh,
+                onSearch = onSearch,
+                onSettings = onSettings,
+                listState = komikList,
+                categoryLabel = "Komik",
+                onCategoryClick = cycleCategory,
             )
         } else if (k == "sumber" && paket != null) {
             SourceHomeScreen(
@@ -285,12 +322,12 @@ fun HomeRoute(
             onSchedule = onSchedule,
             onExplore = onExplore,
             categoryLabel = "Anime",
-            onCategoryClick = { vm.setHomeCategory("novel") },
+            onCategoryClick = cycleCategory,
             switch = switch,
             listState = animeList,
         )
         }
-        if (layarSumber == "beranda" && category != "novel") SourceSwitchSlot(
+        if (layarSumber == "beranda" && category == "anime") SourceSwitchSlot(
             state = switch,
             packs = if (mature) packs else emptyList(),
             onChange = { hentai ->

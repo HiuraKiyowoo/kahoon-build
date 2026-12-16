@@ -48,6 +48,7 @@ import com.kahoon.app.data.local.SettingsStore
 import com.kahoon.app.data.novel.NovelBlock
 import com.kahoon.app.data.novel.NovelChapterContent
 import com.kahoon.app.data.novel.NovelRepository
+import com.kahoon.app.data.novel.SOURCE_ARCHTRANSLATION
 import com.kahoon.app.ui.components.LocalNavBarPadding
 import com.kahoon.app.util.kahoonViewModel
 import kotlinx.coroutines.CancellationException
@@ -86,9 +87,9 @@ class NovelReaderViewModel(
         viewModelScope.launch {
             base.value = base.value.copy(loading = true, error = null)
             try {
-                // Chapter body first (the expensive part); book metadata only fills prev/next gaps.
-                val content = repo.chapterContent(slug, chapterSlug)
+                // Book metadata first (small JSON): it tells which origin the chapter body lives on.
                 val book = runCatching { repo.volumes(slug) }.getOrNull()
+                val content = repo.chapterContent(slug, chapterSlug, book?.source ?: SOURCE_ARCHTRANSLATION)
                 val flat = book?.allChapters.orEmpty()
                 val index = flat.indexOfFirst { it.slug == chapterSlug }
                 base.value = NovelReaderState(

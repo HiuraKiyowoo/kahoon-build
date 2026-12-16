@@ -159,6 +159,10 @@ class MangaRepository(
     suspend fun popularKomiku(page: Int = 1, type: MangaType? = null, genre: String? = null): MangaPage =
         komiku?.browse("meta_value_num", page, type?.slug, genre) ?: MangaPage(emptyList(), 0, 0)
 
+    /** Komiku listing by raw order: "modified" (latest chapters), "date" (newest catalog), "meta_value_num" (popular). */
+    suspend fun komikuBrowse(order: String, page: Int = 1): MangaPage =
+        komiku?.browse(order, page) ?: MangaPage(emptyList(), 0, 0)
+
     fun language(): String = appLanguage()
 
     /** A MangaPark/MangaKakalot entry for a title (tries each name), or null. */
@@ -268,12 +272,17 @@ class MangaRepository(
         return emptyList()
     }
 
-    /** Release feed (best-effort). Comix removed; returns cached/empty if unavailable. */
+    /** Release feed (best-effort): Komiku's latest-chapter listing; empty when unavailable. */
     suspend fun latestOngoingChapters(limit: Int = 100): List<MangaRelease> {
         val cached = releaseCache?.takeIf { now() - it.first < RELEASES_TTL_MS }
         if (cached != null) return cached.second
-        // No Comix feed; keep notifications non-fatal.
-        val releases = emptyList<MangaRelease>()
+        val releases = try {
+            komiku?.releases(limit).orEmpty()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptyList()
+        }
         releaseCache = now() to releases
         return releases
     }

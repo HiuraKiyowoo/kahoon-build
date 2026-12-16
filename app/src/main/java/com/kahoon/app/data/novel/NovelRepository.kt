@@ -84,6 +84,7 @@ class NovelRepository(
                         chapterSlug = o.optString("chapterSlug"),
                         chapterTitle = o.optString("chapterTitle"),
                         releasedAtRaw = o.optString("releasedAtRaw"),
+                        source = o.optString("source", SOURCE_ARCHTRANSLATION),
                     ),
                 )
             }
@@ -163,6 +164,7 @@ class NovelRepository(
             slug = o.optString("slug", slug),
             title = o.optString("title"),
             format = o.optString("format"),
+            source = o.optString("source", SOURCE_ARCHTRANSLATION),
             volumes = vols,
             arts = arts,
         )
@@ -170,8 +172,9 @@ class NovelRepository(
         return book
     }
 
-    /** Full synopsis/translators from the origin detail page; null when unreachable (catalog text remains). */
-    suspend fun enrichment(slug: String): NovelEnrichment? {
+    /** Full synopsis/translators from the origin detail page; null when unreachable or not archtranslation. */
+    suspend fun enrichment(slug: String, source: String = SOURCE_ARCHTRANSLATION): NovelEnrichment? {
+        if (source != SOURCE_ARCHTRANSLATION) return null
         enrichmentCache[slug]?.let { return it }
         return try {
             val html = get("$ORIGIN/novel/$slug", mapOf("Referer" to "$ORIGIN/"))
@@ -181,10 +184,25 @@ class NovelRepository(
         }
     }
 
-    suspend fun chapterContent(slug: String, chapterSlug: String): NovelChapterContent {
-        val key = "$slug/$chapterSlug"
+    suspend fun chapterContent(
+        slug: String,
+        chapterSlug: String,
+        source: String = SOURCE_ARCHTRANSLATION,
+    ): NovelChapterContent {
+        val key = "$source/$slug/$chapterSlug"
         chapterCache[key]?.let { return it }
-        val parsed = try {
+        val parsed = if (source == SOURCE_LITENOVEL) {
+            litChapter(chapterSlug)
+        } else {
+            archChapter(slug, chapterSlug)
+        }
+        if (chapterCache.size > 40) chapterCache.clear()
+        chapterCache[key] = parsed
+        return parsed
+    }
+
+    private suspend fun archChapter(slug: String, chapterSlug: String): NovelChapterContent {
+        return try {
             val rsc = get(
                 "$ORIGIN/novel/$slug/chapter/$chapterSlug?_rsc=kh1",
                 mapOf(
@@ -201,9 +219,29 @@ class NovelRepository(
             NovelFlight.parseChapter(NovelFlight.extractFlight(html), chapterSlug)
                 ?: throw IOException("Chapter tidak bisa dimuat")
         }
-        if (chapterCache.size > 40) chapterCache.clear()
-        chapterCache[key] = parsed
-        return parsed
+    }
+
+    /** litenovel chapters are plain WordPress posts: content.rendered holds the full HTML. */
+    private suspend fun litChapter(chapterSlug: String): NovelChapterContent {
+        val encoded = java.net.URLEncoder.encode(chapterSlug, "UTF-8")
+        val body = get(
+            "$LIT_ORIGIN/wp-json/wp/v2/posts?slug=$encoded&_fields=id,slug,title,content,date",
+            mapOf("Accept" to "application/json"),
+        )
+        val arr = JSONArray(body)
+        val o = arr.optJSONObject(0) ?: throw IOException("Chapter tidak ditemukan")
+        val title = NovelFlight.plainText(o.optJSONObject("title")?.optString("rendered").orEmpty())
+            .replace(Regex("(?i)\\s*Bahasa Indonesia\\s*$"), "")
+            .trim()
+        val html = o.optJSONObject("content")?.optString("rendered").orEmpty()
+        val number = Regex("(?i)\\b(?:Bab|Chapter|Ch\\.?)\\s*([0-9]+(?:\\.[0-9]+)?)").find(title)
+            ?.groupValues?.get(1).orEmpty()
+        return NovelChapterContent(
+            slug = o.optString("slug", chapterSlug),
+            title = title,
+            chapterNumber = number,
+            blocks = NovelFlight.parseBlocks(html, "https://litenovel.id"),
+        )
     }
 
     private suspend fun getJson(url: String): JSONObject =
@@ -270,6 +308,7 @@ class NovelRepository(
             rawViews = optLong("rawViews", 0),
             weekViews = optLong("weekViews", 0),
             bookmarkCount = optLong("bookmarkCount", 0),
+            source = optString("source", SOURCE_ARCHTRANSLATION),
             latestChapter = latest?.let {
                 NovelLatestChapter(
                     slug = it.optString("id"),
@@ -290,6 +329,7 @@ class NovelRepository(
     private companion object {
         const val API = "https://cdn.jsdelivr.net/gh/HiuraKiyowoo/kahoon-ln-api@main/data/"
         const val ORIGIN = "https://archtranslation.com"
+        const val LIT_ORIGIN = "https://litenovel.id"
         const val UA = "Mozilla/5.0 (Linux; Android 14; SM-A536E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36"
     }
 }
@@ -352,7 +392,8 @@ internal object NovelFlight {
                             NovelTranslator(
                                 name = name,
                                 slug = strField(seg, "slug") ?: "",
-                                avatarUrl = strField(seg, "avatar")?.takeIf { it.isNotBlank() }?.let(::absolutize) ?: "",
+                                avatarUrl = strField(seg, "avatar")?.takeIf { it.isNotBlank() }
+                                    ?.let { absolutize(it, "https://archtranslation.com") } ?: "",
                                 bio = strField(seg, "bio") ?: "",
                             ),
                         )
@@ -368,32 +409,37 @@ internal object NovelFlight {
         )
     }
 
-    fun parseBlocks(contentHtml: String): List<NovelBlock> {
+    fun parseBlocks(contentHtml: String, baseUrl: String = "https://archtranslation.com"): List<NovelBlock> {
+        val cleaned = contentHtml
+            .replace(Regex("(?is)<(script|style)[^>]*>.*?</\\1>"), " ")
+            .replace(Regex("(?i)<br\\s*/?>"), "\n")
         val out = mutableListOf<NovelBlock>()
         fun emitText(raw: String) {
-            val text = Html.fromHtml(raw, Html.FROM_HTML_MODE_COMPACT).toString()
-                .replace(Regex("\n{3,}"), "\n\n").trim()
+            val text = plainText(raw)
+                .replace(Regex("[ \\t]+\\n"), "\n")
+                .replace(Regex("\n{3,}"), "\n\n")
+                .trim()
             if (text.isNotBlank()) out += NovelBlock.Text(text)
         }
-        val imgRe = Regex("""<img[^>]+src="([^"]+)""", RegexOption.IGNORE_CASE)
-        val tokenRe = Regex("""<p[^>]*>(.*?)</p>|<img[^>]+src="([^"]+)"""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
-        for (m in tokenRe.findAll(contentHtml)) {
-            val img = m.groupValues[2]
-            if (img.isNotBlank()) {
-                out += NovelBlock.Image(absolutize(img))
-            } else {
-                val para = m.groupValues[1]
-                var last = 0
-                for (im in imgRe.findAll(para)) {
-                    emitText(para.substring(last, im.range.first))
-                    out += NovelBlock.Image(absolutize(im.groupValues[1]))
-                    last = im.range.last + 1
-                }
-                emitText(para.substring(last))
-            }
+        // Split on images and block boundaries so every chunk is a self-contained text run.
+        val tokenRe = Regex(
+            """<img[^>]*?\bsrc\s*=\s*["']([^"']+)["'][^>]*>|</(?:p|div|h[1-6]|blockquote|li|figure|section|article|td)\s*>""",
+            setOf(RegexOption.IGNORE_CASE),
+        )
+        var last = 0
+        for (m in tokenRe.findAll(cleaned)) {
+            emitText(cleaned.substring(last, m.range.first))
+            val img = m.groupValues[1]
+            if (img.isNotBlank()) out += NovelBlock.Image(absolutize(img, baseUrl))
+            last = m.range.last + 1
         }
+        emitText(cleaned.substring(last))
         return out
     }
+
+    /** HTML fragment to plain text, keeping line breaks from block elements. */
+    fun plainText(raw: String): String =
+        Html.fromHtml(raw, Html.FROM_HTML_MODE_COMPACT).toString().replace('\u00A0', ' ').trim()
 
     fun resolveT(flight: String, ref: String): String? {
         val m = Regex("""(?:^|\n)""" + Regex.escape(ref) + """:T(\d+),""").find(flight) ?: return null
@@ -455,10 +501,10 @@ internal object NovelFlight {
         return sb.toString()
     }
 
-    private fun absolutize(url: String): String = when {
+    fun absolutize(url: String, base: String): String = when {
         url.startsWith("http") -> url
         url.startsWith("//") -> "https:$url"
-        url.startsWith("/") -> "https://archtranslation.com$url"
-        else -> "https://archtranslation.com/$url"
+        url.startsWith("/") -> base + url
+        else -> "$base/$url"
     }
 }

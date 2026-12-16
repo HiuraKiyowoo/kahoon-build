@@ -225,7 +225,7 @@ class NovelDetailViewModel(
                 val bookJob = async {
                     try { repo.volumes(slug) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
                 }
-                val enrichmentJob = async { runCatching { repo.enrichment(slug) }.getOrNull() }
+                val enrichmentJob = async { runCatching { repo.enrichment(slug, novel.source) }.getOrNull() }
                 val book = bookJob.await()
                 val enrichment = enrichmentJob.await()
                 base.value = base.value.copy(
