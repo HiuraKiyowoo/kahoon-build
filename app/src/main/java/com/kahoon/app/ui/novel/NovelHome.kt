@@ -19,6 +19,7 @@ import com.kahoon.app.data.novel.Novel
 import com.kahoon.app.data.novel.NovelProgress
 import com.kahoon.app.data.novel.NovelRepository
 import com.kahoon.app.data.novel.NovelUpdate
+import com.kahoon.app.data.novel.SOURCE_LITENOVEL
 import com.kahoon.app.ui.components.PosterRow
 import com.kahoon.app.ui.components.SectionHeader
 import com.kahoon.app.ui.home.PopularChart
@@ -60,9 +61,13 @@ data class NovelHomeState(
     /** Trending this week (weekViews). */
     val hot: List<Novel> get() = catalog.sortedByDescending { it.weekViews }.take(12)
 
-    /** Latest chapter updates, one entry per novel. */
+    /** Latest chapters from the merged index, one entry per novel. */
     val terbaru: List<NovelUpdate>
         get() = updates.distinctBy { it.novelSlug }.take(15)
+
+    /** Same index, only LiteNovel entries: archtranslation dominates recency, so give them their own rail. */
+    val liteTerbaru: List<NovelUpdate>
+        get() = updates.filter { it.source == SOURCE_LITENOVEL }.distinctBy { it.novelSlug }.take(12)
 
     /** Updates from the last 24h, deduped per novel with a new-chapter count. */
     val rilis24: List<Pair<NovelUpdate, Int>>
@@ -334,6 +339,24 @@ fun LazyListScope.novelHomeItems(
                         ?.let { listOf(it.chapterTitle, novelRelTime(it.releasedAtRaw)).filter { s -> s.isNotBlank() }.joinToString(" · ") }
                 },
             )
+        }
+    }
+
+    if (state.liteTerbaru.isNotEmpty()) {
+        item(key = "novelLiteTerbaru") {
+            NovelSection("Terbaru dari LiteNovel", "Sumber kedua katalog") {
+                PosterRow(
+                    state.liteTerbaru.mapNotNull { u -> state.catalog.firstOrNull { it.slug == u.novelSlug }?.toPosterAnime() },
+                    loading = false,
+                    onClick = { onNovelClick(novelSlugOf(it.id)) },
+                    origin = "novel-lite-latest",
+                    badge = { "LiteNovel" },
+                    caption = { a ->
+                        state.liteTerbaru.firstOrNull { it.novelSlug == novelSlugOf(a.id) }
+                            ?.let { listOf(it.chapterTitle, novelRelTime(it.releasedAtRaw)).filter { s -> s.isNotBlank() }.joinToString(" · ") }
+                    },
+                )
+            }
         }
     }
 

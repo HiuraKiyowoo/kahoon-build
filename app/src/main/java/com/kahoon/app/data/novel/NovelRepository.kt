@@ -244,19 +244,28 @@ class NovelRepository(
         )
     }
 
-    private suspend fun getJson(url: String): JSONObject =
+    private suspend fun getJson(url: String): JSONObject = try {
         JSONObject(get(url, mapOf("Accept" to "application/json")))
+    } catch (e: Exception) {
+        // Raw GitHub bisa diblokir beberapa ISP; jsDelivr jadi cadangan (cache-nya bisa lebih lama).
+        val alt = url.replace(API, API_FALLBACK)
+        if (alt == url) throw e else JSONObject(get(alt, mapOf("Accept" to "application/json")))
+    }
 
     /** Network body with disk fallback (and disk write-through): mirrors the anime cache-first read. */
     private suspend fun getJsonText(url: String, fileName: String): String {
-        try {
-            val body = get(url, mapOf("Accept" to "application/json"))
-            writeDisk(fileName, body)
-            return body
-        } catch (e: Exception) {
-            readDisk(fileName)?.let { return it }
-            throw e
+        val networks = listOf(url, url.replace(API, API_FALLBACK)).distinct()
+        for (networkUrl in networks) {
+            try {
+                val body = get(networkUrl, mapOf("Accept" to "application/json"))
+                writeDisk(fileName, body)
+                return body
+            } catch (e: Exception) {
+                // coba URL berikutnya, lalu disk
+            }
         }
+        readDisk(fileName)?.let { return it }
+        throw IOException("Gagal memuat $fileName")
     }
 
     private suspend fun readDisk(fileName: String): String? {
@@ -327,7 +336,10 @@ class NovelRepository(
     }
 
     private companion object {
-        const val API = "https://cdn.jsdelivr.net/gh/HiuraKiyowoo/kahoon-ln-api@main/data/"
+        // raw.githubusercontent tidak menyimpan cache 12 jam seperti jsDelivr @main,
+        // jadi katalog gabungan terbaru langsung terlihat setelah repo di-push.
+        const val API = "https://raw.githubusercontent.com/HiuraKiyowoo/kahoon-ln-api/main/data/"
+        const val API_FALLBACK = "https://cdn.jsdelivr.net/gh/HiuraKiyowoo/kahoon-ln-api@main/data/"
         const val ORIGIN = "https://archtranslation.com"
         const val LIT_ORIGIN = "https://litenovel.id"
         const val UA = "Mozilla/5.0 (Linux; Android 14; SM-A536E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36"
