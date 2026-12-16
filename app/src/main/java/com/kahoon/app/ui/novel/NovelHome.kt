@@ -81,6 +81,13 @@ data class NovelHomeState(
                 .take(12)
         }
 
+    /** Studio-spotlight analog: the catalogue's most-read author, with their titles sorted by views. */
+    val penulis: Pair<String, List<Novel>>?
+        get() = catalog.filter { it.author.isNotBlank() }
+            .groupBy { it.author.trim() }
+            .maxByOrNull { (_, list) -> list.sumOf { it.rawViews } }
+            ?.let { (author, list) -> author to list.sortedByDescending { it.rawViews }.take(12) }
+
     val berjalan: List<Novel> get() = catalog.filter { it.isOngoing }.sortedByDescending { it.rawViews }.take(12)
 
     val populer: List<Novel> get() = catalog.sortedByDescending { it.rawViews }.take(10)
@@ -391,6 +398,24 @@ fun LazyListScope.novelHomeItems(
                 origin = "novel-foryou",
                 metaInCard = true,
             )
+        }
+    }
+
+    state.penulis?.let { (author, items) ->
+        item(key = "novelPenulis") {
+            NovelSection("Pilihan Penulis", "Karya $author") {
+                PosterRow(
+                    items.map { it.toPosterAnime() },
+                    loading = false,
+                    onClick = { onNovelClick(novelSlugOf(it.id)) },
+                    origin = "novel-author",
+                    metaInCard = true,
+                    caption = { a ->
+                        items.firstOrNull { it.slug == novelSlugOf(a.id) }
+                            ?.let { "${novelCompactViews(it.views)} views · ${it.genres.take(2).joinToString(" · ")}" }
+                    },
+                )
+            }
         }
     }
 
