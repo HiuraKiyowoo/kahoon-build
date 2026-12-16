@@ -23,6 +23,7 @@ import com.kahoon.app.data.novel.SOURCE_LITENOVEL
 import com.kahoon.app.ui.components.PosterRow
 import com.kahoon.app.ui.components.SectionHeader
 import com.kahoon.app.ui.home.PopularChart
+import com.kahoon.app.ui.home.StudioSpotlight
 import com.kahoon.app.ui.home.TicketRow
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -88,16 +89,25 @@ data class NovelHomeState(
         get() = updates.filter { it.source == SOURCE_LITENOVEL }.distinctBy { it.novelSlug }.take(12)
 
     /** Updates from the last 24h, deduped per novel with a new-chapter count. */
-    val rilis24: List<Pair<NovelUpdate, Int>>
-        get() {
-            val now = System.currentTimeMillis()
-            val cutoff = now - 24L * 60L * 60L * 1000L
-            val recent = updates.filter { novelInstant(it.releasedAtRaw) in cutoff..now }
-            return recent.groupBy { it.novelSlug }.values
-                .map { group -> group.first() to group.size }
-                .sortedByDescending { novelInstant(it.first.releasedAtRaw) }
-                .take(12)
-        }
+    private fun releasesWithin(days: Int): List<Pair<NovelUpdate, Int>> {
+        val now = System.currentTimeMillis()
+        val cutoff = now - days * 24L * 60L * 60L * 1000L
+        val recent = updates.filter { novelInstant(it.releasedAtRaw) in cutoff..now }
+        return recent.groupBy { it.novelSlug }.values
+            .map { group -> group.first() to group.size }
+            .sortedByDescending { novelInstant(it.first.releasedAtRaw) }
+            .take(12)
+    }
+
+    /**
+     * "Rilis Terbaru" widens its window until it has enough titles: 24h is often just two novels,
+     * while old entries in the index are months old. 1 = 24 jam, 7/30 = hari.
+     */
+    val rilisWindowDays: Int
+        get() = listOf(1, 7, 30).firstOrNull { releasesWithin(it).size >= 6 } ?: 30
+
+    val rilisTerbaru: List<Pair<NovelUpdate, Int>>
+        get() = releasesWithin(rilisWindowDays)
 
     /** LiteNovel has no views; bookmarkCount is its only popularity signal. */
     val pilihanLite: List<Novel>
@@ -385,20 +395,24 @@ fun LazyListScope.novelHomeItems(
         }
     }
 
-    if (state.rilis24.isNotEmpty()) {
-        item(key = "novelRilis24") {
-            NovelSection("Rilis 24 Jam Terakhir", "${state.rilis24.sumOf { it.second }} bab dari ${state.rilis24.size} novel") {
+    if (state.rilisTerbaru.isNotEmpty()) {
+        item(key = "novelRilisTerbaru") {
+            NovelSection(
+                "Rilis Terbaru",
+                "${if (state.rilisWindowDays == 1) "24 jam terakhir" else "${state.rilisWindowDays} hari terakhir"} · " +
+                    "${state.rilisTerbaru.sumOf { it.second }} bab dari ${state.rilisTerbaru.size} novel",
+            ) {
                 PosterRow(
-                    state.rilis24.mapNotNull { (u, _) -> state.catalog.firstOrNull { it.slug == u.novelSlug }?.toPosterAnime() },
+                    state.rilisTerbaru.mapNotNull { (u, _) -> state.catalog.firstOrNull { it.slug == u.novelSlug }?.toPosterAnime() },
                     loading = false,
                     onClick = { onNovelClick(novelSlugOf(it.id)) },
-                    origin = "novel-24h",
+                    origin = "novel-latest-window",
                     badge = { a ->
-                        state.rilis24.firstOrNull { it.first.novelSlug == novelSlugOf(a.id) }
+                        state.rilisTerbaru.firstOrNull { it.first.novelSlug == novelSlugOf(a.id) }
                             ?.let { if (it.second > 1) "+${it.second} bab" else "Baru" }
                     },
                     caption = { a ->
-                        state.rilis24.firstOrNull { it.first.novelSlug == novelSlugOf(a.id) }
+                        state.rilisTerbaru.firstOrNull { it.first.novelSlug == novelSlugOf(a.id) }
                             ?.let { novelRelTime(it.first.releasedAtRaw) }
                     },
                 )
@@ -422,17 +436,14 @@ fun LazyListScope.novelHomeItems(
     if (state.pilihanLite.isNotEmpty()) {
         item(key = "novelPilihanLite") {
             NovelSection("Pilihan LiteNovel", "Terpopuler di LiteNovel · berdasarkan bookmark") {
-                PosterRow(
-                    state.pilihanLite.map { it.toPosterAnime() },
-                    loading = false,
+                StudioSpotlight(
+                    items = state.pilihanLite.map { it.toPosterAnime() },
                     onClick = { onNovelClick(novelSlugOf(it.id)) },
-                    origin = "novel-lite-picks",
-                    badge = { "LiteNovel" },
-                    metaInCard = true,
-                    caption = { a ->
+                    badge = { a ->
                         state.pilihanLite.firstOrNull { it.slug == novelSlugOf(a.id) }
-                            ?.let { "${it.bookmarkCount} bookmark · ${it.genres.take(2).joinToString(" · ")}" }
+                            ?.let { "${it.bookmarkCount} bookmark" } ?: ""
                     },
+                    actionLabel = "Baca",
                 )
             }
         }

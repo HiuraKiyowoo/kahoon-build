@@ -1126,11 +1126,18 @@ private fun TicketMetric(label: String, value: String, color: Color, modifier: M
  * when the API has no cover for a title.
  */
 @Composable
-private fun StudioSpotlight(items: List<Anime>, onClick: (Anime) -> Unit) {
+internal fun StudioSpotlight(
+    items: List<Anime>,
+    onClick: (Anime) -> Unit,
+    badge: ((Anime) -> String)? = null,
+    actionLabel: String? = null,
+) {
     val featured = items.first()
     val rest = items.drop(1)
+    val res = LocalContext.current.resources
+    val badgeOf: (Anime) -> String = badge ?: { compactNumber(res, it.views) }
     Column(Modifier.fillMaxWidth()) {
-        FeaturedStudioCard(featured, onClick, Modifier.padding(horizontal = 20.dp))
+        FeaturedStudioCard(featured, onClick, Modifier.padding(horizontal = 20.dp), badgeOf(featured), actionLabel)
         if (rest.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
             LazyRow(
@@ -1138,7 +1145,7 @@ private fun StudioSpotlight(items: List<Anime>, onClick: (Anime) -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(11.dp),
             ) {
                 items(rest, key = { it.id }) { anime ->
-                    PosterTrioCard(anime, Modifier.width(128.dp), onClick)
+                    PosterTrioCard(anime, Modifier.width(128.dp), onClick, badgeOf(anime))
                 }
             }
         }
@@ -1146,7 +1153,13 @@ private fun StudioSpotlight(items: List<Anime>, onClick: (Anime) -> Unit) {
 }
 
 @Composable
-private fun FeaturedStudioCard(anime: Anime, onClick: (Anime) -> Unit, modifier: Modifier = Modifier) {
+private fun FeaturedStudioCard(
+    anime: Anime,
+    onClick: (Anime) -> Unit,
+    modifier: Modifier = Modifier,
+    badgeText: String? = null,
+    actionLabel: String? = null,
+) {
     val res = LocalContext.current.resources
     val shape = RoundedCornerShape(14.dp)
     val viewsFmt = stringResource(R.string.browse_home_studio_featured, "%1\$s")
@@ -1172,7 +1185,7 @@ private fun FeaturedStudioCard(anime: Anime, onClick: (Anime) -> Unit, modifier:
             ),
         )
         Text(
-            viewsFmt.format(compactNumber(res, anime.views)),
+            badgeText ?: viewsFmt.format(compactNumber(res, anime.views)),
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
             color = Color(0xFF090B11),
@@ -1221,7 +1234,7 @@ private fun FeaturedStudioCard(anime: Anime, onClick: (Anime) -> Unit, modifier:
                 Icon(Icons.Rounded.PlayArrow, null, Modifier.size(16.dp), tint = Color.White)
                 Spacer(Modifier.width(4.dp))
                 Text(
-                    stringResource(R.string.browse_watch),
+                    actionLabel ?: stringResource(R.string.browse_watch),
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color.White,
@@ -1232,7 +1245,7 @@ private fun FeaturedStudioCard(anime: Anime, onClick: (Anime) -> Unit, modifier:
 }
 
 @Composable
-private fun PosterTrioCard(anime: Anime, modifier: Modifier, onClick: (Anime) -> Unit) {
+private fun PosterTrioCard(anime: Anime, modifier: Modifier, onClick: (Anime) -> Unit, badgeText: String? = null) {
     val res = LocalContext.current.resources
     val shape = RoundedCornerShape(12.dp)
     Box(
@@ -1259,7 +1272,7 @@ private fun PosterTrioCard(anime: Anime, modifier: Modifier, onClick: (Anime) ->
                 ),
         )
         Text(
-            compactNumber(res, anime.views),
+            badgeText ?: compactNumber(res, anime.views),
             fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
             color = Color(0xFFFBBF24),

@@ -133,7 +133,7 @@ private fun NovelQuickRow(
 ) {
     val continueEntry = state.continueItems.firstOrNull()
     val fallback = state.heroNovels.firstOrNull()
-    if (continueEntry == null && fallback == null && state.rilis24.isEmpty()) return
+    if (continueEntry == null && fallback == null && state.rilisTerbaru.isEmpty()) return
     Row(
         Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp),
         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
@@ -194,15 +194,15 @@ private fun NovelQuickRow(
             }
         }
 
-        // Right: releases in the last 24h.
-        val rilisTotal = state.rilis24.sumOf { it.second }
+        // Right: releases in the current "Rilis Terbaru" window.
+        val rilisTotal = state.rilisTerbaru.sumOf { it.second }
         Box(
             Modifier.weight(1f).height(76.dp).clip(RoundedCornerShape(16.dp))
                 .background(MaterialTheme.colorScheme.surfaceContainer)
                 .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
-                .clickable { state.rilis24.firstOrNull()?.let { onNovelClick(it.first.novelSlug) } },
+                .clickable { state.rilisTerbaru.firstOrNull()?.let { onNovelClick(it.first.novelSlug) } },
         ) {
-            val first = state.rilis24.firstOrNull()?.first
+            val first = state.rilisTerbaru.firstOrNull()?.first
             if (first != null) {
                 AsyncImage(first.coverUrl, null, Modifier.width(58.dp).height(76.dp), contentScale = ContentScale.Crop)
                 Box(
@@ -218,7 +218,7 @@ private fun NovelQuickRow(
             }
             Column(Modifier.padding(start = 62.dp, end = 10.dp, top = 12.dp)) {
                 Text(
-                    "24 JAM TERAKHIR",
+                    "RILIS TERBARU",
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary,
@@ -232,7 +232,7 @@ private fun NovelQuickRow(
                     modifier = Modifier.padding(top = 3.dp),
                 )
                 Text(
-                    state.rilis24.firstOrNull()?.let { "${it.first.novelTitle} +${state.rilis24.size - 1} lainnya" }.orEmpty(),
+                    state.rilisTerbaru.firstOrNull()?.let { "${it.first.novelTitle} +${state.rilisTerbaru.size - 1} lainnya" }.orEmpty(),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

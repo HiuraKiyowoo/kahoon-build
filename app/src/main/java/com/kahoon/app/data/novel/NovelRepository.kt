@@ -117,7 +117,8 @@ class NovelRepository(
 
     suspend fun volumes(slug: String): NovelBook {
         volumesCache[slug]?.let { return it }
-        val o = getJson(API + "volumes/$slug.json")
+        // Cache disk juga, supaya detail/daftar chapter yang pernah dibuka tetap tampil offline.
+        val o = JSONObject(getJsonText(API + "volumes/$slug.json", "volumes_$slug.json"))
         val vols = buildList {
             val volArr = o.optJSONArray("volumes") ?: JSONArray()
             for (i in 0 until volArr.length()) {
@@ -196,14 +197,18 @@ class NovelRepository(
         } else {
             archChapter(slug, chapterSlug)
         }
-        if (chapterCache.size > 40) chapterCache.clear()
-        chapterCache[key] = parsed
+        // Jangan simpan hasil kosong: dulu chapter kosong ikut ter-cache dan tidak pernah dicoba ulang.
+        if (parsed.blocks.isNotEmpty()) {
+            if (chapterCache.size > 40) chapterCache.clear()
+            chapterCache[key] = parsed
+        }
         return parsed
     }
 
     private suspend fun archChapter(slug: String, chapterSlug: String): NovelChapterContent {
-        return try {
-            val rsc = get(
+        // RSC payload dulu (ringan); kalau parse kosong/gagal, jatuh ke HTML penuh.
+        val rsc = try {
+            get(
                 "$ORIGIN/novel/$slug/chapter/$chapterSlug?_rsc=kh1",
                 mapOf(
                     "RSC" to "1",
@@ -211,14 +216,19 @@ class NovelRepository(
                     "Referer" to "$ORIGIN/novel/$slug/chapter/$chapterSlug",
                 ),
             )
-            NovelFlight.parseChapter(NovelFlight.extractFlight(rsc), chapterSlug)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             null
-        } ?: run {
-            val html = get("$ORIGIN/novel/$slug/chapter/$chapterSlug", mapOf("Referer" to "$ORIGIN/novel/$slug"))
-            NovelFlight.parseChapter(NovelFlight.extractFlight(html), chapterSlug)
-                ?: throw IOException("Chapter tidak bisa dimuat")
         }
+        val fromRsc = rsc?.let { NovelFlight.parseChapter(NovelFlight.extractFlight(it), chapterSlug) }
+            ?.takeIf { it.blocks.isNotEmpty() }
+        if (fromRsc != null) return fromRsc
+
+        val html = get("$ORIGIN/novel/$slug/chapter/$chapterSlug", mapOf("Referer" to "$ORIGIN/novel/$slug"))
+        return NovelFlight.parseChapter(NovelFlight.extractFlight(html), chapterSlug)
+            ?.takeIf { it.blocks.isNotEmpty() }
+            ?: throw IOException("Chapter tidak bisa dimuat")
     }
 
     /** litenovel chapters are plain WordPress posts: content.rendered holds the full HTML. */
@@ -234,22 +244,16 @@ class NovelRepository(
             .replace(Regex("(?i)\\s*Bahasa Indonesia\\s*$"), "")
             .trim()
         val html = o.optJSONObject("content")?.optString("rendered").orEmpty()
+        val blocks = NovelFlight.parseBlocks(html, "https://litenovel.id")
+        if (blocks.isEmpty()) throw IOException("Chapter kosong")
         val number = Regex("(?i)\\b(?:Bab|Chapter|Ch\\.?)\\s*([0-9]+(?:\\.[0-9]+)?)").find(title)
             ?.groupValues?.get(1).orEmpty()
         return NovelChapterContent(
             slug = o.optString("slug", chapterSlug),
             title = title,
             chapterNumber = number,
-            blocks = NovelFlight.parseBlocks(html, "https://litenovel.id"),
+            blocks = blocks,
         )
-    }
-
-    private suspend fun getJson(url: String): JSONObject = try {
-        JSONObject(get(url, mapOf("Accept" to "application/json")))
-    } catch (e: Exception) {
-        // Raw GitHub bisa diblokir beberapa ISP; jsDelivr jadi cadangan (cache-nya bisa lebih lama).
-        val alt = url.replace(API, API_FALLBACK)
-        if (alt == url) throw e else JSONObject(get(alt, mapOf("Accept" to "application/json")))
     }
 
     /** Network body with disk fallback (and disk write-through): mirrors the anime cache-first read. */
@@ -258,13 +262,16 @@ class NovelRepository(
         for (networkUrl in networks) {
             try {
                 val body = get(networkUrl, mapOf("Accept" to "application/json"))
-                writeDisk(fileName, body)
-                return body
+                // Hanya tulis cache kalau isinya JSON valid; body error/HTML tidak boleh menimpa cache bagus.
+                if (body.isNotBlank() && runCatching { JSONObject(body) }.isSuccess) {
+                    writeDisk(fileName, body)
+                    return body
+                }
             } catch (e: Exception) {
                 // coba URL berikutnya, lalu disk
             }
         }
-        readDisk(fileName)?.let { return it }
+        readDisk(fileName)?.takeIf { runCatching { JSONObject(it) }.isSuccess }?.let { return it }
         throw IOException("Gagal memuat $fileName")
     }
 
@@ -291,7 +298,10 @@ class NovelRepository(
             headers.forEach { (k, v) -> req.header(k, v) }
             client.newCall(req.build()).execute().use { r ->
                 if (!r.isSuccessful) throw IOException("HTTP ${r.code} $url")
-                r.body?.string().orEmpty()
+                val body = r.body?.string().orEmpty()
+                // Body kosong bukan hasil valid: jangan sampai dianggap chapter/katalog sukses.
+                if (body.isBlank()) throw IOException("Body kosong $url")
+                body
             }
         }
 

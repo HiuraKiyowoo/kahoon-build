@@ -53,6 +53,7 @@ import com.kahoon.app.ui.components.SectionHeader
 import com.kahoon.app.ui.home.HeroPager
 import com.kahoon.app.ui.home.HomeTopBar
 import com.kahoon.app.ui.home.PopularChart
+import com.kahoon.app.ui.home.StudioSpotlight
 import com.kahoon.app.ui.home.TicketRow
 import com.kahoon.app.ui.home.heroBleedHeightDp
 import kotlinx.coroutines.CancellationException
@@ -93,6 +94,16 @@ data class KomikHomeState(
         }
 
     val terpopuler: List<Manga> get() = archive.take(10)
+
+    /** Studio-spotlight analog: the tag with the most titles across the loaded shelves. */
+    val pilihanGenre: Pair<String, List<Manga>>?
+        get() {
+            val all = (archive + trending + latest + fresh).distinctBy { it.id }
+            return all.flatMap { m -> m.tags.map { it to m } }
+                .groupBy({ it.first }, { it.second })
+                .maxByOrNull { it.value.size }
+                ?.let { (tag, list) -> tag to list.distinctBy { it.id }.take(12) }
+        }
 }
 
 class KomikHomeViewModel(private val repo: MangaRepository, private val library: MangaLibrary) : ViewModel() {
@@ -373,6 +384,18 @@ fun LazyListScope.komikHomeItems(
     item(key = "kTrending") {
         KomikSection("Sedang Hangat", "Pilihan yang lagi ramai dibaca") {
             TicketRow(state.trending.map { it.toPoster() }) { onMangaClick(it.id) }
+        }
+    }
+    state.pilihanGenre?.let { (tag, items) ->
+        item(key = "kGenreSpotlight") {
+            KomikSection("Pilihan Genre", "Genre $tag") {
+                StudioSpotlight(
+                    items = items.map { it.toPoster() },
+                    onClick = { onMangaClick(it.id) },
+                    badge = { a -> items.firstOrNull { it.id == a.id }?.type ?: "Komik" },
+                    actionLabel = "Baca",
+                )
+            }
         }
     }
     mangaRow("kLatest", "Chapter Terbaru", "Baru diunggah di Komiku", state.latest, "komik-latest", onMangaClick, badge = { "Baru" }, metaInCard = true)
