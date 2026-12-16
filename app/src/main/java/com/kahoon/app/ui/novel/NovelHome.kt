@@ -81,12 +81,11 @@ data class NovelHomeState(
                 .take(12)
         }
 
-    /** Studio-spotlight analog: the catalogue's most-read author, with their titles sorted by views. */
-    val penulis: Pair<String, List<Novel>>?
-        get() = catalog.filter { it.author.isNotBlank() }
-            .groupBy { it.author.trim() }
-            .maxByOrNull { (_, list) -> list.sumOf { it.rawViews } }
-            ?.let { (author, list) -> author to list.sortedByDescending { it.rawViews }.take(12) }
+    /** LiteNovel has no views; bookmarkCount is its only popularity signal. */
+    val pilihanLite: List<Novel>
+        get() = catalog.filter { it.source == SOURCE_LITENOVEL }
+            .sortedWith(compareByDescending<Novel> { it.bookmarkCount }.thenByDescending { it.rating })
+            .take(12)
 
     val berjalan: List<Novel> get() = catalog.filter { it.isOngoing }.sortedByDescending { it.rawViews }.take(12)
 
@@ -401,18 +400,19 @@ fun LazyListScope.novelHomeItems(
         }
     }
 
-    state.penulis?.let { (author, items) ->
-        item(key = "novelPenulis") {
-            NovelSection("Pilihan Penulis", "Karya $author") {
+    if (state.pilihanLite.isNotEmpty()) {
+        item(key = "novelPilihanLite") {
+            NovelSection("Pilihan LiteNovel", "Terpopuler di LiteNovel · berdasarkan bookmark") {
                 PosterRow(
-                    items.map { it.toPosterAnime() },
+                    state.pilihanLite.map { it.toPosterAnime() },
                     loading = false,
                     onClick = { onNovelClick(novelSlugOf(it.id)) },
-                    origin = "novel-author",
+                    origin = "novel-lite-picks",
+                    badge = { "LiteNovel" },
                     metaInCard = true,
                     caption = { a ->
-                        items.firstOrNull { it.slug == novelSlugOf(a.id) }
-                            ?.let { "${novelCompactViews(it.views)} views · ${it.genres.take(2).joinToString(" · ")}" }
+                        state.pilihanLite.firstOrNull { it.slug == novelSlugOf(a.id) }
+                            ?.let { "${it.bookmarkCount} bookmark · ${it.genres.take(2).joinToString(" · ")}" }
                     },
                 )
             }
