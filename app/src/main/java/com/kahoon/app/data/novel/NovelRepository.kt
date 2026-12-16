@@ -1,0 +1,402 @@
+package com.kahoon.app.data.novel
+
+import android.text.Html
+import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Novel data: catalog/index/volumes come from the kahoon-ln-api GitHub repo (scheduled scrape of
+ * archtranslation.com, normalized JSON on jsDelivr); detail enrichment and chapter bodies are read
+ * on demand from the origin's SSR/RSC pages and parsed from the flight payload.
+ */
+class NovelRepository(
+    private val client: OkHttpClient,
+    private val mature: suspend () -> Boolean = { false },
+) {
+    @Volatile private var catalogCache: List<Novel>? = null
+    @Volatile private var latestCache: List<NovelUpdate>? = null
+    @Volatile private var weeklyCache: List<String>? = null
+    private val volumesCache = ConcurrentHashMap<String, NovelBook>()
+    private val enrichmentCache = ConcurrentHashMap<String, NovelEnrichment>()
+    private val chapterCache = ConcurrentHashMap<String, NovelChapterContent>()
+
+    suspend fun catalog(): List<Novel> {
+        catalogCache?.let { return it }
+        val root = getJson("$API${"catalog.json"}")
+        val arr = root.optJSONArray("novels") ?: JSONArray()
+        val list = buildList {
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val adult = o.optBoolean("isAdult", false)
+                if (adult && !mature()) continue
+                add(o.toNovel())
+            }
+        }
+        catalogCache = list
+        return list
+    }
+
+    suspend fun novelBySlug(slug: String): Novel? = catalog().firstOrNull { it.slug == slug }
+
+    suspend fun latest(): List<NovelUpdate> {
+        latestCache?.let { return it }
+        val root = getJson(API + "latest.json")
+        val arr = root.optJSONArray("updates") ?: JSONArray()
+        val list = buildList {
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                add(
+                    NovelUpdate(
+                        novelSlug = o.optString("novelSlug"),
+                        novelTitle = o.optString("novelTitle"),
+                        coverUrl = o.optString("coverImage"),
+                        chapterSlug = o.optString("chapterSlug"),
+                        chapterTitle = o.optString("chapterTitle"),
+                        releasedAtRaw = o.optString("releasedAtRaw"),
+                    ),
+                )
+            }
+        }
+        latestCache = list
+        return list
+    }
+
+    /** Weekly leaderboard slugs in rank order (mapped to novels by the caller). */
+    suspend fun weeklySlugs(): List<String> {
+        weeklyCache?.let { return it }
+        val root = getJson(API + "leaderboard.json")
+        val arr = root.optJSONArray("weekly") ?: JSONArray()
+        val list = buildList {
+            for (i in 0 until arr.length()) {
+                arr.optJSONObject(i)?.optString("slug")?.takeIf { it.isNotBlank() }?.let { add(it) }
+            }
+        }
+        weeklyCache = list
+        return list
+    }
+
+    suspend fun volumes(slug: String): NovelBook {
+        volumesCache[slug]?.let { return it }
+        val o = getJson(API + "volumes/$slug.json")
+        val vols = buildList {
+            val volArr = o.optJSONArray("volumes") ?: JSONArray()
+            for (i in 0 until volArr.length()) {
+                val v = volArr.optJSONObject(i) ?: continue
+                val chs = buildList {
+                    val chArr = v.optJSONArray("chapters") ?: JSONArray()
+                    for (j in 0 until chArr.length()) {
+                        val c = chArr.optJSONObject(j) ?: continue
+                        add(
+                            NovelChapterMeta(
+                                slug = c.optString("slug"),
+                                title = c.optString("title"),
+                                subTitle = c.optString("subTitle"),
+                                chapterNumber = c.optString("chapterNumber"),
+                                sort = c.optDouble("sort", 0.0),
+                                releaseDate = c.optString("releaseDate"),
+                                releasedAt = c.optString("releasedAt"),
+                                quality = if (c.isNull("quality")) null else c.optString("quality").ifBlank { null },
+                                isFree = c.optBoolean("isFree", true),
+                            ),
+                        )
+                    }
+                }
+                add(NovelVolume(id = v.optString("id"), name = v.optString("volumeName"), chapters = chs))
+            }
+        }
+        val arts = buildList {
+            val artArr = o.optJSONArray("arts") ?: JSONArray()
+            for (i in 0 until artArr.length()) {
+                val a = artArr.optJSONObject(i) ?: continue
+                add(
+                    NovelArt(
+                        id = a.optString("id"),
+                        title = a.optString("title"),
+                        category = a.optString("category"),
+                        imageUrl = a.optString("imageUrl"),
+                        caption = a.optString("caption"),
+                        uploaderName = a.optString("uploaderName"),
+                    ),
+                )
+            }
+        }
+        val book = NovelBook(
+            slug = o.optString("slug", slug),
+            title = o.optString("title"),
+            format = o.optString("format"),
+            volumes = vols,
+            arts = arts,
+        )
+        volumesCache[slug] = book
+        return book
+    }
+
+    /** Full synopsis/translators from the origin detail page; null when unreachable (catalog text remains). */
+    suspend fun enrichment(slug: String): NovelEnrichment? {
+        enrichmentCache[slug]?.let { return it }
+        return try {
+            val html = get("$ORIGIN/novel/$slug", mapOf("Referer" to "$ORIGIN/"))
+            NovelFlight.parseEnrichment(NovelFlight.extractFlight(html))?.also { enrichmentCache[slug] = it }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    suspend fun chapterContent(slug: String, chapterSlug: String): NovelChapterContent {
+        val key = "$slug/$chapterSlug"
+        chapterCache[key]?.let { return it }
+        val parsed = try {
+            val rsc = get(
+                "$ORIGIN/novel/$slug/chapter/$chapterSlug?_rsc=kh1",
+                mapOf(
+                    "RSC" to "1",
+                    "Next-Router-Prefetch" to "1",
+                    "Referer" to "$ORIGIN/novel/$slug/chapter/$chapterSlug",
+                ),
+            )
+            NovelFlight.parseChapter(NovelFlight.extractFlight(rsc), chapterSlug)
+        } catch (e: Exception) {
+            null
+        } ?: run {
+            val html = get("$ORIGIN/novel/$slug/chapter/$chapterSlug", mapOf("Referer" to "$ORIGIN/novel/$slug"))
+            NovelFlight.parseChapter(NovelFlight.extractFlight(html), chapterSlug)
+                ?: throw IOException("Chapter tidak bisa dimuat")
+        }
+        if (chapterCache.size > 40) chapterCache.clear()
+        chapterCache[key] = parsed
+        return parsed
+    }
+
+    private suspend fun getJson(url: String): JSONObject =
+        JSONObject(get(url, mapOf("Accept" to "application/json")))
+
+    private suspend fun get(url: String, headers: Map<String, String> = emptyMap()): String =
+        withContext(Dispatchers.IO) {
+            val req = Request.Builder().url(url).header("User-Agent", UA)
+            headers.forEach { (k, v) -> req.header(k, v) }
+            client.newCall(req.build()).execute().use { r ->
+                if (!r.isSuccessful) throw IOException("HTTP ${r.code} $url")
+                r.body?.string().orEmpty()
+            }
+        }
+
+    private fun JSONObject.toNovel(): Novel {
+        val latest = optJSONObject("latestChapter")
+        return Novel(
+            slug = optString("slug"),
+            title = optString("title"),
+            author = optString("author"),
+            genres = optStringList("genres"),
+            isAdult = optBoolean("isAdult", false),
+            synopsis = optString("synopsis"),
+            synopsisTruncated = optBoolean("synopsisTruncated", false),
+            coverUrl = optString("coverImage"),
+            status = optString("status"),
+            storyStatus = optString("storyStatus"),
+            releaseYear = optString("releaseYear"),
+            country = optString("country"),
+            format = optString("format"),
+            translationQuality = if (isNull("translationQuality")) null else optString("translationQuality").ifBlank { null },
+            rating = if (isNull("rating")) null else optDouble("rating", 0.0),
+            viewsLabel = optString("views"),
+            rawViews = optLong("rawViews", 0),
+            weekViews = optLong("weekViews", 0),
+            bookmarkCount = optLong("bookmarkCount", 0),
+            latestChapter = latest?.let {
+                NovelLatestChapter(
+                    slug = it.optString("id"),
+                    title = it.optString("title"),
+                    chapterNumber = it.optString("chapterNumber"),
+                    releasedAt = it.optString("releasedAt"),
+                    releasedAtRaw = it.optString("releasedAtRaw"),
+                )
+            },
+        )
+    }
+
+    private fun JSONObject.optStringList(key: String): List<String> {
+        val a = optJSONArray(key) ?: return emptyList()
+        return buildList { for (i in 0 until a.length()) a.optString(i).takeIf { it.isNotBlank() }?.let { add(it) } }
+    }
+
+    private companion object {
+        const val API = "https://cdn.jsdelivr.net/gh/HiuraKiyowoo/kahoon-ln-api@main/data/"
+        const val ORIGIN = "https://archtranslation.com"
+        const val UA = "Mozilla/5.0 (Linux; Android 14; SM-A536E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36"
+    }
+}
+
+/** Parser for the Next.js flight payload embedded in archtranslation SSR/RSC pages. Best-effort by design. */
+internal object NovelFlight {
+
+    fun extractFlight(body: String): String {
+        val out = StringBuilder()
+        val re = Regex("""self\.__next_f\.push\(\[1,"((?:[^"\\]|\\.)*)"\]\)""")
+        for (m in re.findAll(body)) {
+            out.append(decodeEscaped(m.groupValues[1])).append('\n')
+        }
+        return out.toString()
+    }
+
+    fun parseChapter(flight: String, chapterSlug: String): NovelChapterContent? {
+        val chIdx = flight.indexOf("\"chapter\":{")
+        if (chIdx < 0) return null
+        val objStart = flight.indexOf('{', chIdx)
+        val obj = balanced(flight, objStart) ?: return null
+        val ref = Regex(""""content"\s*:\s*"\$([0-9a-zA-Z]+)"""").find(obj)?.groupValues?.get(1)
+        val htmlContent = ref?.let { resolveT(flight, it) }
+            ?: Regex(""""content"\s*:\s*"((?:[^"\\]|\\.)*)"""").find(obj)?.let { decodeEscaped(it.groupValues[1]) }
+            ?: return null
+        val translator = Regex(""""translator"\s*:\s*\{([^}]*)\}""").find(obj)?.groupValues?.get(1)
+            ?.let { strField(it, "name") }
+        return NovelChapterContent(
+            slug = chapterSlug,
+            title = strField(obj, "chapterTitle") ?: strField(obj, "title") ?: "",
+            chapterNumber = strField(obj, "chapterNumber") ?: strField(obj, "chapterNum") ?: "",
+            blocks = parseBlocks(htmlContent),
+            prevSlug = strField(obj, "prevChapterSlug")?.takeIf { it.isNotBlank() },
+            nextSlug = strField(obj, "nextChapterSlug")?.takeIf { it.isNotBlank() },
+            translatorName = translator,
+        )
+    }
+
+    fun parseEnrichment(flight: String): NovelEnrichment? {
+        val idx = flight.indexOf("\"novel\":{")
+        if (idx < 0) return null
+        val objStart = flight.indexOf('{', idx)
+        val obj = balanced(flight, objStart) ?: return null
+        var synopsis = strField(obj, "synopsis") ?: ""
+        if (synopsis.isBlank()) {
+            val ref = Regex(""""synopsis"\s*:\s*"\$([0-9a-zA-Z]+)"""").find(flight)?.groupValues?.get(1)
+            synopsis = ref?.let { resolveT(flight, it) } ?: ""
+        }
+        val translators = buildList {
+            val arrStart = flight.indexOf("\"translators\":[")
+            if (arrStart >= 0) {
+                val arr = balanced(flight, flight.indexOf('[', arrStart))
+                if (arr != null) {
+                    val starts = Regex("""\{"id":"""").findAll(arr).map { it.range.first }.toList()
+                    for (s in starts.indices) {
+                        val end = if (s + 1 < starts.size) starts[s + 1] else arr.length
+                        val seg = arr.substring(starts[s], end)
+                        val name = strField(seg, "name") ?: continue
+                        add(
+                            NovelTranslator(
+                                name = name,
+                                slug = strField(seg, "slug") ?: "",
+                                avatarUrl = strField(seg, "avatar") ?: "",
+                                bio = strField(seg, "bio") ?: "",
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+        return NovelEnrichment(
+            japaneseTitle = strField(obj, "japaneseTitle") ?: "",
+            artist = strField(obj, "artist") ?: "",
+            synopsisFull = synopsis,
+            translators = translators,
+        )
+    }
+
+    fun parseBlocks(contentHtml: String): List<NovelBlock> {
+        val out = mutableListOf<NovelBlock>()
+        fun emitText(raw: String) {
+            val text = Html.fromHtml(raw, Html.FROM_HTML_MODE_COMPACT).toString()
+                .replace(Regex("\n{3,}"), "\n\n").trim()
+            if (text.isNotBlank()) out += NovelBlock.Text(text)
+        }
+        val imgRe = Regex("""<img[^>]+src="([^"]+)""", RegexOption.IGNORE_CASE)
+        val tokenRe = Regex("""<p[^>]*>(.*?)</p>|<img[^>]+src="([^"]+)"""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+        for (m in tokenRe.findAll(contentHtml)) {
+            val img = m.groupValues[2]
+            if (img.isNotBlank()) {
+                out += NovelBlock.Image(absolutize(img))
+            } else {
+                val para = m.groupValues[1]
+                var last = 0
+                for (im in imgRe.findAll(para)) {
+                    emitText(para.substring(last, im.range.first))
+                    out += NovelBlock.Image(absolutize(im.groupValues[1]))
+                    last = im.range.last + 1
+                }
+                emitText(para.substring(last))
+            }
+        }
+        return out
+    }
+
+    fun resolveT(flight: String, ref: String): String? {
+        val m = Regex("""(?:^|\n)""" + Regex.escape(ref) + """:T(\d+),""").find(flight) ?: return null
+        val len = m.groupValues[1].toIntOrNull() ?: return null
+        val start = m.range.last + 1
+        if (start >= flight.length) return null
+        return flight.substring(start, minOf(start + len, flight.length))
+    }
+
+    /** Balanced {...} or [...] segment starting at [start], respecting strings. Null when unbalanced. */
+    fun balanced(text: String, start: Int): String? {
+        if (start < 0 || start >= text.length) return null
+        var depth = 0
+        var inStr = false
+        var esc = false
+        for (i in start until text.length) {
+            val c = text[i]
+            if (inStr) {
+                if (esc) esc = false else if (c == '\\') esc = true else if (c == '"') inStr = false
+            } else when (c) {
+                '"' -> inStr = true
+                '{', '[' -> depth++
+                '}', ']' -> {
+                    depth--
+                    if (depth == 0) return text.substring(start, i + 1)
+                }
+            }
+        }
+        return null
+    }
+
+    fun strField(text: String, key: String): String? {
+        val m = Regex(""""${Regex.escape(key)}"\s*:\s*"((?:[^"\\]|\\.)*)"""").find(text) ?: return null
+        return decodeEscaped(m.groupValues[1])
+    }
+
+    fun decodeEscaped(raw: String): String {
+        if ('\\' !in raw) return raw
+        val sb = StringBuilder(raw.length)
+        var i = 0
+        while (i < raw.length) {
+            val c = raw[i]
+            if (c != '\\' || i + 1 >= raw.length) {
+                sb.append(c); i++; continue
+            }
+            when (val n = raw[i + 1]) {
+                'n' -> sb.append('\n'); 't' -> sb.append('\t'); 'r' -> sb.append('\r')
+                'b' -> sb.append('\b'); 'f' -> sb.append('\u000C'); '/' -> sb.append('/')
+                '\\' -> sb.append('\\'); '"' -> sb.append('"'); '\'' -> sb.append('\'')
+                'u' -> {
+                    val hex = raw.substring(i + 2, minOf(i + 6, raw.length))
+                    val code = hex.toIntOrNull(16)
+                    if (code != null) { sb.append(code.toChar()); i += 4 }
+                }
+                else -> sb.append(n)
+            }
+            i += 2
+        }
+        return sb.toString()
+    }
+
+    private fun absolutize(url: String): String = when {
+        url.startsWith("http") -> url
+        url.startsWith("//") -> "https:$url"
+        url.startsWith("/") -> "https://archtranslation.com$url"
+        else -> "https://archtranslation.com/$url"
+    }
+}

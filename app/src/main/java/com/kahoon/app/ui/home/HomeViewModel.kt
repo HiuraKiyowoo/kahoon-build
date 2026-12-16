@@ -320,6 +320,14 @@ class HomeViewModel(
         viewModelScope.launch { settingsStore.setHomeSource(id) }
     }
 
+    /** Kategori utama beranda ("anime" / "novel"), terpisah dari [homeSource] paket sumber anime. */
+    val homeCategory: StateFlow<String> = settingsStore.homeCategory
+        .stateIn(viewModelScope, SharingStarted.Eagerly, "anime")
+
+    fun setHomeCategory(category: String) {
+        viewModelScope.launch { settingsStore.setHomeCategory(category) }
+    }
+
     fun refresh() {
         load(refreshing = true)
         loadMangaReleases()

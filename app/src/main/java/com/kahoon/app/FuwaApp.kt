@@ -32,6 +32,7 @@ import com.kahoon.app.data.local.KahoonDatabase
 import com.kahoon.app.data.local.SettingsStore
 import com.kahoon.app.data.manga.MangaDownloadRepository
 import com.kahoon.app.data.manga.MangaRepository
+import com.kahoon.app.data.novel.NovelRepository
 import com.kahoon.app.data.manga.MangaChapterTranslator
 import com.kahoon.app.data.manga.MangaTranslateV2ChapterTranslator
 import com.kahoon.app.data.meta.AniListApi
@@ -192,6 +193,11 @@ class AppContainer(private val app: Application) {
             rawkuma = RawkumaSource(mangaHttpClient, mature = { settingsStore.matureContent.first() }),
             mature = { settingsStore.matureContent.first() },
         )
+    }
+
+    /** Novel: katalog dari repo kahoon-ln-api, detail/chapter dari asal (archtranslation). */
+    val novelRepository by lazy {
+        NovelRepository(apiHttpClient, mature = { settingsStore.matureContent.first() })
     }
 
     val mangaDownloadDao by lazy { database.mangaDownloadDao() }

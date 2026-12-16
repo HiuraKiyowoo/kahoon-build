@@ -14,7 +14,10 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.kahoon.app.data.OpMark
+import com.kahoon.app.data.novel.NovelProgress
 import com.kahoon.app.ui.library.FavoriteSort
+import org.json.JSONArray
+import org.json.JSONObject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
@@ -115,6 +118,12 @@ internal object Keys {
     val mangaMature = booleanPreferencesKey("manga_mature")
     /** Kategori beranda terakhir: "anime" atau id paket sumber (mis. "hentaicop"). */
     val homeSource = stringPreferencesKey("home_source")
+    /** Kategori utama beranda: "anime" atau "novel" (komik menyusul). Persist lintas sesi. */
+    val homeCategory = stringPreferencesKey("home_category")
+    /** Bookmark novel sebagai array slug JSON. */
+    val novelBookmarks = stringPreferencesKey("novel_bookmarks")
+    /** Progres baca novel sebagai objek JSON slug -> {c: chapterSlug, l: label, t: updatedAt}. */
+    val novelProgress = stringPreferencesKey("novel_progress")
     val backupTreeUri = stringPreferencesKey("backup_tree_uri")
     val backupAuto = booleanPreferencesKey("backup_auto")
     val backupLastMs = longPreferencesKey("backup_last_ms")
@@ -277,6 +286,45 @@ class SettingsStore(private val context: Context) {
     /** Kategori beranda yang terakhir dipilih; "anime" = beranda bawaan. */
     val homeSource: Flow<String> = context.dataStore.data.map { it[Keys.homeSource] ?: "anime" }
     suspend fun setHomeSource(id: String) = context.dataStore.edit { it[Keys.homeSource] = id }
+
+    /** Kategori utama beranda terakhir ("anime" default); novel membaca key terpisah dari [homeSource]. */
+    val homeCategory: Flow<String> = context.dataStore.data.map { it[Keys.homeCategory] ?: "anime" }
+    suspend fun setHomeCategory(category: String) = context.dataStore.edit { it[Keys.homeCategory] = category }
+
+    val novelBookmarks: Flow<Set<String>> = context.dataStore.data.map { prefs ->
+        runCatching {
+            val arr = JSONArray(prefs[Keys.novelBookmarks].orEmpty())
+            buildSet { for (i in 0 until arr.length()) add(arr.optString(i)) }
+        }.getOrDefault(emptySet())
+    }
+
+    suspend fun toggleNovelBookmark(slug: String) = context.dataStore.edit { prefs ->
+        val current = runCatching {
+            val arr = JSONArray(prefs[Keys.novelBookmarks].orEmpty())
+            buildSet<String> { for (i in 0 until arr.length()) add(arr.optString(i)) }
+        }.getOrDefault(emptySet()).toMutableSet()
+        if (!current.add(slug)) current.remove(slug)
+        prefs[Keys.novelBookmarks] = JSONArray(current.toList()).toString()
+    }
+
+    val novelProgress: Flow<Map<String, NovelProgress>> = context.dataStore.data.map { prefs ->
+        runCatching {
+            val obj = JSONObject(prefs[Keys.novelProgress].orEmpty())
+            buildMap {
+                for (key in obj.keys()) {
+                    val o = obj.optJSONObject(key) ?: continue
+                    put(key, NovelProgress(o.optString("c"), o.optString("l"), o.optLong("t", 0)))
+                }
+            }
+        }.getOrDefault(emptyMap())
+    }
+
+    suspend fun setNovelProgress(slug: String, chapterSlug: String, chapterLabel: String, updatedAt: Long) =
+        context.dataStore.edit { prefs ->
+            val obj = runCatching { JSONObject(prefs[Keys.novelProgress].orEmpty()) }.getOrDefault(JSONObject())
+            obj.put(slug, JSONObject().put("c", chapterSlug).put("l", chapterLabel).put("t", updatedAt))
+            prefs[Keys.novelProgress] = obj.toString()
+        }
     suspend fun setMatureContent(enabled: Boolean) = context.dataStore.edit { it[Keys.mangaMature] = enabled }
 
     /** Compat alias used by existing manga UI. */

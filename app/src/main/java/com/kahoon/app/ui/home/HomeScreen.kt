@@ -34,7 +34,14 @@ import com.kahoon.app.ui.components.KahoonSnackbarHost
 import com.kahoon.app.ui.components.IconWithTooltip
 import androidx.compose.foundation.layout.heightIn
 import com.kahoon.app.ui.components.LocalNavBarPadding
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Spring
@@ -155,6 +162,8 @@ import com.kahoon.app.ui.components.NetImage
 import com.kahoon.app.ui.components.RefreshHairline
 import com.kahoon.app.ui.components.PosterRow
 import com.kahoon.app.ui.components.SectionHeader
+import com.kahoon.app.ui.novel.NovelHomeScreen
+import com.kahoon.app.ui.novel.NovelHomeViewModel
 import com.kahoon.app.ui.components.SkeletonBox
 import com.kahoon.app.util.airTime
 import com.kahoon.app.util.compactNumber
@@ -171,6 +180,8 @@ fun HomeRoute(
     onSettings: () -> Unit,
     onSchedule: () -> Unit,
     onExplore: (genre: String?) -> Unit,
+    onNovelClick: (slug: String) -> Unit,
+    onNovelRead: (slug: String, chapterSlug: String) -> Unit,
 ) {
     val vm: HomeViewModel = kahoonViewModel { c, _ ->
         HomeViewModel(
@@ -178,6 +189,11 @@ fun HomeRoute(
             c.networkStatus, c.backupRepository, c.mangaLibrary, c.mangaRepository, c.appInstaller,
         )
     }
+    val novelVm: NovelHomeViewModel = kahoonViewModel { c, _ ->
+        NovelHomeViewModel(c.novelRepository, c.settingsStore)
+    }
+    val novelState by novelVm.state.collectAsStateWithLifecycle()
+    val category by vm.homeCategory.collectAsStateWithLifecycle()
     val state by vm.state.collectAsStateWithLifecycle()
     val update by vm.update.collectAsStateWithLifecycle()
     val install by vm.install.collectAsStateWithLifecycle()
@@ -188,12 +204,14 @@ fun HomeRoute(
     val favoriteIds by vm.favoriteIds.collectAsStateWithLifecycle()
     val showRestore by vm.showRestorePrompt.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.onOpened() }
+    LaunchedEffect(Unit) { novelVm.start() }
     val switch = remember { SourceSwitchState() }
     val mature by vm.matureContent.collectAsStateWithLifecycle()
     val sumberId by vm.homeSource.collectAsStateWithLifecycle()
     // Dua list state terpisah: posisi scroll Anime dan kategori lain tidak saling ganggu.
     val animeList = rememberLazyListState()
     val sourceList = rememberLazyListState()
+    val novelList = rememberLazyListState()
     // Layar dalam sumber: switcher hanya tampil di beranda, bukan di detail/pemutar.
     var layarSumber by remember { mutableStateOf("beranda") }
     LaunchedEffect(sumberId, mature) {
@@ -215,13 +233,26 @@ fun HomeRoute(
     )
     Box(Modifier.fillMaxSize()) {
         val paket = if (mature) packs.firstOrNull() else null
-        val kategori = if (switch.hentai && paket != null) "sumber" else "anime"
+        val kategori = if (category == "novel") "novel" else if (switch.hentai && paket != null) "sumber" else "anime"
         androidx.compose.animation.Crossfade(
             targetState = kategori,
             animationSpec = androidx.compose.animation.core.tween(220),
             label = "kategori",
         ) { k ->
-        if (k == "sumber" && paket != null) {
+        if (k == "novel") {
+            NovelHomeScreen(
+                state = novelState,
+                onNovelClick = onNovelClick,
+                onRead = onNovelRead,
+                onToggleBookmark = novelVm::toggleBookmark,
+                onRefresh = novelVm::refresh,
+                onSearch = onSearch,
+                onSettings = onSettings,
+                listState = novelList,
+                categoryLabel = "Novel",
+                onCategoryClick = { vm.setHomeCategory("anime") },
+            )
+        } else if (k == "sumber" && paket != null) {
             SourceHomeScreen(
                 pack = paket,
                 switch = switch,
@@ -252,11 +283,13 @@ fun HomeRoute(
             onSettings = onSettings,
             onSchedule = onSchedule,
             onExplore = onExplore,
+            categoryLabel = "Anime",
+            onCategoryClick = { vm.setHomeCategory("novel") },
             switch = switch,
             listState = animeList,
         )
         }
-        if (layarSumber == "beranda") SourceSwitchSlot(
+        if (layarSumber == "beranda" && category != "novel") SourceSwitchSlot(
             state = switch,
             packs = if (mature) packs else emptyList(),
             onChange = { hentai ->
@@ -297,6 +330,8 @@ private fun HomeScreen(
     onSettings: () -> Unit,
     onSchedule: () -> Unit,
     onExplore: (String?) -> Unit,
+    categoryLabel: String? = null,
+    onCategoryClick: () -> Unit = {},
     switch: SourceSwitchState,
     listState: androidx.compose.foundation.lazy.LazyListState,
 ) {
@@ -330,6 +365,9 @@ private fun HomeScreen(
         derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > solidThresholdPx }
     }
 
+    // Lanjutkan per kategori: mode Anime hanya episode anime (komik punya rak sendiri di tab Manga).
+    val animeContinue = state.continueItems.filterIsInstance<HomeContinue.Anime>()
+
     PullToRefreshBox(isRefreshing = feed.refreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
         LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 24.dp + LocalNavBarPadding.current), modifier = Modifier.fillMaxSize().nestedScroll(switchScroll)) {
             item(key = "hero") {
@@ -353,7 +391,7 @@ private fun HomeScreen(
             // Quick Summary (Omnime-style): two compact cards right under the hero. Left jumps back into
             // the episode in progress, right into today's schedule. Only real fields — the continue row
             // carries its own progress, the schedule card counts feed.today.
-            val quickContinue = state.continueItems.firstOrNull() as? HomeContinue.Anime
+            val quickContinue = animeContinue.firstOrNull()
             val quickFallback = state.hero.firstOrNull()
             if (quickContinue != null || quickFallback != null || feed.today.isNotEmpty()) {
                 item(key = "quickSummary") {
@@ -388,7 +426,7 @@ private fun HomeScreen(
                 item { ErrorState(feed.error, onRefresh) }
             }
 
-            if (state.continueItems.isNotEmpty()) {
+            if (animeContinue.isNotEmpty()) {
                 item(key = "cw") {
                     Section(stringResource(R.string.browse_home_continue)) {
                         LazyRow(
@@ -396,27 +434,15 @@ private fun HomeScreen(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             items(
-                                state.continueItems,
-                                key = {
-                                    when (it) {
-                                        is HomeContinue.Anime -> "a-" + it.entry.episodeId
-                                        is HomeContinue.Manga -> "m-" + it.entry.chapterId
-                                    }
-                                },
+                                animeContinue,
+                                key = { "a-" + it.entry.episodeId },
                             ) { item ->
-                                when (item) {
-                                    is HomeContinue.Anime -> ContinueWatchingCard(
-                                        item.entry,
-                                        onClick = { onContinue(item.entry) },
-                                        sharedOrigin = "home-cw",
-                                        onHide = { onHideContinue(item) },
-                                    )
-                                    is HomeContinue.Manga -> MangaContinueCard(
-                                        item.entry,
-                                        onClick = { onMangaContinue(item.entry) },
-                                        onHide = { onHideContinue(item) },
-                                    )
-                                }
+                                ContinueWatchingCard(
+                                    item.entry,
+                                    onClick = { onContinue(item.entry) },
+                                    sharedOrigin = "home-cw",
+                                    onHide = { onHideContinue(item) },
+                                )
                             }
                         }
                     }
@@ -535,6 +561,8 @@ private fun HomeScreen(
             onSearch = onSearch,
             onSettings = onSettings,
             overImage = true,
+            categoryLabel = categoryLabel,
+            onCategoryClick = onCategoryClick,
         )
     }
 
@@ -903,7 +931,7 @@ private fun QuickProgressFooter(progress: Float, timeText: String) {
  * reference's Skor needs a rating field Kahoon's API does not have).
  */
 @Composable
-private fun TicketRow(items: List<Anime>, onClick: (Anime) -> Unit) {
+fun TicketRow(items: List<Anime>, onClick: (Anime) -> Unit) {
     val screenW = LocalConfiguration.current.screenWidthDp
     val width = (screenW - 52).coerceIn(266, 322).dp
     LazyRow(
@@ -1283,6 +1311,9 @@ fun HomeTopBar(
     onSettings: () -> Unit,
     /** True when a full-bleed hero sits behind the bar, so its glyphs must be light on the artwork. */
     overImage: Boolean = false,
+    /** Label kategori beranda di kanan atas (mis. "Anime"/"Novel"); null menyembunyikan switch. */
+    categoryLabel: String? = null,
+    onCategoryClick: () -> Unit = {},
 ) {
     val bg by animateColorAsState(
         if (solid) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent,
@@ -1302,8 +1333,41 @@ fun HomeTopBar(
             // Search lives in the bottom bar and settings in Profil; the header keeps only the wordmark.
             Wordmark(onDark = floating)
             Spacer(Modifier.weight(1f))
+            if (categoryLabel != null) CategorySwitchButton(categoryLabel, floating, onCategoryClick)
         }
         RefreshHairline(syncing)
+    }
+}
+
+/** Switch kategori di kanan atas top bar: teks kategori aktif + panah; ketuk untuk pindah kategori. */
+@Composable
+private fun CategorySwitchButton(label: String, onDark: Boolean, onClick: () -> Unit) {
+    val color = if (onDark) androidx.compose.ui.graphics.Color.White else MaterialTheme.colorScheme.onSurface
+    Row(
+        Modifier.clickable { onClick() }.padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AnimatedContent(
+            targetState = label,
+            transitionSpec = {
+                (fadeIn(androidx.compose.animation.core.tween(160)) + slideInVertically(androidx.compose.animation.core.tween(160)) { it / 2 }) togetherWith
+                    (fadeOut(androidx.compose.animation.core.tween(120)) + slideOutVertically(androidx.compose.animation.core.tween(120)) { -it / 2 })
+            },
+            label = "kategoriSwitch",
+        ) { target ->
+            Text(
+                target,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.ExtraBold,
+                color = color,
+            )
+        }
+        Icon(
+            androidx.compose.material.icons.Icons.Filled.KeyboardArrowDown,
+            contentDescription = null,
+            tint = color,
+            modifier = Modifier.padding(start = 2.dp).size(18.dp),
+        )
     }
 }
 
@@ -1516,7 +1580,7 @@ private fun HeroSlide(
  * the title, and the rank numeral is drawn in that same gradient. Ranks 1–3 get gold / blue / violet, the rest slate.
  */
 @Composable
-private fun PopularChart(items: List<Anime>, onClick: (Anime) -> Unit, origin: String) {
+fun PopularChart(items: List<Anime>, onClick: (Anime) -> Unit, origin: String) {
     Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
         items.forEachIndexed { index, anime ->
             PopularRow(anime, index + 1, origin, onClick)

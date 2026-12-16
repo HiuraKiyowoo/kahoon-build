@@ -6,6 +6,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import com.kahoon.app.ui.manga.MangaTabScreen
 import com.kahoon.app.ui.manga.MangaReaderRoute
 import com.kahoon.app.ui.manga.MangaDetailRoute
+import com.kahoon.app.ui.novel.NovelDetailRoute
+import com.kahoon.app.ui.novel.NovelReaderRoute
 import com.kahoon.app.ui.manga.pendingMangaGenre
 import androidx.compose.ui.res.stringResource
 import com.kahoon.app.R
@@ -142,6 +144,11 @@ internal object Routes {
     fun mangaDetail(id: String) = "manga/${Uri.encode(id)}"
     const val MANGA_READER = "manga/{mangaId}/read/{chapterId}"
     fun mangaReader(mangaId: String, chapterId: String) = "manga/${Uri.encode(mangaId)}/read/${Uri.encode(chapterId)}"
+    const val NOVEL_DETAIL = "novel_detail/{slug}"
+    fun novelDetail(slug: String) = "novel_detail/${Uri.encode(slug)}"
+    const val NOVEL_READER = "novel_reader/{slug}/{chapterSlug}"
+    fun novelReader(slug: String, chapterSlug: String) =
+        "novel_reader/${Uri.encode(slug)}/${Uri.encode(chapterSlug)}"
 
     fun legal(type: String) = "legal/${Uri.encode(type)}"
 
@@ -369,6 +376,8 @@ fun KahoonNavHost(initialTarget: LaunchTarget? = null, onInitialTargetConsumed: 
                                     onSettings = { nav.navigate(Routes.SETTINGS) },
                                     onSchedule = { nav.navigateTab(Routes.SCHEDULE) },
                                     onExplore = { g -> openExplore(g, false) },
+                                    onNovelClick = { slug -> nav.navigate(Routes.novelDetail(slug)) },
+                                    onNovelRead = { slug, chapter -> nav.navigate(Routes.novelReader(slug, chapter)) },
                                 )
                             }
                         }
@@ -416,6 +425,35 @@ fun KahoonNavHost(initialTarget: LaunchTarget? = null, onInitialTargetConsumed: 
                                     entry.arguments?.getString("mangaId").orEmpty(),
                                     entry.arguments?.getString("chapterId").orEmpty(),
                                     onBack = { nav.popBackStack() },
+                                )
+                            }
+                        }
+                        composable(
+                            Routes.NOVEL_DETAIL,
+                            arguments = listOf(navArgument("slug") { type = NavType.StringType }),
+                        ) { entry ->
+                            val slug = entry.arguments?.getString("slug").orEmpty()
+                            Scoped {
+                                NovelDetailRoute(
+                                    slug,
+                                    onBack = { nav.popBackStack() },
+                                    onRead = { s, c -> nav.navigate(Routes.novelReader(s, c)) },
+                                )
+                            }
+                        }
+                        composable(
+                            Routes.NOVEL_READER,
+                            arguments = listOf(
+                                navArgument("slug") { type = NavType.StringType },
+                                navArgument("chapterSlug") { type = NavType.StringType },
+                            ),
+                        ) { entry ->
+                            Scoped {
+                                NovelReaderRoute(
+                                    entry.arguments?.getString("slug").orEmpty(),
+                                    entry.arguments?.getString("chapterSlug").orEmpty(),
+                                    onBack = { nav.popBackStack() },
+                                    onChapter = { s, c -> nav.navigate(Routes.novelReader(s, c)) },
                                 )
                             }
                         }
