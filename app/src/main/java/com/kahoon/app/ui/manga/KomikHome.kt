@@ -52,6 +52,8 @@ import com.kahoon.app.ui.components.PosterRow
 import com.kahoon.app.ui.components.SectionHeader
 import com.kahoon.app.ui.home.HeroPager
 import com.kahoon.app.ui.home.HomeTopBar
+import com.kahoon.app.ui.home.PopularChart
+import com.kahoon.app.ui.home.TicketRow
 import com.kahoon.app.ui.home.heroBleedHeightDp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
@@ -344,6 +346,7 @@ fun LazyListScope.komikHomeItems(
                     items = state.continueReading.map { Anime(id = it.mangaId, title = it.mangaTitle, poster = it.coverUrl.orEmpty()) },
                     loading = false,
                     onClick = { a -> byId[a.id]?.let { onRead(it.mangaId, it.chapterId) } ?: onMangaClick(a.id) },
+                    origin = "komik-continue",
                     caption = { a -> byId[a.id]?.chapterLabel },
                 )
             }
@@ -360,41 +363,60 @@ fun LazyListScope.komikHomeItems(
                     },
                     loading = false,
                     onClick = { a -> updates.firstOrNull { it.mangaId == a.id }?.let { onRead(a.id, it.chapterId) } ?: onMangaClick(a.id) },
+                    origin = "komik-koleksi",
+                    badge = { "Baru" },
                     caption = { a -> updates.firstOrNull { it.mangaId == a.id }?.chapter },
                 )
             }
         }
     }
-    mangaRow("kTrending", "Sedang Hangat", state.trending, onMangaClick)
-    mangaRow("kLatest", "Chapter Terbaru", state.latest, onMangaClick)
-    mangaRow("kFresh", "Baru Masuk Katalog", state.fresh, onMangaClick)
-    mangaRow("kArchive", "Arsip Populer", state.archive, onMangaClick)
-    mangaRow("kRecommendation", "Rekomendasi", state.rekomendasi, onMangaClick)
-    mangaRow("kPopular", "Terpopuler", state.terpopuler, onMangaClick)
+    item(key = "kTrending") {
+        KomikSection("Sedang Hangat", "Pilihan yang lagi ramai dibaca") {
+            TicketRow(state.trending.map { it.toPoster() }) { onMangaClick(it.id) }
+        }
+    }
+    mangaRow("kLatest", "Chapter Terbaru", "Baru diunggah di Komiku", state.latest, "komik-latest", onMangaClick, badge = { "Baru" }, metaInCard = true)
+    mangaRow("kFresh", "Baru Masuk Katalog", "Judul baru di katalog Komiku", state.fresh, "komik-fresh", onMangaClick)
+    mangaRow("kArchive", "Arsip Populer", "Arsip lengkap Komiku", state.archive, "komik-archive", onMangaClick)
+    mangaRow("kRecommendation", "Rekomendasi", "Berdasarkan koleksi dan bacaanmu", state.rekomendasi, "komik-foryou", onMangaClick, metaInCard = true)
+    if (state.terpopuler.isNotEmpty()) {
+        item(key = "kPopular") {
+            KomikSection("Terpopuler", "Sepanjang masa di katalog") {
+                PopularChart(state.terpopuler.map { it.toPoster() }, onClick = { onMangaClick(it.id) }, origin = "komik-popular")
+            }
+        }
+    }
 }
 
 private fun LazyListScope.mangaRow(
     key: String,
     title: String,
+    subtitle: String? = null,
     items: List<Manga>,
+    origin: String,
     onClick: (String) -> Unit,
+    badge: ((Manga) -> String?)? = null,
+    metaInCard: Boolean = false,
 ) {
     if (items.isEmpty()) return
     item(key = key) {
-        KomikSection(title) {
+        KomikSection(title, subtitle) {
             PosterRow(
                 items = items.map { it.toPoster() },
                 loading = false,
                 onClick = { a -> onClick(a.id) },
+                origin = origin,
+                badge = badge?.let { b -> { a: Anime -> items.firstOrNull { it.id == a.id }?.let(b) } } ?: { null },
+                metaInCard = metaInCard,
             )
         }
     }
 }
 
 @Composable
-private fun KomikSection(title: String, content: @Composable () -> Unit) {
-    Column(Modifier.padding(top = 20.dp)) {
-        SectionHeader(title)
+private fun KomikSection(title: String, subtitle: String? = null, content: @Composable () -> Unit) {
+    Column(Modifier.padding(top = 24.dp)) {
+        SectionHeader(title, subtitle = subtitle)
         Spacer(Modifier.height(12.dp))
         content()
     }
