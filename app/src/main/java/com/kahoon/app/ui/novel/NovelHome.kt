@@ -23,8 +23,9 @@ import com.kahoon.app.ui.components.PosterRow
 import com.kahoon.app.ui.components.SectionHeader
 import com.kahoon.app.ui.home.PopularChart
 import com.kahoon.app.ui.home.TicketRow
-import java.time.Duration
-import java.time.Instant
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -65,7 +66,7 @@ data class NovelHomeState(
     val rilis24: List<Pair<NovelUpdate, Int>>
         get() {
             val now = System.currentTimeMillis()
-            val cutoff = now - Duration.ofHours(24).toMillis()
+            val cutoff = now - 24L * 60L * 60L * 1000L
             val recent = updates.filter { novelInstant(it.releasedAtRaw) in cutoff..now }
             return recent.groupBy { it.novelSlug }.values
                 .map { group -> group.first() to group.size }
@@ -202,7 +203,22 @@ fun Novel.toPosterAnime(): Anime = Anime(
 
 fun novelSlugOf(animeId: String): String = animeId.removePrefix("nv:")
 
-fun novelInstant(raw: String): Long = runCatching { Instant.parse(raw).toEpochMilli() }.getOrDefault(0L)
+fun novelInstant(raw: String): Long {
+    if (raw.isBlank()) return 0L
+    val patterns = listOf(
+        "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",
+        "yyyy-MM-dd'T'HH:mm:ss'Z'",
+        "yyyy-MM-dd'T'HH:mm:ss.SSSX",
+        "yyyy-MM-dd'T'HH:mm:ssX",
+    )
+    for (pattern in patterns) {
+        val format = SimpleDateFormat(pattern, Locale.US)
+        format.timeZone = TimeZone.getTimeZone("UTC")
+        format.isLenient = false
+        runCatching { return format.parse(raw)?.time ?: 0L }
+    }
+    return 0L
+}
 
 fun novelRelTime(raw: String): String {
     val t = novelInstant(raw)
