@@ -1,0 +1,37 @@
+<resources>
+    <string name="novel_error_load">Gagal memuatkan butiran novel.</string>
+    <string name="novel_error_not_found">Novel tidak ditemui.</string>
+    <string name="novel_error_chapters">Gagal memuatkan senarai bab.</string>
+    <string name="novel_stat_views">tontonan</string>
+    <string name="novel_stat_bookmarks">penanda buku</string>
+    <string name="novel_stat_rating">penarafan</string>
+    <string name="novel_read_start">Baca dari Awal</string>
+    <string name="novel_read_continue">Sambung Baca</string>
+    <string name="novel_read_loading">Memuatkan bab…</string>
+    <string name="novel_bookmark_add">Tambah ke penanda buku</string>
+    <string name="novel_bookmark_remove">Hapus dari penanda buku</string>
+    <string name="novel_info_author">Penulis</string>
+    <string name="novel_info_artist">Ilustrator</string>
+    <string name="novel_info_format">Format</string>
+    <string name="novel_info_status">Status</string>
+    <string name="novel_info_year">Tahun</string>
+    <string name="novel_info_country">Negara</string>
+    <string name="novel_info_quality">Kualiti terjemahan</string>
+    <string name="novel_info_original">Judul asal</string>
+    <string name="novel_translators">Penterjemah</string>
+    <string name="novel_art_title">Galeri Seni</string>
+    <string name="novel_art_cd">Ilustrasi %1$s</string>
+    <string name="novel_close">Tutup</string>
+    <string name="novel_chapter_paid">Berbayar</string>
+    <string name="novel_chapter_read">Sudah dibaca</string>
+    <string name="novel_chapters_title">Bab</string>
+    <string name="novel_chapters_empty">Belum ada bab</string>
+    <plurals name="novel_chapters_count">
+        <item quantity="other">%1$d bab</item>
+    </plurals>
+    <string name="novel_status_ongoing">Sedang berjalan</string>
+    <string name="novel_status_completed">Tamat</string>
+    <string name="novel_status_dropped">Dihentikan</string>
+    <string name="novel_status_new">Baharu</string>
+    <string name="novel_credit">Data &amp; imej dari Archives Novel</string>
+</resources>

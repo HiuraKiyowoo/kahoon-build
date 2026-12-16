@@ -1,0 +1,38 @@
+<resources>
+    <string name="novel_error_load">Could not load novel details.</string>
+    <string name="novel_error_not_found">Novel not found.</string>
+    <string name="novel_error_chapters">Could not load the chapter list.</string>
+    <string name="novel_stat_views">views</string>
+    <string name="novel_stat_bookmarks">bookmarks</string>
+    <string name="novel_stat_rating">rating</string>
+    <string name="novel_read_start">Read from Start</string>
+    <string name="novel_read_continue">Continue Reading</string>
+    <string name="novel_read_loading">Loading chapters…</string>
+    <string name="novel_bookmark_add">Add to bookmarks</string>
+    <string name="novel_bookmark_remove">Remove from bookmarks</string>
+    <string name="novel_info_author">Author</string>
+    <string name="novel_info_artist">Illustrator</string>
+    <string name="novel_info_format">Format</string>
+    <string name="novel_info_status">Status</string>
+    <string name="novel_info_year">Year</string>
+    <string name="novel_info_country">Country</string>
+    <string name="novel_info_quality">Translation quality</string>
+    <string name="novel_info_original">Original title</string>
+    <string name="novel_translators">Translators</string>
+    <string name="novel_art_title">Art Gallery</string>
+    <string name="novel_art_cd">Illustration %1$s</string>
+    <string name="novel_close">Close</string>
+    <string name="novel_chapter_paid">Paid</string>
+    <string name="novel_chapter_read">Read</string>
+    <string name="novel_chapters_title">Chapters</string>
+    <string name="novel_chapters_empty">No chapters yet</string>
+    <plurals name="novel_chapters_count">
+        <item quantity="one">%1$d chapter</item>
+        <item quantity="other">%1$d chapters</item>
+    </plurals>
+    <string name="novel_status_ongoing">Ongoing</string>
+    <string name="novel_status_completed">Completed</string>
+    <string name="novel_status_dropped">Dropped</string>
+    <string name="novel_status_new">New</string>
+    <string name="novel_credit">Data &amp; images from Archives Novel</string>
+</resources>

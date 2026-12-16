@@ -352,7 +352,7 @@ internal object NovelFlight {
                             NovelTranslator(
                                 name = name,
                                 slug = strField(seg, "slug") ?: "",
-                                avatarUrl = strField(seg, "avatar") ?: "",
+                                avatarUrl = strField(seg, "avatar")?.takeIf { it.isNotBlank() }?.let(::absolutize) ?: "",
                                 bio = strField(seg, "bio") ?: "",
                             ),
                         )

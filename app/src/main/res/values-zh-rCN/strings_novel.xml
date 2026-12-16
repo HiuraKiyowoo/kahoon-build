@@ -1,0 +1,37 @@
+<resources>
+    <string name="novel_error_load">无法加载小说详情。</string>
+    <string name="novel_error_not_found">未找到小说。</string>
+    <string name="novel_error_chapters">无法加载章节列表。</string>
+    <string name="novel_stat_views">次观看</string>
+    <string name="novel_stat_bookmarks">人收藏</string>
+    <string name="novel_stat_rating">评分</string>
+    <string name="novel_read_start">从头开始阅读</string>
+    <string name="novel_read_continue">继续阅读</string>
+    <string name="novel_read_loading">正在加载章节…</string>
+    <string name="novel_bookmark_add">加入书签</string>
+    <string name="novel_bookmark_remove">移除书签</string>
+    <string name="novel_info_author">作者</string>
+    <string name="novel_info_artist">插画</string>
+    <string name="novel_info_format">格式</string>
+    <string name="novel_info_status">状态</string>
+    <string name="novel_info_year">年份</string>
+    <string name="novel_info_country">国家</string>
+    <string name="novel_info_quality">翻译质量</string>
+    <string name="novel_info_original">原名</string>
+    <string name="novel_translators">译者</string>
+    <string name="novel_art_title">插画集</string>
+    <string name="novel_art_cd">插画 %1$s</string>
+    <string name="novel_close">关闭</string>
+    <string name="novel_chapter_paid">付费</string>
+    <string name="novel_chapter_read">已读</string>
+    <string name="novel_chapters_title">章节</string>
+    <string name="novel_chapters_empty">暂无章节</string>
+    <plurals name="novel_chapters_count">
+        <item quantity="other">%1$d 章</item>
+    </plurals>
+    <string name="novel_status_ongoing">连载中</string>
+    <string name="novel_status_completed">已完结</string>
+    <string name="novel_status_dropped">已弃坑</string>
+    <string name="novel_status_new">新作</string>
+    <string name="novel_credit">数据与图片来自 Archives Novel</string>
+</resources>
