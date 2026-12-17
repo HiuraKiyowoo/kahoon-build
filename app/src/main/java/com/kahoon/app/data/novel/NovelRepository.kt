@@ -220,13 +220,13 @@ class NovelRepository(
     }
 
     private suspend fun archChapter(slug: String, chapterSlug: String): NovelChapterContent {
-        // RSC payload dulu (ringan); kalau parse kosong/gagal, jatuh ke HTML penuh.
+        // RSC payload dulu (flight stream, tanpa wrapper HTML); kalau parse kosong/gagal, jatuh ke HTML penuh.
+        // Header RSC saja: Next-Router-Prefetch membuat server membalas skeleton loading tanpa data chapter.
         val rsc = try {
             get(
-                "$ORIGIN/novel/$slug/chapter/$chapterSlug?_rsc=kh1",
+                "$ORIGIN/novel/$slug/chapter/$chapterSlug",
                 mapOf(
                     "RSC" to "1",
-                    "Next-Router-Prefetch" to "1",
                     "Referer" to "$ORIGIN/novel/$slug/chapter/$chapterSlug",
                 ),
             )
@@ -378,12 +378,12 @@ class NovelRepository(
 internal object NovelFlight {
 
     fun extractFlight(body: String): String {
-        val out = StringBuilder()
         val re = Regex("""self\.__next_f\.push\(\[1,"((?:[^"\\]|\\.)*)"\]\)""")
-        for (m in re.findAll(body)) {
-            out.append(decodeEscaped(m.groupValues[1])).append('\n')
-        }
-        return out.toString()
+        val pushes = re.findAll(body).toList()
+        // RSC responses are the flight stream itself, without push() wrappers.
+        if (pushes.isEmpty()) return body
+        // Push chunks can split in the middle of a row, so concatenate raw without separators.
+        return pushes.joinToString("") { decodeEscaped(it.groupValues[1]) }
     }
 
     fun parseChapter(flight: String, chapterSlug: String): NovelChapterContent? {
@@ -392,9 +392,14 @@ internal object NovelFlight {
         val objStart = flight.indexOf('{', chIdx)
         val obj = balanced(flight, objStart) ?: return null
         val ref = Regex(""""content"\s*:\s*"\$([0-9a-zA-Z]+)"""").find(obj)?.groupValues?.get(1)
-        val htmlContent = ref?.let { resolveT(flight, it) }
-            ?: Regex(""""content"\s*:\s*"((?:[^"\\]|\\.)*)"""").find(obj)?.let { decodeEscaped(it.groupValues[1]) }
-            ?: return null
+        // With a ref, only the T row is valid content: never fall back to the literal "$6d" placeholder.
+        val htmlContent = (
+            if (ref != null) {
+                resolveT(flight, ref)
+            } else {
+                Regex(""""content"\s*:\s*"((?:[^"\\]|\\.)*)"""").find(obj)?.let { decodeEscaped(it.groupValues[1]) }
+            }
+            )?.takeUnless { isRefPlaceholder(it) } ?: return null
         val translator = Regex(""""translator"\s*:\s*\{([^}]*)\}""").find(obj)?.groupValues?.get(1)
             ?.let { strField(it, "name") }
         return NovelChapterContent(
@@ -413,7 +418,7 @@ internal object NovelFlight {
         if (idx < 0) return null
         val objStart = flight.indexOf('{', idx)
         val obj = balanced(flight, objStart) ?: return null
-        var synopsis = strField(obj, "synopsis") ?: ""
+        var synopsis = strField(obj, "synopsis").orEmpty().takeUnless { isRefPlaceholder(it) } ?: ""
         if (synopsis.isBlank()) {
             val ref = Regex(""""synopsis"\s*:\s*"\$([0-9a-zA-Z]+)"""").find(flight)?.groupValues?.get(1)
             synopsis = ref?.let { resolveT(flight, it) } ?: ""
@@ -481,12 +486,30 @@ internal object NovelFlight {
     fun plainText(raw: String): String =
         Html.fromHtml(raw, Html.FROM_HTML_MODE_COMPACT).toString().replace('\u00A0', ' ').trim()
 
+    /** A literal `$ref` token leaking through (e.g. "$6d") is never real chapter text. */
+    fun isRefPlaceholder(text: String): Boolean =
+        Regex("""^\$[0-9a-zA-Z]{1,8}$""").matches(text.trim())
+
+    /**
+     * Resolves a Next.js flight T row (`<ref>:T<hexbyteLen>,<content>`).
+     * Length is hex and counts UTF-8 bytes, and the row can follow `}`/`]` with no newline.
+     */
     fun resolveT(flight: String, ref: String): String? {
-        val m = Regex("""(?:^|\n)""" + Regex.escape(ref) + """:T(\d+),""").find(flight) ?: return null
-        val len = m.groupValues[1].toIntOrNull() ?: return null
+        val m = Regex("""(?<![0-9A-Za-z])""" + Regex.escape(ref) + """:T([0-9a-fA-F]+),""").find(flight) ?: return null
+        val len = m.groupValues[1].toIntOrNull(16) ?: return null
         val start = m.range.last + 1
-        if (start >= flight.length) return null
-        return flight.substring(start, minOf(start + len, flight.length))
+        if (start >= flight.length || len <= 0) return null
+        // UTF-8 uses at least 1 byte per char, so `len` chars cover at least `len` bytes.
+        val tail = flight.substring(start, minOf(flight.length, start + len))
+        val bytes = tail.toByteArray(Charsets.UTF_8)
+        if (bytes.size < len) return null
+        val decoder = Charsets.UTF_8.newDecoder()
+            .onMalformedInput(java.nio.charset.CodingErrorAction.IGNORE)
+            .onUnmappableCharacter(java.nio.charset.CodingErrorAction.IGNORE)
+        val out = runCatching {
+            decoder.decode(java.nio.ByteBuffer.wrap(bytes, 0, len)).toString()
+        }.getOrNull() ?: return null
+        return out.takeUnless { isRefPlaceholder(it) }
     }
 
     /** Balanced {...} or [...] segment starting at [start], respecting strings. Null when unbalanced. */

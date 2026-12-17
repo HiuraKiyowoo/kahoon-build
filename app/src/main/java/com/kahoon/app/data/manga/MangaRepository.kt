@@ -215,7 +215,7 @@ class MangaRepository(
                 }
             }
         }.awaitAll()
-        val merged = results.flatMap { it.getOrDefault(emptyList()) }
+        val merged = results.flatMap { it.getOrDefault(emptyList()) }.distinctBy { it.id }
         if (merged.isNotEmpty()) return@coroutineScope merged.also { mergedCache[manga.id] = it }
         // Primary yielded nothing: actively discover alternatives by title.
         if (results.firstOrNull()?.isFailure == true || merged.isEmpty()) {
@@ -226,7 +226,7 @@ class MangaRepository(
                 val extra = alts.map { m ->
                     async { runCatching { withTimeoutOrNull(OTHER_CHAPTERS_TIMEOUT_MS) { chapters(m.id) }.orEmpty() } }
                 }.awaitAll().flatMap { it.getOrDefault(emptyList()) }
-                if (extra.isNotEmpty()) return@coroutineScope extra.also { mergedCache[manga.id] = it }
+                if (extra.isNotEmpty()) return@coroutineScope extra.distinctBy { it.id }.also { mergedCache[manga.id] = it }
             }
         }
         if (results.all { it.isFailure }) throw (results.first().exceptionOrNull() ?: notFound())

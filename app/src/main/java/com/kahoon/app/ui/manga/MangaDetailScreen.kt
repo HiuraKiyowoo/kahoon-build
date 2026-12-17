@@ -336,7 +336,7 @@ fun MangaDetailRoute(mangaId: String, onBack: () -> Unit, onRead: (mangaId: Stri
                 val lang = effectiveLanguage(chosen ?: historyLanguage(state.history, state.chapters.orEmpty()), available, appLang)
                 // Everything is read in the app: chapters that only exist on an external site (or have no pages) are left out.
                 val inApp = remember(state.chapters, lang) {
-                    state.chapters?.let { all -> lang?.let { mergeChapters(all, it) }.orEmpty().filter { it.externalUrl == null && it.pages > 0 } }
+                    state.chapters?.let { all -> lang?.let { mergeChapters(all, it) }.orEmpty().filter { it.externalUrl == null && it.pages > 0 }.distinctBy { it.id } }
                 }
                 val target = inApp?.let { resumeTarget(it, state.history, state.chapters.orEmpty()) }
                 // Read marks also cover the same chapter number read from another source.
@@ -485,7 +485,7 @@ fun MangaDetailRoute(mangaId: String, onBack: () -> Unit, onRead: (mangaId: Stri
                                 }
                             }
                             // Three boxed cells per row, like the chapter grids on Indonesian manga sites.
-                            items(shown.chunked(3), key = { it.first().id }) { row ->
+                            items(shown.chunked(3)) { row ->
                                 Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     row.forEach { c ->
                                         ChapterCell(

@@ -288,7 +288,7 @@ class MangaReaderViewModel(
                     val manga = _state.value.manga ?: repo.detail(mangaId)
                     manga to _state.value.chapters.ifEmpty {
                         val all = repo.mergedChapters(manga)
-                        val merged = readerLanguage(all, chapterId, repo.language())?.let { mergeChapters(all, it) } ?: all
+                        val merged = readerLanguage(all, chapterId, repo.language())?.let { mergeChapters(all, it) } ?: all.distinctBy { it.id }
                         all.firstOrNull { it.id == chapterId }?.let { withChapter(merged, it) } ?: merged
                     }
                 } catch (e: CancellationException) {
@@ -890,7 +890,7 @@ private fun ChapterPicker(chapters: List<MangaChapter>, currentId: String, onPic
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Text(stringResource(R.string.manga_reader_pick), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
         LazyColumn(state = listState, modifier = Modifier.navigationBarsPadding()) {
-            items(chapters, key = { it.id }) { c ->
+            items(chapters.distinctBy { it.id }, key = { it.id }) { c ->
                 val current = c.id == currentId
                 Row(Modifier.fillMaxWidth().clickable { onPick(c.id) }.padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(

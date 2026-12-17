@@ -100,8 +100,7 @@ class NovelReaderViewModel(
                     nextSlug = content.nextSlug ?: flat.getOrNull(index + 1)?.slug,
                     loading = false,
                 )
-                val label = content.chapterNumber.takeIf { it.isNotBlank() }
-                    ?.let { "Bab $it" }
+                val label = chapterHeading(content.chapterNumber)
                     ?: content.title.ifBlank { chapterSlug }
                 settings.setNovelProgress(slug, chapterSlug, label, System.currentTimeMillis())
             } catch (e: CancellationException) {
@@ -152,8 +151,9 @@ private fun NovelReaderScreen(
                     overflow = TextOverflow.Ellipsis,
                 )
                 val chapterLine = content?.let {
-                    listOf(it.chapterNumber.takeIf { n -> n.isNotBlank() }?.let { n -> "Bab $n" }, it.title)
-                        .filterNotNull().joinToString(" · ")
+                    val heading = chapterHeading(it.chapterNumber)
+                    listOfNotNull(heading, it.title.takeIf { t -> t.isNotBlank() && t != heading })
+                        .joinToString(" · ")
                 }.orEmpty()
                 if (chapterLine.isNotBlank()) {
                     Text(
@@ -248,4 +248,17 @@ private fun NovelReaderScreen(
         }
         Spacer(Modifier.size(LocalNavBarPadding.current))
     }
+}
+
+private val NUMERIC_CHAPTER_NUMBER = Regex("""[0-9]+(?:\.[0-9]+)?""")
+
+/**
+ * Reader-facing heading. Origins differ: litenovel gives a bare number ("12"), while
+ * archtranslation often puts the full title in chapterNumber ("Bab 5: …" or "Epilog"),
+ * so only prefix "Bab " when the value is actually numeric.
+ */
+private fun chapterHeading(number: String): String? {
+    val n = number.trim()
+    if (n.isBlank()) return null
+    return if (NUMERIC_CHAPTER_NUMBER.matches(n)) "Bab $n" else n
 }
