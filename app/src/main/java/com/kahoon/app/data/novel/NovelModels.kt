@@ -58,7 +58,30 @@ data class NovelUpdate(
     val chapterTitle: String = "",
     val releasedAtRaw: String = "",
     val source: String = SOURCE_ARCHTRANSLATION,
+) {
+    /** Epoch millis of [releasedAtRaw], di-parse sekali saat pertama dibaca (bukan tiap kartu di-scroll). */
+    val releasedAtMs: Long by lazy { novelInstantOf(releasedAtRaw) }
+}
+
+private val NOVEL_TIME_PATTERNS = listOf(
+    "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",
+    "yyyy-MM-dd'T'HH:mm:ss'Z'",
+    "yyyy-MM-dd'T'HH:mm:ss.SSSX",
+    "yyyy-MM-dd'T'HH:mm:ssX",
 )
+
+/** Parse an ISO instant from the index. Tries the shapes the two origins emit, UTC. */
+fun novelInstantOf(raw: String): Long {
+    if (raw.isBlank()) return 0L
+    for (pattern in NOVEL_TIME_PATTERNS) {
+        val format = java.text.SimpleDateFormat(pattern, java.util.Locale.US)
+        format.timeZone = java.util.TimeZone.getTimeZone("UTC")
+        format.isLenient = false
+        val parsed = runCatching { format.parse(raw)?.time ?: 0L }.getOrDefault(0L)
+        if (parsed > 0L) return parsed
+    }
+    return 0L
+}
 
 @Immutable
 data class NovelChapterMeta(

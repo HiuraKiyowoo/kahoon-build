@@ -25,9 +25,6 @@ import com.kahoon.app.ui.components.SectionHeader
 import com.kahoon.app.ui.home.PopularChart
 import com.kahoon.app.ui.home.StudioSpotlight
 import com.kahoon.app.ui.home.TicketRow
-import java.text.SimpleDateFormat
-import java.util.Locale
-import java.util.TimeZone
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -51,7 +48,7 @@ data class NovelHomeState(
     val lastOpen: Long? = null,
 ) {
     // Semua turunan dihitung sekali per state, bukan tiap kartu membacanya lagi saat scroll.
-    private val catalogBySlug: Map<String, Novel> by lazy { catalog.associateBy { it.slug } }
+    val catalogBySlug: Map<String, Novel> by lazy { catalog.associateBy { it.slug } }
     private fun bySlug(slug: String): Novel? = catalogBySlug[slug]
 
     val heroNovels: List<Novel> by lazy {
@@ -89,10 +86,10 @@ data class NovelHomeState(
     private fun releasesWithin(days: Int): List<Pair<NovelUpdate, Int>> {
         val now = System.currentTimeMillis()
         val cutoff = now - days * 24L * 60L * 60L * 1000L
-        val recent = updates.filter { novelInstant(it.releasedAtRaw) in cutoff..now }
+        val recent = updates.filter { it.releasedAtMs in cutoff..now }
         return recent.groupBy { it.novelSlug }.values
             .map { group -> group.first() to group.size }
-            .sortedByDescending { novelInstant(it.first.releasedAtRaw) }
+            .sortedByDescending { it.first.releasedAtMs }
             .take(12)
     }
 
@@ -132,7 +129,7 @@ data class NovelHomeState(
     /** New chapters in bookmarked novels since the previous Beranda visit. */
     val updateCount: Int by lazy {
         val last = lastOpen ?: return@lazy 0
-        updates.count { it.novelSlug in bookmarks && novelInstant(it.releasedAtRaw) > last }
+        updates.count { it.novelSlug in bookmarks && it.releasedAtMs > last }
     }
 
     /** Genre-taste picks from bookmarks + reading progress; popularity fallback for new users. */
@@ -156,6 +153,14 @@ data class NovelHomeState(
             .mapNotNull { (slug, p) -> bySlug(slug)?.let { it to p } }
             .take(15)
     }
+
+    // Lookup map untuk kartu rail: dihitung sekali per emisi state, bukan tiap list dibangun ulang.
+    val koleksiBySlug: Map<String, NovelUpdate> by lazy { koleksi.associateBy { it.novelSlug } }
+    val terbaruBySlug: Map<String, NovelUpdate> by lazy { terbaru.associateBy { it.novelSlug } }
+    val rilisBySlug: Map<String, Pair<NovelUpdate, Int>> by lazy {
+        rilisTerbaru.associate { it.first.novelSlug to it }
+    }
+    val pilihanBySlug: Map<String, Novel> by lazy { pilihanNovel.associateBy { it.slug } }
 }
 
 class NovelHomeViewModel(
@@ -264,25 +269,8 @@ fun Novel.toPosterAnime(): Anime = Anime(
 
 fun novelSlugOf(animeId: String): String = animeId.removePrefix("nv:")
 
-fun novelInstant(raw: String): Long {
-    if (raw.isBlank()) return 0L
-    val patterns = listOf(
-        "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",
-        "yyyy-MM-dd'T'HH:mm:ss'Z'",
-        "yyyy-MM-dd'T'HH:mm:ss.SSSX",
-        "yyyy-MM-dd'T'HH:mm:ssX",
-    )
-    for (pattern in patterns) {
-        val format = SimpleDateFormat(pattern, Locale.US)
-        format.timeZone = TimeZone.getTimeZone("UTC")
-        format.isLenient = false
-        runCatching { return format.parse(raw)?.time ?: 0L }
-    }
-    return 0L
-}
-
-fun novelRelTime(raw: String): String {
-    val t = novelInstant(raw)
+/** Relative label from an already-parsed epoch millis (lihat [NovelUpdate.releasedAtMs]). */
+fun novelRelTimeAt(t: Long): String {
     if (t <= 0L) return ""
     val delta = System.currentTimeMillis() - t
     val minutes = delta / 60_000
@@ -313,12 +301,12 @@ fun LazyListScope.novelHomeItems(
     onRead: (slug: String, chapterSlug: String) -> Unit,
     onRefresh: () -> Unit,
 ) {
-    // Satu lookup map per komposisi; sebelumnya tiap kartu memindai seluruh katalog (264 item).
-    val catalogBySlug = state.catalog.associateBy { it.slug }
-    val koleksiBySlug = state.koleksi.associateBy { it.novelSlug }
-    val terbaruBySlug = state.terbaru.associateBy { it.novelSlug }
-    val rilisBySlug = state.rilisTerbaru.associate { it.first.novelSlug to it }
-    val pilihanBySlug = state.pilihanNovel.associateBy { it.slug }
+    // Lookup map sudah dihitung sekali di NovelHomeState; jangan rebuild di setiap recomposition.
+    val catalogBySlug = state.catalogBySlug
+    val koleksiBySlug = state.koleksiBySlug
+    val terbaruBySlug = state.terbaruBySlug
+    val rilisBySlug = state.rilisBySlug
+    val pilihanBySlug = state.pilihanBySlug
     if (state.error != null && state.catalog.isEmpty()) {
         item(key = "novelError") {
             Column(Modifier.padding(horizontal = 20.dp, vertical = 32.dp)) {
@@ -357,7 +345,7 @@ fun LazyListScope.novelHomeItems(
                     badge = { "Baru" },
                     caption = { a ->
                         koleksiBySlug[novelSlugOf(a.id)]
-                            ?.let { listOf(it.chapterTitle, novelRelTime(it.releasedAtRaw)).filter { s -> s.isNotBlank() }.joinToString(" · ") }
+                            ?.let { listOf(it.chapterTitle, novelRelTimeAt(it.releasedAtMs)).filter { s -> s.isNotBlank() }.joinToString(" · ") }
                     },
                 )
             }
@@ -381,7 +369,7 @@ fun LazyListScope.novelHomeItems(
                 metaInCard = true,
                 caption = { a ->
                     terbaruBySlug[novelSlugOf(a.id)]
-                        ?.let { listOf(it.chapterTitle, novelRelTime(it.releasedAtRaw)).filter { s -> s.isNotBlank() }.joinToString(" · ") }
+                        ?.let { listOf(it.chapterTitle, novelRelTimeAt(it.releasedAtMs)).filter { s -> s.isNotBlank() }.joinToString(" · ") }
                 },
             )
         }
@@ -434,7 +422,7 @@ fun LazyListScope.novelHomeItems(
                     },
                     caption = { a ->
                         rilisBySlug[novelSlugOf(a.id)]
-                            ?.let { novelRelTime(it.first.releasedAtRaw) }
+                            ?.let { novelRelTimeAt(it.first.releasedAtMs) }
                     },
                 )
             }

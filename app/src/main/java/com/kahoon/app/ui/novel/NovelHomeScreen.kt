@@ -134,7 +134,8 @@ private fun NovelQuickRow(
 ) {
     val continueEntry = state.continueItems.firstOrNull()
     val fallback = state.heroNovels.firstOrNull()
-    if (continueEntry == null && fallback == null && state.rilisTerbaru.isEmpty()) return
+    val rilis = state.rilisTerbaru
+    if (continueEntry == null && fallback == null && rilis.isEmpty()) return
     Row(
         Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp),
         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
@@ -196,14 +197,14 @@ private fun NovelQuickRow(
         }
 
         // Right: releases in the current "Rilis Terbaru" window.
-        val rilisTotal = state.rilisTerbaru.sumOf { it.second }
+        val rilisTotal = rilis.sumOf { it.second }
         Box(
             Modifier.weight(1f).height(76.dp).clip(RoundedCornerShape(16.dp))
                 .background(MaterialTheme.colorScheme.surfaceContainer)
                 .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
-                .clickable { state.rilisTerbaru.firstOrNull()?.let { onNovelClick(it.first.novelSlug) } },
+                .clickable { rilis.firstOrNull()?.let { onNovelClick(it.first.novelSlug) } },
         ) {
-            val first = state.rilisTerbaru.firstOrNull()?.first
+            val first = rilis.firstOrNull()?.first
             if (first != null) {
                 AsyncImage(first.coverUrl, null, Modifier.width(58.dp).height(76.dp), contentScale = ContentScale.Crop)
                 Box(
@@ -233,7 +234,7 @@ private fun NovelQuickRow(
                     modifier = Modifier.padding(top = 3.dp),
                 )
                 Text(
-                    state.rilisTerbaru.firstOrNull()?.let { "${it.first.novelTitle} +${state.rilisTerbaru.size - 1} lainnya" }.orEmpty(),
+                    rilis.firstOrNull()?.let { "${it.first.novelTitle} +${rilis.size - 1} lainnya" }.orEmpty(),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

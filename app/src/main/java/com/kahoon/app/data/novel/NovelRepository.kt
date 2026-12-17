@@ -31,7 +31,9 @@ class NovelRepository(
     suspend fun catalog(forceRefresh: Boolean = false): List<Novel> {
         val mem = catalogCache
         if (mem != null && !forceRefresh) return mem
-        val list = parseCatalog(JSONObject(getJsonText(API + "catalog.json", "catalog.json")))
+        val body = getJsonText(API + "catalog.json", "catalog.json")
+        // Parsing 370 KB JSON (264 novel) tidak boleh di main thread.
+        val list = withContext(Dispatchers.Default) { parseCatalog(JSONObject(body)) }
         catalogCache = list
         return list
     }
@@ -40,16 +42,19 @@ class NovelRepository(
     suspend fun cachedCatalog(): List<Novel>? {
         catalogCache?.let { return it }
         val body = readDisk("catalog.json") ?: return null
-        return runCatching { parseCatalog(JSONObject(body)) }.getOrNull()?.also { catalogCache = it }
+        return withContext(Dispatchers.Default) {
+            runCatching { parseCatalog(JSONObject(body)) }.getOrNull()
+        }?.also { catalogCache = it }
     }
 
     private suspend fun parseCatalog(root: JSONObject): List<Novel> {
         val arr = root.optJSONArray("novels") ?: JSONArray()
+        val allowAdult = mature()
         return buildList {
             for (i in 0 until arr.length()) {
                 val o = arr.optJSONObject(i) ?: continue
                 val adult = o.optBoolean("isAdult", false)
-                if (adult && !mature()) continue
+                if (adult && !allowAdult) continue
                 add(o.toNovel())
             }
         }
@@ -60,7 +65,8 @@ class NovelRepository(
     suspend fun latest(forceRefresh: Boolean = false): List<NovelUpdate> {
         val mem = latestCache
         if (mem != null && !forceRefresh) return mem
-        val list = parseLatest(JSONObject(getJsonText(API + "latest.json", "latest.json")))
+        val body = getJsonText(API + "latest.json", "latest.json")
+        val list = withContext(Dispatchers.Default) { parseLatest(JSONObject(body)) }
         latestCache = list
         return list
     }
@@ -68,7 +74,9 @@ class NovelRepository(
     suspend fun cachedLatest(): List<NovelUpdate>? {
         latestCache?.let { return it }
         val body = readDisk("latest.json") ?: return null
-        return runCatching { parseLatest(JSONObject(body)) }.getOrNull()?.also { latestCache = it }
+        return withContext(Dispatchers.Default) {
+            runCatching { parseLatest(JSONObject(body)) }.getOrNull()
+        }?.also { latestCache = it }
     }
 
     private fun parseLatest(root: JSONObject): List<NovelUpdate> {
@@ -118,7 +126,13 @@ class NovelRepository(
     suspend fun volumes(slug: String): NovelBook {
         volumesCache[slug]?.let { return it }
         // Cache disk juga, supaya detail/daftar chapter yang pernah dibuka tetap tampil offline.
-        val o = JSONObject(getJsonText(API + "volumes/$slug.json", "volumes_$slug.json"))
+        val body = getJsonText(API + "volumes/$slug.json", "volumes_$slug.json")
+        val book = withContext(Dispatchers.Default) { parseVolumes(JSONObject(body), slug) }
+        volumesCache[slug] = book
+        return book
+    }
+
+    private fun parseVolumes(o: JSONObject, slug: String): NovelBook {
         val vols = buildList {
             val volArr = o.optJSONArray("volumes") ?: JSONArray()
             for (i in 0 until volArr.length()) {
@@ -161,7 +175,7 @@ class NovelRepository(
                 )
             }
         }
-        val book = NovelBook(
+        return NovelBook(
             slug = o.optString("slug", slug),
             title = o.optString("title"),
             format = o.optString("format"),
@@ -169,8 +183,6 @@ class NovelRepository(
             volumes = vols,
             arts = arts,
         )
-        volumesCache[slug] = book
-        return book
     }
 
     /** Full synopsis/translators from the origin detail page; null when unreachable or not archtranslation. */
@@ -179,7 +191,9 @@ class NovelRepository(
         enrichmentCache[slug]?.let { return it }
         return try {
             val html = get("$ORIGIN/novel/$slug", mapOf("Referer" to "$ORIGIN/"))
-            NovelFlight.parseEnrichment(NovelFlight.extractFlight(html))?.also { enrichmentCache[slug] = it }
+            withContext(Dispatchers.Default) {
+                NovelFlight.parseEnrichment(NovelFlight.extractFlight(html))
+            }?.also { enrichmentCache[slug] = it }
         } catch (e: Exception) {
             null
         }
@@ -221,13 +235,15 @@ class NovelRepository(
         } catch (e: Exception) {
             null
         }
-        val fromRsc = rsc?.let { NovelFlight.parseChapter(NovelFlight.extractFlight(it), chapterSlug) }
-            ?.takeIf { it.blocks.isNotEmpty() }
+        val fromRsc = rsc?.let { body ->
+            withContext(Dispatchers.Default) { NovelFlight.parseChapter(NovelFlight.extractFlight(body), chapterSlug) }
+        }?.takeIf { it.blocks.isNotEmpty() }
         if (fromRsc != null) return fromRsc
 
         val html = get("$ORIGIN/novel/$slug/chapter/$chapterSlug", mapOf("Referer" to "$ORIGIN/novel/$slug"))
-        return NovelFlight.parseChapter(NovelFlight.extractFlight(html), chapterSlug)
-            ?.takeIf { it.blocks.isNotEmpty() }
+        return withContext(Dispatchers.Default) {
+            NovelFlight.parseChapter(NovelFlight.extractFlight(html), chapterSlug)
+        }?.takeIf { it.blocks.isNotEmpty() }
             ?: throw IOException("Chapter tidak bisa dimuat")
     }
 
@@ -240,24 +256,26 @@ class NovelRepository(
         )
         val arr = JSONArray(body)
         val o = arr.optJSONObject(0) ?: throw IOException("Chapter tidak ditemukan")
-        val title = NovelFlight.plainText(o.optJSONObject("title")?.optString("rendered").orEmpty())
-            .replace(Regex("(?i)\\s*Bahasa Indonesia\\s*$"), "")
-            .trim()
-        val html = o.optJSONObject("content")?.optString("rendered").orEmpty()
-        val blocks = NovelFlight.parseBlocks(html, "https://litenovel.id")
-        if (blocks.isEmpty()) throw IOException("Chapter kosong")
-        val number = Regex("(?i)\\b(?:Bab|Chapter|Ch\\.?)\\s*([0-9]+(?:\\.[0-9]+)?)").find(title)
-            ?.groupValues?.get(1).orEmpty()
-        return NovelChapterContent(
-            slug = o.optString("slug", chapterSlug),
-            title = title,
-            chapterNumber = number,
-            blocks = blocks,
-        )
+        return withContext(Dispatchers.Default) {
+            val title = NovelFlight.plainText(o.optJSONObject("title")?.optString("rendered").orEmpty())
+                .replace(Regex("(?i)\\s*Bahasa Indonesia\\s*$"), "")
+                .trim()
+            val html = o.optJSONObject("content")?.optString("rendered").orEmpty()
+            val blocks = NovelFlight.parseBlocks(html, "https://litenovel.id")
+            if (blocks.isEmpty()) throw IOException("Chapter kosong")
+            val number = Regex("(?i)\\b(?:Bab|Chapter|Ch\\.?)\\s*([0-9]+(?:\\.[0-9]+)?)").find(title)
+                ?.groupValues?.get(1).orEmpty()
+            NovelChapterContent(
+                slug = o.optString("slug", chapterSlug),
+                title = title,
+                chapterNumber = number,
+                blocks = blocks,
+            )
+        }
     }
 
     /** Network body with disk fallback (and disk write-through): mirrors the anime cache-first read. */
-    private suspend fun getJsonText(url: String, fileName: String): String {
+    private suspend fun getJsonText(url: String, fileName: String): String = withContext(Dispatchers.IO) {
         val networks = listOf(url, url.replace(API, API_FALLBACK)).distinct()
         for (networkUrl in networks) {
             try {
@@ -265,13 +283,13 @@ class NovelRepository(
                 // Hanya tulis cache kalau isinya JSON valid; body error/HTML tidak boleh menimpa cache bagus.
                 if (body.isNotBlank() && runCatching { JSONObject(body) }.isSuccess) {
                     writeDisk(fileName, body)
-                    return body
+                    return@withContext body
                 }
             } catch (e: Exception) {
                 // coba URL berikutnya, lalu disk
             }
         }
-        readDisk(fileName)?.takeIf { runCatching { JSONObject(it) }.isSuccess }?.let { return it }
+        readDisk(fileName)?.takeIf { runCatching { JSONObject(it) }.isSuccess }?.let { return@withContext it }
         throw IOException("Gagal memuat $fileName")
     }
 

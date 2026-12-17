@@ -104,6 +104,14 @@ data class KomikHomeState(
             .maxByOrNull { it.value.size }
             ?.let { (tag, list) -> tag to list.distinctBy { it.id }.take(12) }
     }
+
+    /** Lookup map kartu; sekali per emisi state, bukan tiap baris di-scroll. */
+    val continueById: Map<String, MangaHistoryEntity> by lazy { continueReading.associateBy { it.mangaId } }
+    val favoriteById: Map<String, MangaFavoriteEntity> by lazy { favorites.associateBy { it.mangaId } }
+    val koleksiById: Map<String, MangaRelease> by lazy { koleksiUpdates.associateBy { it.mangaId } }
+    val genreItemsById: Map<String, Manga> by lazy {
+        pilihanGenre?.second?.associateBy { it.id } ?: emptyMap()
+    }
 }
 
 class KomikHomeViewModel(private val repo: MangaRepository, private val library: MangaLibrary) : ViewModel() {
@@ -352,7 +360,7 @@ fun LazyListScope.komikHomeItems(
     onRead: (mangaId: String, chapterId: String) -> Unit,
 ) {
     if (state.continueReading.isNotEmpty()) {
-        val byId = state.continueReading.associateBy { it.mangaId }
+        val byId = state.continueById
         item(key = "kContinue") {
             KomikSection("Lanjutkan Baca") {
                 PosterRow(
@@ -366,7 +374,8 @@ fun LazyListScope.komikHomeItems(
         }
     }
     if (state.koleksiUpdates.isNotEmpty()) {
-        val favById = state.favorites.associateBy { it.mangaId }
+        val favById = state.favoriteById
+        val koleksiById = state.koleksiById
         val updates = state.koleksiUpdates
         item(key = "kUpdates") {
             KomikSection("Update dari Koleksimu") {
@@ -375,10 +384,10 @@ fun LazyListScope.komikHomeItems(
                         favById[r.mangaId]?.let { f -> Anime(id = f.mangaId, title = f.title, poster = f.coverUrl.orEmpty()) }
                     },
                     loading = false,
-                    onClick = { a -> updates.firstOrNull { it.mangaId == a.id }?.let { onRead(a.id, it.chapterId) } ?: onMangaClick(a.id) },
+                    onClick = { a -> koleksiById[a.id]?.let { onRead(a.id, it.chapterId) } ?: onMangaClick(a.id) },
                     origin = "komik-koleksi",
                     badge = { "Baru" },
-                    caption = { a -> updates.firstOrNull { it.mangaId == a.id }?.chapter },
+                    caption = { a -> koleksiById[a.id]?.chapter },
                 )
             }
         }
@@ -389,12 +398,13 @@ fun LazyListScope.komikHomeItems(
         }
     }
     state.pilihanGenre?.let { (tag, items) ->
+        val genreById = state.genreItemsById
         item(key = "kGenreSpotlight") {
             KomikSection("Pilihan Genre", "Genre $tag") {
                 StudioSpotlight(
                     items = items.map { it.toPoster() },
                     onClick = { onMangaClick(it.id) },
-                    badge = { a -> items.firstOrNull { it.id == a.id }?.type ?: "Komik" },
+                    badge = { a -> genreById[a.id]?.type ?: "Komik" },
                     actionLabel = "Baca",
                 )
             }
@@ -424,6 +434,7 @@ private fun LazyListScope.mangaRow(
     metaInCard: Boolean = false,
 ) {
     if (items.isEmpty()) return
+    val byId = items.associateBy { it.id }
     item(key = key) {
         KomikSection(title, subtitle) {
             PosterRow(
@@ -431,7 +442,7 @@ private fun LazyListScope.mangaRow(
                 loading = false,
                 onClick = { a -> onClick(a.id) },
                 origin = origin,
-                badge = badge?.let { b -> { a: Anime -> items.firstOrNull { it.id == a.id }?.let(b) } } ?: { null },
+                badge = badge?.let { b -> { a: Anime -> byId[a.id]?.let(b) } } ?: { null },
                 metaInCard = metaInCard,
             )
         }
