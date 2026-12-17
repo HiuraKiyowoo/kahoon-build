@@ -38,6 +38,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.rounded.ArrowDropDown
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
@@ -45,12 +47,15 @@ import androidx.compose.material.icons.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -328,6 +333,22 @@ private fun NovelDetailScreen(
                         val volumes = book?.volumes.orEmpty().filter { it.chapters.isNotEmpty() }
                         if (newestFirst) volumes.asReversed().map { v -> v.copy(chapters = v.chapters.asReversed()) } else volumes
                     }
+                    // Volume banyak (mis. 48) bikin daftar chapter panjang; pilih lewat dropdown saja.
+                    val volumeKeys = remember(orderedVolumes) {
+                        orderedVolumes.mapIndexed { i, v -> v.id.ifBlank { v.name }.ifBlank { "v$i" } }
+                    }
+                    val progressVolumeKey = remember(orderedVolumes, progressChapter?.slug) {
+                        progressChapter?.slug?.let { slug ->
+                            orderedVolumes.indexOfFirst { v -> v.chapters.any { it.slug == slug } }
+                                .takeIf { it >= 0 }?.let { volumeKeys[it] }
+                        }.orEmpty()
+                    }
+                    var pickedVolumeKey by rememberSaveable(book?.slug) { mutableStateOf("") }
+                    val activeVolumeKey = pickedVolumeKey.takeIf { it in volumeKeys }
+                        ?: progressVolumeKey.takeIf { it in volumeKeys }
+                        ?: volumeKeys.firstOrNull().orEmpty()
+                    val activeVolumeIndex = volumeKeys.indexOf(activeVolumeKey).coerceAtLeast(0)
+                    val activeVolume = orderedVolumes.getOrNull(activeVolumeIndex)
                     val chaptersError = state.chaptersError
 
                     LazyColumn(
@@ -448,6 +469,29 @@ private fun NovelDetailScreen(
                             book == null -> items(4) { ChapterSkeleton() }
                             flat.isEmpty() -> item(key = "chEmpty") {
                                 MessageState(Icons.AutoMirrored.Rounded.MenuBook, stringResource(R.string.novel_chapters_empty))
+                            }
+                            orderedVolumes.size > 1 -> {
+                                // Banyak volume: satu dropdown + daftar chapter volume terpilih saja.
+                                item(key = "volPicker") {
+                                    VolumePicker(
+                                        volumes = orderedVolumes,
+                                        selectedIndex = activeVolumeIndex,
+                                        onSelect = { i -> pickedVolumeKey = volumeKeys.getOrNull(i).orEmpty() },
+                                    )
+                                }
+                                val vol = activeVolume
+                                if (vol != null) {
+                                    val base = orderedVolumes.take(activeVolumeIndex).sumOf { it.chapters.size }
+                                    itemsIndexed(vol.chapters, key = { _, ch -> ch.slug }) { i, ch ->
+                                        val idx = base + i
+                                        val chapterIndex = indexBySlug[ch.slug] ?: -1
+                                        val current = progressChapter?.slug == ch.slug
+                                        val read = progressIndex >= 0 && chapterIndex in 0 until progressIndex
+                                        Box(Modifier.animateItem().staggerIn(stagger, ch.slug, idx)) {
+                                            ChapterRow(ch, current = current, read = read) { onRead(novel.slug, ch.slug) }
+                                        }
+                                    }
+                                }
                             }
                             else -> {
                                 var rowBase = 0
@@ -859,6 +903,74 @@ private fun ArtGallery(arts: List<NovelArt>, onOpen: (NovelArt) -> Unit) {
                         .clip(RoundedCornerShape(12.dp))
                         .clickable { onOpen(art) },
                     contentDescription = art.title.takeIf { it.isNotBlank() }?.let { stringResource(R.string.novel_art_cd, it) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun VolumePicker(
+    volumes: List<NovelVolume>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+) {
+    val current = volumes.getOrNull(selectedIndex) ?: return
+    var open by remember { mutableStateOf(false) }
+    Box(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp)) {
+        OutlinedButton(
+            onClick = { open = true },
+            shape = RoundedCornerShape(14.dp),
+            contentPadding = PaddingValues(start = 14.dp, end = 10.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    current.name.ifBlank { "Volume ${selectedIndex + 1}" },
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    "${pluralStringResource(R.plurals.novel_chapters_count, current.chapters.size, current.chapters.size)} · " +
+                        "${selectedIndex + 1}/${volumes.size}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Icon(Icons.Rounded.ArrowDropDown, null)
+        }
+        DropdownMenu(
+            expanded = open,
+            onDismissRequest = { open = false },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ) {
+            volumes.forEachIndexed { i, vol ->
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            vol.name.ifBlank { "Volume ${i + 1}" },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            fontWeight = if (i == selectedIndex) FontWeight.Bold else FontWeight.Normal,
+                        )
+                    },
+                    trailingIcon = {
+                        if (i == selectedIndex) {
+                            Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary)
+                        } else {
+                            Text(
+                                vol.chapters.size.toString(),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    },
+                    onClick = {
+                        open = false
+                        onSelect(i)
+                    },
                 )
             }
         }
