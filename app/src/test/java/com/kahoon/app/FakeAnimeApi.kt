@@ -8,6 +8,7 @@ import com.kahoon.app.data.remote.GenreListData
 import com.kahoon.app.data.remote.HomeListData
 import com.kahoon.app.data.remote.MovieListData
 import com.kahoon.app.data.remote.StreamData
+import com.kahoon.app.data.remote.YearListData
 
 /** Serves fixtures and records which endpoints the repository called. */
 open class FakeAnimeApi : AnimeApiService {
@@ -20,6 +21,38 @@ open class FakeAnimeApi : AnimeApiService {
 
     override suspend fun exploreByType(type: String, page: Int, sort: String): ApiResponse<MovieListData> {
         calls += "exploreByType(type=$type, page=$page, sort=$sort)"
+        return ApiResponse(data = MovieListData(emptyList()))
+    }
+
+    override suspend fun exploreByStudio(studio: String, page: Int, sort: String): ApiResponse<MovieListData> {
+        calls += "exploreByStudio(studio=$studio, page=$page, sort=$sort)"
+        return ApiResponse(data = MovieListData(emptyList()))
+    }
+
+    override suspend fun exploreByYear(year: String, page: Int, sort: String): ApiResponse<MovieListData> {
+        calls += "exploreByYear(year=$year, page=$page, sort=$sort)"
+        return ApiResponse(data = MovieListData(emptyList()))
+    }
+
+    override suspend fun years(): ApiResponse<YearListData> = ApiResponse(data = YearListData(emptyList()))
+
+    override suspend fun homeHot(limit: Int): ApiResponse<MovieListData> {
+        calls += "homeHot($limit)"
+        return ApiResponse(data = MovieListData(emptyList()))
+    }
+
+    override suspend fun homePopular(limit: Int): ApiResponse<MovieListData> {
+        calls += "homePopular($limit)"
+        return ApiResponse(data = MovieListData(emptyList()))
+    }
+
+    override suspend fun homeNew(limit: Int): ApiResponse<MovieListData> {
+        calls += "homeNew($limit)"
+        return ApiResponse(data = MovieListData(emptyList()))
+    }
+
+    override suspend fun homeRandom(limit: Int): ApiResponse<MovieListData> {
+        calls += "homeRandom($limit)"
         return ApiResponse(data = MovieListData(emptyList()))
     }
 
