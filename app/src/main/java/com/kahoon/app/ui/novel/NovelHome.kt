@@ -85,11 +85,6 @@ data class NovelHomeState(
     /** Latest chapters from the merged index, one entry per novel. */
     val terbaru: List<NovelUpdate> by lazy { updates.distinctBy { it.novelSlug }.take(15) }
 
-    /** Same index, only LiteNovel entries: archtranslation dominates recency, so give them their own rail. */
-    val liteTerbaru: List<NovelUpdate> by lazy {
-        updates.filter { it.source == SOURCE_LITENOVEL }.distinctBy { it.novelSlug }.take(12)
-    }
-
     /** Updates in a window, deduped per novel with a new-chapter count. */
     private fun releasesWithin(days: Int): List<Pair<NovelUpdate, Int>> {
         val now = System.currentTimeMillis()
@@ -116,9 +111,9 @@ data class NovelHomeState(
     val rilisWindowDays: Int get() = rilisInfo.first
     val rilisTerbaru: List<Pair<NovelUpdate, Int>> get() = rilisInfo.second
 
-    /** LiteNovel has no views; bookmarkCount is its only popularity signal. */
-    val pilihanLite: List<Novel> by lazy {
-        catalog.filter { it.source == SOURCE_LITENOVEL }
+    /** Paling banyak di-bookmark lintas semua sumber; bookmarkCount satu-satunya sinyal yang dimiliki kedua sumber. */
+    val pilihanNovel: List<Novel> by lazy {
+        catalog.filter { it.bookmarkCount > 0 }
             .sortedWith(compareByDescending<Novel> { it.bookmarkCount }.thenByDescending { it.rating })
             .take(12)
     }
@@ -322,8 +317,8 @@ fun LazyListScope.novelHomeItems(
     val catalogBySlug = state.catalog.associateBy { it.slug }
     val koleksiBySlug = state.koleksi.associateBy { it.novelSlug }
     val terbaruBySlug = state.terbaru.associateBy { it.novelSlug }
-    val liteTerbaruBySlug = state.liteTerbaru.associateBy { it.novelSlug }
     val rilisBySlug = state.rilisTerbaru.associate { it.first.novelSlug to it }
+    val pilihanBySlug = state.pilihanNovel.associateBy { it.slug }
     if (state.error != null && state.catalog.isEmpty()) {
         item(key = "novelError") {
             Column(Modifier.padding(horizontal = 20.dp, vertical = 32.dp)) {
@@ -392,19 +387,30 @@ fun LazyListScope.novelHomeItems(
         }
     }
 
-    if (state.liteTerbaru.isNotEmpty()) {
-        item(key = "novelLiteTerbaru") {
-            NovelSection("Terbaru dari LiteNovel", "Sumber kedua katalog") {
-                PosterRow(
-                    state.liteTerbaru.mapNotNull { u -> catalogBySlug[u.novelSlug]?.toPosterAnime() },
-                    loading = false,
+    // Penerjemah Pilihan menyusul setelah repo men-generate translators.json (butuh ekstrak detail).
+    item(key = "novelRekomendasi") {
+        NovelSection("Rekomendasi", "Berdasarkan koleksi dan bacaanmu") {
+            PosterRow(
+                state.rekomendasi.map { it.toPosterAnime() },
+                state.loading,
+                onClick = { onNovelClick(novelSlugOf(it.id)) },
+                origin = "novel-foryou",
+                metaInCard = true,
+            )
+        }
+    }
+
+    if (state.pilihanNovel.isNotEmpty()) {
+        item(key = "novelPilihan") {
+            NovelSection("Pilihan Novel", "Paling banyak di-bookmark") {
+                StudioSpotlight(
+                    items = state.pilihanNovel.map { it.toPosterAnime() },
                     onClick = { onNovelClick(novelSlugOf(it.id)) },
-                    origin = "novel-lite-latest",
-                    badge = { "LiteNovel" },
-                    caption = { a ->
-                        liteTerbaruBySlug[novelSlugOf(a.id)]
-                            ?.let { listOf(it.chapterTitle, novelRelTime(it.releasedAtRaw)).filter { s -> s.isNotBlank() }.joinToString(" · ") }
+                    badge = { a ->
+                        pilihanBySlug[novelSlugOf(a.id)]
+                            ?.let { "${it.bookmarkCount} bookmark" } ?: ""
                     },
+                    actionLabel = "Baca",
                 )
             }
         }
@@ -430,35 +436,6 @@ fun LazyListScope.novelHomeItems(
                         rilisBySlug[novelSlugOf(a.id)]
                             ?.let { novelRelTime(it.first.releasedAtRaw) }
                     },
-                )
-            }
-        }
-    }
-
-    // Penerjemah Pilihan menyusul setelah repo men-generate translators.json (butuh ekstrak detail).
-    item(key = "novelRekomendasi") {
-        NovelSection("Rekomendasi", "Berdasarkan koleksi dan bacaanmu") {
-            PosterRow(
-                state.rekomendasi.map { it.toPosterAnime() },
-                state.loading,
-                onClick = { onNovelClick(novelSlugOf(it.id)) },
-                origin = "novel-foryou",
-                metaInCard = true,
-            )
-        }
-    }
-
-    if (state.pilihanLite.isNotEmpty()) {
-        item(key = "novelPilihanLite") {
-            NovelSection("Pilihan LiteNovel", "Terpopuler di LiteNovel · berdasarkan bookmark") {
-                StudioSpotlight(
-                    items = state.pilihanLite.map { it.toPosterAnime() },
-                    onClick = { onNovelClick(novelSlugOf(it.id)) },
-                    badge = { a ->
-                        state.pilihanLite.firstOrNull { it.slug == novelSlugOf(a.id) }
-                            ?.let { "${it.bookmarkCount} bookmark" } ?: ""
-                    },
-                    actionLabel = "Baca",
                 )
             }
         }
