@@ -7,8 +7,7 @@ import com.kahoon.app.data.manga.RawkumaSource
 import com.kahoon.app.data.manga.ShinigamiApi
 import com.kahoon.app.data.manga.ShinigamiSource
 import com.kahoon.app.data.manga.WebtoonSource
-import com.kahoon.app.data.manga.WT_REFERER
-import com.kahoon.app.data.manga.isWebtoonImage
+import com.kahoon.app.data.manga.mangaImageReferer
 import com.kahoon.app.data.manga.MangaDns
 import kotlinx.coroutines.flow.first
 import com.kahoon.app.data.backup.BackupWorker
@@ -155,15 +154,17 @@ class AppContainer(private val app: Application) {
         metaHttpClient.newBuilder()
             .addInterceptor { chain ->
                 val req = chain.request()
+                val host = req.url.host
+                val referer = mangaImageReferer(req.url.toString())
                 chain.proceed(
                     when {
-                        req.url.host == "api.shngm.io" -> req.newBuilder()
+                        host == "api.shinigami.io" || host == "api.shngm.io" -> req.newBuilder()
                             .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36")
                             .header("Accept", "application/json")
                             .build()
-                        // Webtoon's panel CDN rejects requests without its own Referer (HTTP 403).
-                        isWebtoonImage(req.url.toString()) -> req.newBuilder()
-                            .header("Referer", WT_REFERER)
+                        // Webtoon, MangaGoku and MangaPark image CDNs reject requests without their Referer (HTTP 403).
+                        referer != null -> req.newBuilder()
+                            .header("Referer", referer)
                             .build()
                         else -> req
                     },
@@ -171,13 +172,14 @@ class AppContainer(private val app: Application) {
             }
             .build()
     }
-    /** Coil's client: same as [httpClient] plus the Referer Webtoon's image CDN demands (else thumbnails and panels get HTTP 403). */
+    /** Coil's client: same as [httpClient] plus the Referer manga image CDNs demand (else thumbnails and panels get HTTP 403). */
     val imageHttpClient: OkHttpClient by lazy {
         httpClient.newBuilder()
             .addInterceptor { chain ->
                 val req = chain.request()
+                val referer = mangaImageReferer(req.url.toString())
                 chain.proceed(
-                    if (isWebtoonImage(req.url.toString())) req.newBuilder().header("Referer", WT_REFERER).build() else req,
+                    if (referer != null) req.newBuilder().header("Referer", referer).build() else req,
                 )
             }
             .build()

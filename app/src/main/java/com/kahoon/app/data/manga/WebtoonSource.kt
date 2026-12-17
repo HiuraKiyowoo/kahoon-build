@@ -149,12 +149,18 @@ fun parseWebtoonEpisodes(json: String, language: String): List<MangaChapter> {
 // Viewer HTML (panel images)
 // ---------------------------------------------------------------------------
 
-/** Panel URLs of a chapter, in reading order, without thumbnails and badges. */
+/** Panel URLs of a chapter, in reading order, without warning banners, thumbnails and badges. */
 fun parseWebtoonPages(html: String): List<String> {
     val start = html.indexOf("id=\"_imageList\"").takeIf { it >= 0 } ?: 0
-    return Regex("""data-url="([^"]+)"""").findAll(html, start)
+    // Episode recommendations below the reader also carry data-url thumbnails; stop at the viewer footer.
+    val end = listOf("viewer_ppl", "viewer_info_area", "bottomEpisodeList")
+        .map { html.indexOf(it, start) }
+        .filter { it > start }
+        .minOrNull() ?: html.length
+    return Regex("""data-url="([^"]+)"""").findAll(html.substring(start, end))
         .map { it.groupValues[1].replace("&amp;", "&") }
         .filter { "webtoon-phinf.pstatic.net" in it }
+        .filterNot { it.contains("warning", ignoreCase = true) }
         .distinct()
         .toList()
 }

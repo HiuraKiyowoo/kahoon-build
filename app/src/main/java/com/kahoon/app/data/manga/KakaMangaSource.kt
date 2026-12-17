@@ -18,10 +18,9 @@ fun isKakaMangaId(id: String): Boolean = id.startsWith(KK_PREFIX)
 
 class KakaMangaSource(private val client: OkHttpClient) {
     private val mirrors = listOf(
+        "https://www.mangagoku.com",
         "https://www.katamanga.com",
         "https://www.kakamanga.com",
-        "https://www.natomanga.com",
-        "https://www.nelomanga.com",
     )
     private val moshi = com.squareup.moshi.Moshi.Builder().build()
     private val mapAdapter = moshi.adapter(Map::class.java)
@@ -46,8 +45,9 @@ class KakaMangaSource(private val client: OkHttpClient) {
         val q = query.trim()
         if (q.isBlank()) return emptyList()
         val slugQ = q.lowercase(Locale.ENGLISH).replace(Regex("[^a-z0-9]+"), "_").trim('_')
-        val enc = URLEncoder.encode(q, "UTF-8")
+        val enc = URLEncoder.encode(q, "UTF-8").replace("+", "%20")
         val paths = listOf(
+            "/search?q=$enc",
             "/search/story/$slugQ",
             "/search/story/${q.lowercase(Locale.ENGLISH).replace(Regex("\\s+"), "_")}",
             "/search/story/${enc.replace("+", "_")}",
@@ -203,9 +203,24 @@ class KakaMangaSource(private val client: OkHttpClient) {
                 }
             }
         }
+        enrichCardCovers(html, base, out)
         val types = typesBySlug(html)
         return out.values.map { m ->
             types[m.id.removePrefix(KK_PREFIX).substringBefore('|')]?.let { m.copy(type = it) } ?: m
+        }
+    }
+
+    /** Modern Tailwind cards put the cover before the title link, with no wrapper class to scope on. */
+    private fun enrichCardCovers(html: String, base: String, items: LinkedHashMap<String, Manga>) {
+        val linkRe = Regex("""<a[^>]+href="[^"]*/manga/([^"/?#]+)"[^>]*>""")
+        for (m in linkRe.findAll(html)) {
+            val slug = m.groupValues[1]
+            val cur = items[slug] ?: continue
+            if (cur.coverUrl != null) continue
+            val before = html.substring((m.range.first - 1_600).coerceAtLeast(0), m.range.first)
+            val img = Regex("""<img[^>]+(?:src|data-src)="([^"]+)"""").findAll(before)
+                .lastOrNull()?.groupValues?.get(1)
+            if (!img.isNullOrBlank()) items[slug] = cur.copy(coverUrl = absUrl(img, base))
         }
     }
 
@@ -223,33 +238,52 @@ class KakaMangaSource(private val client: OkHttpClient) {
     }
 
     internal fun parseDetail(html: String, slug: String, base: String): Manga {
+        val book = bookJsonLd(html)
         val title = Regex("""<h1[^>]*>(.*?)</h1>""", RegexOption.DOT_MATCHES_ALL).find(html)?.groupValues?.getOrNull(1)?.let(::htmlText)?.trim()?.ifBlank { null }
             ?: Regex("""property="og:title"\s+content="([^"]+)"""").find(html)?.groupValues?.getOrNull(1)
                 ?.substringBefore(" |")?.substringBefore(" - Manga")?.let(::htmlText)?.trim()?.ifBlank { null }
+            ?: jsonText(book?.get("name"))?.let(::htmlText)?.trim()?.ifBlank { null }
             ?: slug.replace('-', ' ')
         val cover = Regex("""<div[^>]*class="[^"]*manga-info-pic[^"]*"[^>]*>.*?<img[^>]+(?:src|data-src)="([^"]+)"""", RegexOption.DOT_MATCHES_ALL).find(html)?.groupValues?.getOrNull(1)
             ?: Regex("""class="[^"]*info-image[^"]*"[^>]*>.*?<img[^>]+(?:src|data-src)="([^"]+)"""", RegexOption.DOT_MATCHES_ALL).find(html)?.groupValues?.getOrNull(1)
+            ?: imageUrl(book?.get("image"))
             ?: Regex("""property="og:image"\s+content="([^"]+)"""").find(html)?.groupValues?.getOrNull(1)
-        val desc = Regex("""<div[^>]*id="(?:noidungm|panel-story-info-description|contentBox)"[^>]*>(.*?)</div>""", RegexOption.DOT_MATCHES_ALL).find(html)?.groupValues?.getOrNull(1)?.let(::htmlText)?.trim().orEmpty()
+        val desc = jsonText(book?.get("description"))?.let(::htmlText)?.trim().orEmpty()
+            .ifBlank {
+                Regex("""<div[^>]*id="(?:noidungm|panel-story-info-description|contentBox)"[^>]*>(.*?)</div>""", RegexOption.DOT_MATCHES_ALL).find(html)?.groupValues?.getOrNull(1)?.let(::htmlText)?.trim().orEmpty()
+            }
             .ifBlank { Regex("""property="og:description"\s+content="([^"]+)"""").find(html)?.groupValues?.getOrNull(1)?.let(::htmlText)?.trim().orEmpty() }
-        val infoBlock = Regex("""<ul[^>]*class="[^"]*manga-info-text[^"]*"[^>]*>(.*?)</ul>""", RegexOption.DOT_MATCHES_ALL).find(html)?.value ?: html
-        val statusText = Regex("""Status\s*:?\s*</[^>]+>\s*([^<]+)""", RegexOption.IGNORE_CASE).find(infoBlock)?.groupValues?.getOrNull(1)?.trim()
-            ?: Regex("""Status\s*:?\s*([^<\n]+)""", RegexOption.IGNORE_CASE).find(infoBlock)?.groupValues?.getOrNull(1)?.trim().orEmpty()
+        // Legacy layout only: modern pages have no manga-info-text block, and running these regexes over the
+        // whole page would pick up metadata/JSON-LD instead of the info list.
+        val infoHtml = Regex("""<ul[^>]*class="[^"]*manga-info-text[^"]*"[^>]*>(.*?)</ul>""", RegexOption.DOT_MATCHES_ALL).find(html)?.groupValues?.getOrNull(1).orEmpty()
+        val statusText = Regex("""Status\s*:?\s*</[^>]+>\s*(?:<[^>]+>\s*)*([^<]+)""", RegexOption.IGNORE_CASE).find(html)?.groupValues?.getOrNull(1)?.trim()
+            ?: Regex("""Status\s*:?\s*([^<\n]+)""", RegexOption.IGNORE_CASE).find(infoHtml)?.groupValues?.getOrNull(1)?.trim().orEmpty()
         val status = when {
             statusText.contains("ongoing", true) -> MangaStatus.ONGOING
             statusText.contains("completed", true) -> MangaStatus.COMPLETED
             statusText.contains("hiatus", true) -> MangaStatus.HIATUS
             else -> MangaStatus.UNKNOWN
         }
-        val authors = Regex("""Author[^<]*</[^>]+>(.*?)</li>""", RegexOption.DOT_MATCHES_ALL).find(infoBlock)?.groupValues?.getOrNull(1)
-            ?.let { Regex("""<a[^>]*>(.*?)</a>""", RegexOption.DOT_MATCHES_ALL).findAll(it).map { m -> htmlText(m.groupValues[1]).trim() }.filter { it.isNotBlank() }.toList() }.orEmpty()
-        val genres = dedupeGenreNames(
-            Regex("""Genres?[^<]*</[^>]+>(.*?)</li>""", RegexOption.DOT_MATCHES_ALL).find(infoBlock)?.groupValues?.getOrNull(1)
+        val oldAuthors = if (infoHtml.isNotBlank()) {
+            Regex("""Author[^<]*</[^>]+>(.*?)</li>""", RegexOption.DOT_MATCHES_ALL).find(infoHtml)?.groupValues?.getOrNull(1)
                 ?.let { Regex("""<a[^>]*>(.*?)</a>""", RegexOption.DOT_MATCHES_ALL).findAll(it).map { m -> htmlText(m.groupValues[1]).trim() }.filter { it.isNotBlank() }.toList() }
-                .orEmpty(),
-        )
-        val alts = Regex("""Alternative[^<]*</[^>]+>\s*([^<]+)""", RegexOption.IGNORE_CASE).find(infoBlock)?.groupValues?.getOrNull(1)
-            ?.split(';', ',', '/')?.map { it.trim() }?.filter { it.isNotBlank() }.orEmpty()
+                .orEmpty()
+        } else emptyList()
+        val jsonAuthors = when (val raw = book?.get("author")) {
+            is List<*> -> raw.mapNotNull(::jsonText)
+            else -> listOfNotNull(jsonText(raw))
+        }
+        val oldGenres = if (infoHtml.isNotBlank()) {
+            Regex("""Genres?[^<]*</[^>]+>(.*?)</li>""", RegexOption.DOT_MATCHES_ALL).find(infoHtml)?.groupValues?.getOrNull(1)
+                ?.let { Regex("""<a[^>]*>(.*?)</a>""", RegexOption.DOT_MATCHES_ALL).findAll(it).map { m -> htmlText(m.groupValues[1]).trim() }.filter { it.isNotBlank() }.toList() }
+                .orEmpty()
+        } else emptyList()
+        val genres = dedupeGenreNames(oldGenres.ifEmpty { jsonStrings(book?.get("genre")) })
+        val oldAlts = if (infoHtml.isNotBlank()) {
+            Regex("""Alternative[^<]*</[^>]+>\s*([^<]+)""", RegexOption.IGNORE_CASE).find(infoHtml)?.groupValues?.getOrNull(1)
+                ?.split(';', ',', '/')?.map { it.trim() }?.filter { it.isNotBlank() }.orEmpty()
+        } else emptyList()
+        val alts = oldAlts.ifEmpty { jsonStrings(book?.get("alternateName")).filterNot { it.equals(title, ignoreCase = true) } }
         val type = Regex("""(?s)"genre"\s*:\s*\[(.*?)\]""").find(html)?.groupValues?.getOrNull(1)
             ?.let { Regex(""""(Manhwa|Manhua|Manga)"""", RegexOption.IGNORE_CASE).find(it)?.groupValues?.getOrNull(1) }
             ?: Regex("""(?s)>\s*(?:Type|Format)\s*<.{0,300}?>\s*(Manhwa|Manhua|Manga)\s*<""", RegexOption.IGNORE_CASE)
@@ -264,10 +298,46 @@ class KakaMangaSource(private val client: OkHttpClient) {
             tags = genres,
             status = status,
             year = null,
-            author = authors.joinToString().ifBlank { null },
+            author = oldAuthors.ifEmpty { jsonAuthors }.joinToString().ifBlank { null },
             altTitles = alts,
             type = normalizedType(type) ?: "Manga",
         )
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun bookJsonLd(html: String): Map<String, Any?>? {
+        val scripts = Regex("""(?s)<script type="application/ld\+json">(.*?)</script>""").findAll(html)
+        for (m in scripts) {
+            val parsed = runCatching { mapAdapter.fromJson(m.groupValues[1].trim()) as? Map<*, *> }.getOrNull() ?: continue
+            val root = parsed.entries.associate { it.key.toString() to it.value }
+            val types = when (val t = root["@type"]) {
+                is List<*> -> t.mapNotNull { it?.toString() }
+                is String -> listOf(t)
+                else -> emptyList()
+            }
+            if (types.any { it == "Book" || it == "ComicSeries" }) return root
+        }
+        return null
+    }
+
+    private fun jsonText(value: Any?): String? = when (value) {
+        is String -> value
+        is Map<*, *> -> (value["name"] ?: value["url"])?.toString()
+        is List<*> -> value.firstNotNullOfOrNull(::jsonText)
+        else -> null
+    }
+
+    private fun jsonStrings(value: Any?): List<String> = when (value) {
+        is String -> value.split(',')
+        is List<*> -> value.mapNotNull { if (it is String) it else null }
+        else -> emptyList()
+    }.map { it.trim() }.filter { it.isNotBlank() }
+
+    private fun imageUrl(value: Any?): String? = when (value) {
+        is String -> value
+        is Map<*, *> -> (value["url"] ?: value["contentUrl"])?.toString()
+        is List<*> -> value.firstNotNullOfOrNull(::imageUrl)
+        else -> null
     }
 
     @Suppress("UNCHECKED_CAST")

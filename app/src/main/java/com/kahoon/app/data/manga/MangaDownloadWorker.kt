@@ -29,7 +29,7 @@ class MangaDownloadWorker(context: Context, params: WorkerParameters) : Coroutin
             val urls = c.mangaRepository.pages(chapterId)
             dao.progress(chapterId, urls.size, 0, 0)
             val dir = chapterDir(c.mangaDownloads.root(), row.mangaId, chapterId)
-            val finished = downloadPages(urls, dir, c.httpClient, keepGoing = { dao.get(chapterId) != null }) { done, bytes ->
+            val finished = downloadPages(urls, dir, c.mangaHttpClient, keepGoing = { dao.get(chapterId) != null }) { done, bytes ->
                 dao.progress(chapterId, urls.size, done, bytes)
                 runCatching { setForeground(info(title, done, urls.size)) }
             }

@@ -153,8 +153,17 @@ fun parseKomikuChapters(html: String): List<MangaChapter> {
 /** Page images of a chapter, without Komiku's own promo banners. */
 fun parseKomikuPages(html: String): List<String> {
     val start = html.indexOf("id=\"Baca_Komik\"").takeIf { it >= 0 } ?: 0
-    return Regex("""<img[^>]+src="(https://img\.komiku[^"]+)"""").findAll(html, start)
-        .map { htmlLine(it.groupValues[1]) }
+    val end = listOf("<footer", "id=\"comment", "class=\"rekomendasi")
+        .map { html.indexOf(it, start) }
+        .filter { it > start }
+        .minOrNull() ?: html.length
+    return Regex("""<img[^>]+>""").findAll(html.substring(start, end))
+        .mapNotNull { tag ->
+            val value = tag.value
+            val src = Regex("""\sdata-src="([^"]+)"""").find(value)?.groupValues?.get(1)
+                ?: Regex("""\ssrc="([^"]+)"""").find(value)?.groupValues?.get(1)
+            src?.let(::htmlLine)?.takeIf { it.startsWith("http") }
+        }
         .filter { "/upload" in it }
         .distinct()
         .toList()

@@ -20,14 +20,29 @@ private val DOH_DOMAINS = listOf(
     "comix.ws",
     "shngm.io",
     "shngm.id",
+    "shinigami.io",
+    "shinigami.gg",
     "komiku.org",
     "komiku.to",
+    "mangaku.top",
     "rawkuma.net",
     "rawkuma.com",
+    "mangagoku.com",
+    "2xstorage.com",
+    "mangapark.cc",
+    "imgeu2.lol",
 )
 
 /** Manga hosts that Indonesian ISP DNS may block; they are resolved over HTTPS. */
 fun needsDoh(host: String): Boolean = DOH_DOMAINS.any { host == it || host.endsWith(".$it") }
+
+/** Hotlink-protected manga image hosts need the Referer of the site that served them. */
+fun mangaImageReferer(url: String): String? = when {
+    isWebtoonImage(url) -> WT_REFERER
+    url.contains("2xstorage.com") -> "https://www.mangagoku.com/"
+    url.contains("imgeu2.lol") -> "https://mangapark.cc/"
+    else -> null
+}
 
 /** IPv4/IPv6 addresses (A = 1, AAAA = 28) from a DNS-over-HTTPS JSON answer; CNAME hops are skipped. */
 fun dohAddresses(r: DohResponse): List<String> =

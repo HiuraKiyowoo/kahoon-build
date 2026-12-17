@@ -11,14 +11,21 @@ import retrofit2.http.GET
 import retrofit2.http.Path
 import retrofit2.http.Query
 
-// Shinigami (api.shngm.io): Indonesian scanlation catalogue with a plain JSON API. Ids get an "sh:" prefix in the app.
+// Shinigami (api.shinigami.io): Indonesian scanlation catalogue with a plain JSON API. Ids get an "sh:" prefix in the app.
 const val SH_PREFIX = "sh:"
 
 fun isShinigamiId(id: String): Boolean = id.startsWith(SH_PREFIX)
 private fun String.raw() = removePrefix(SH_PREFIX)
 
 @JsonClass(generateAdapter = true)
-data class ShMetaDto(@Json(name = "total_record") val totalRecord: Int = 0, @Json(name = "total_page") val totalPage: Int = 0)
+data class ShMetaDto(
+    @Json(name = "total_record") val totalRecord: Int = 0,
+    @Json(name = "total_page") val totalPage: Int = 0,
+    @Json(name = "has_next") val hasNext: Boolean = false,
+    @Json(name = "limit") val limit: Int = 0,
+    @Json(name = "offset") val offset: Int = 0,
+    @Json(name = "next_cursor") val nextCursor: String? = null,
+)
 
 @JsonClass(generateAdapter = true)
 data class ShListDto(@Json(name = "data") val data: List<ShMangaDto> = emptyList(), @Json(name = "meta") val meta: ShMetaDto = ShMetaDto())
@@ -89,6 +96,7 @@ fun ShMangaDto.toManga() = Manga(
     },
     year = releaseYear?.toIntOrNull(),
     author = taxonomy?.author.orEmpty().map { it.name }.filter { it.isNotBlank() }.joinToString(", ").ifBlank { null },
+    altTitles = alternatives().filterNot { it.equals(title.trim(), ignoreCase = true) },
     type = taxonomy?.format?.firstOrNull()?.name?.takeIf { it.isNotBlank() },
 )
 
@@ -118,13 +126,14 @@ fun sameTitle(title: String, shTitle: String, shAlternatives: List<String>): Boo
     return norm(shTitle) == want || (want.length >= 5 && shAlternatives.any { norm(it) == want })
 }
 
-fun ShMangaDto.alternatives(): List<String> = alternativeTitle.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }
+fun ShMangaDto.alternatives(): List<String> = alternativeTitle.orEmpty()
+    .split(',', '|').map { it.trim() }.filter { it.isNotEmpty() }
 
 interface ShinigamiApi {
     @GET("v1/manga/list")
     suspend fun list(
-        @Query("page") page: Int,
-        @Query("page_size") pageSize: Int,
+        @Query("offset") offset: Int,
+        @Query("limit") limit: Int,
         @Query("sort") sort: String?,
         @Query("q") query: String?,
         @Query("format") format: String? = null,
@@ -136,17 +145,15 @@ interface ShinigamiApi {
     @GET("v1/chapter/{id}/list")
     suspend fun chapters(
         @Path("id") id: String,
-        @Query("page") page: Int,
-        @Query("page_size") pageSize: Int,
-        @Query("sort_by") sortBy: String = "chapter_number",
-        @Query("sort_order") sortOrder: String = "asc",
+        @Query("limit") limit: Int = 100,
+        @Query("cursor") cursor: String? = null,
     ): ShChapterListDto
 
     @GET("v1/chapter/detail/{id}")
     suspend fun pages(@Path("id") chapterId: String): ShPagesDto
 
     companion object {
-        fun create(client: OkHttpClient, baseUrl: String = "https://api.shngm.io/"): ShinigamiApi = Retrofit.Builder()
+        fun create(client: OkHttpClient, baseUrl: String = "https://api.shinigami.io/"): ShinigamiApi = Retrofit.Builder()
             .baseUrl(baseUrl)
             .client(client)
             .addConverterFactory(MoshiConverterFactory.create())
@@ -158,19 +165,25 @@ interface ShinigamiApi {
 /** Shinigami calls for [MangaRepository]: browse, detail, chapters, pages, and finding a title there. */
 class ShinigamiSource(private val api: ShinigamiApi) {
     suspend fun browse(sort: String?, query: String?, page: Int = 1, format: String? = null): MangaPage {
-        val dto = api.list(page, PAGE_SIZE, sort, query?.trim()?.ifEmpty { null }, format)
-        return MangaPage(dto.data.map { it.toManga() }, dto.meta.totalRecord, (page - 1) * PAGE_SIZE)
+        val offset = (page.coerceAtLeast(1) - 1) * PAGE_SIZE
+        val dto = api.list(offset, PAGE_SIZE, sort, query?.trim()?.ifEmpty { null }, format)
+        // The current API reports has_next instead of a total; a sentinel keeps paged callers loading next page.
+        val total = if (dto.meta.hasNext) offset + dto.data.size + 1 else offset + dto.data.size
+        return MangaPage(dto.data.map { it.toManga() }, total, offset)
     }
 
     suspend fun detail(id: String): Manga? = api.detail(id.raw()).data?.toManga()
 
     suspend fun chapters(id: String): List<MangaChapter> {
         val all = ArrayList<MangaChapter>()
-        var page = 1
-        while (true) {
-            val dto = api.chapters(id.raw(), page, CHAPTER_PAGE)
+        var cursor: String? = null
+        var page = 0
+        while (page < MAX_CHAPTER_PAGES) {
+            val dto = api.chapters(id.raw(), CHAPTER_PAGE, cursor)
             all += dto.data.map { it.toChapter() }
-            if (dto.data.isEmpty() || page >= dto.meta.totalPage || page >= MAX_CHAPTER_PAGES) break
+            val next = dto.meta.nextCursor
+            if (dto.data.isEmpty() || next.isNullOrBlank() || next == cursor) break
+            cursor = next
             page++
         }
         return pickChapters(all, "id")
@@ -181,7 +194,7 @@ class ShinigamiSource(private val api: ShinigamiApi) {
     /** The Shinigami entry for a title (tries each name in order), or null. */
     suspend fun find(names: List<String>): Manga? {
         for (name in names.filter { it.isNotBlank() }.distinct().take(3)) {
-            val hit = runCatching { api.list(1, 10, null, name).data }.getOrNull()
+            val hit = runCatching { api.list(0, 10, null, name).data }.getOrNull()
                 ?.firstOrNull { sameTitle(name, it.title, it.alternatives()) }
             if (hit != null) return hit.toManga()
         }

@@ -51,9 +51,11 @@ class WebtoonTest {
 
     @Test fun pagesFromViewerHtml() {
         val pages = parseWebtoonPages(res("viewer.html"))
-        assertTrue(pages.size > 100)
+        // The fixture chapter has 28 panels; warning art and episode thumbnails are not pages.
+        assertEquals(28, pages.size)
         assertTrue(pages.first().contains("webtoon-phinf.pstatic.net/"))
-        assertTrue(pages.none { it.contains("webtoons-static.pstatic.net") })
+        assertTrue(pages.first().contains("Pasutri_Kentang_PROLOG_0001"))
+        assertTrue(pages.none { it.contains("webtoons-static.pstatic.net") || it.contains("6id_warning") })
     }
 
     @Test fun idHelpers() {
