@@ -26,14 +26,17 @@ import com.kahoon.app.ui.home.PopularChart
 import com.kahoon.app.ui.home.StudioSpotlight
 import com.kahoon.app.ui.home.TicketRow
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Feed state for the Novel category of Beranda (one Home, per-category sections). */
 data class NovelHomeState(
@@ -161,6 +164,16 @@ data class NovelHomeState(
         rilisTerbaru.associate { it.first.novelSlug to it }
     }
     val pilihanBySlug: Map<String, Novel> by lazy { pilihanNovel.associateBy { it.slug } }
+
+    /**
+     * Memaksa semua turunan dihitung sekarang. Dipanggil di [Dispatchers.Default] oleh ViewModel
+     * supaya sort/grup 264 novel + 313 update tidak jalan di main thread saat komposisi pertama.
+     */
+    fun warmUp(): NovelHomeState = also {
+        catalogBySlug; heroNovels; hot; terbaru; rilisTerbaru; rilisWindowDays
+        pilihanNovel; berjalan; populer; koleksi; updateCount; rekomendasi; continueItems
+        koleksiBySlug; terbaruBySlug; rilisBySlug; pilihanBySlug
+    }
 }
 
 class NovelHomeViewModel(
@@ -201,7 +214,10 @@ class NovelHomeViewModel(
             progress = loadBookmark.second.second,
             lastOpen = last,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NovelHomeState())
+    }
+        // Semua turunan berat (sort, grup, map) dihitung di Default, bukan di main thread.
+        .map { withContext(Dispatchers.Default) { it.warmUp() } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NovelHomeState())
 
     fun start() {
         if (!started) refresh()

@@ -57,14 +57,17 @@ import com.kahoon.app.ui.home.StudioSpotlight
 import com.kahoon.app.ui.home.TicketRow
 import com.kahoon.app.ui.home.heroBleedHeightDp
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Feed state for the Komik category of Beranda. */
 data class KomikHomeState(
@@ -112,6 +115,12 @@ data class KomikHomeState(
     val genreItemsById: Map<String, Manga> by lazy {
         pilihanGenre?.second?.associateBy { it.id } ?: emptyMap()
     }
+
+    /** Hitung semua turunan sekarang; dipanggil di [Dispatchers.Default] oleh ViewModel. */
+    fun warmUp(): KomikHomeState = also {
+        favoriteIds; koleksiUpdates; updateCount; rekomendasi; terpopuler; pilihanGenre
+        continueById; favoriteById; koleksiById; genreItemsById
+    }
 }
 
 class KomikHomeViewModel(private val repo: MangaRepository, private val library: MangaLibrary) : ViewModel() {
@@ -144,7 +153,9 @@ class KomikHomeViewModel(private val repo: MangaRepository, private val library:
             refreshing = s.refreshing,
             error = s.error,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), KomikHomeState())
+    }
+        .map { withContext(Dispatchers.Default) { it.warmUp() } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), KomikHomeState())
 
     /** Loads once, when the Komik category is first shown. */
     fun start() {
