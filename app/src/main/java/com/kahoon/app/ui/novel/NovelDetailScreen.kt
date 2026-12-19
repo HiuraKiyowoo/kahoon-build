@@ -3,7 +3,6 @@ package com.kahoon.app.ui.novel
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
@@ -42,6 +41,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.ArrowDropDown
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
@@ -57,6 +57,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -72,7 +73,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -111,7 +111,6 @@ import com.kahoon.app.data.novel.NovelRepository
 import com.kahoon.app.data.novel.NovelTranslator
 import com.kahoon.app.data.novel.NovelVolume
 import com.kahoon.app.data.novel.novelChapterPreview
-import com.kahoon.app.data.novel.novelPreviewIndices
 import com.kahoon.app.data.novel.novelChaptersBefore
 import com.kahoon.app.data.novel.novelReadSet
 import com.kahoon.app.ui.components.AddToListDialog
@@ -369,15 +368,13 @@ private fun NovelDetailScreen(
                                 .takeIf { it >= 0 }?.let { volumeKeys[it] }
                         }.orEmpty()
                     }
-                    // Volume yang sedang terbuka di accordion; "" = ikut volume progres, "-" = semua tertutup.
+                    // Volume yang dipilih lewat dropdown; "" = ikut volume progres, lalu volume pertama.
                     var pickedVolumeKey by rememberSaveable(book?.slug) { mutableStateOf("") }
-                    val activeVolumeKey = when {
-                        pickedVolumeKey == "-" -> ""
-                        pickedVolumeKey in volumeKeys -> pickedVolumeKey
-                        else -> progressVolumeKey.takeIf { it in volumeKeys }.orEmpty()
-                    }
-                    // Preview 5 volume/chapter dulu; sisanya lewat "Lihat semua" (atau long-press untuk tandai baca).
-                    var showAllVolumes by rememberSaveable(book?.slug) { mutableStateOf(false) }
+                    val activeVolumeKey = pickedVolumeKey.takeIf { it in volumeKeys }
+                        ?: progressVolumeKey.takeIf { it in volumeKeys }
+                        ?: volumeKeys.firstOrNull().orEmpty()
+                    val activeVolumeIndex = volumeKeys.indexOf(activeVolumeKey).coerceAtLeast(0)
+                    // Preview 5 chapter dulu; sisanya lewat "Lihat semua" (long-press = tandai baca).
                     var expandedChaptersKey by rememberSaveable(book?.slug) { mutableStateOf("") }
                     val readChapters = state.readChapters
                     val chaptersError = state.chaptersError
@@ -502,66 +499,43 @@ private fun NovelDetailScreen(
                                 MessageState(Icons.AutoMirrored.Rounded.MenuBook, stringResource(R.string.novel_chapters_empty))
                             }
                             orderedVolumes.size > 1 -> {
-                                // Accordion: preview 5 volume dulu; klik satu volume untuk melihat chapternya (juga preview 5).
-                                val progressVolumeIndex = volumeKeys.indexOf(progressVolumeKey)
-                                val shownVolumeIndices = if (showAllVolumes) orderedVolumes.indices.toList()
-                                    else novelPreviewIndices(orderedVolumes.size, progressVolumeIndex, PREVIEW_COUNT)
-                                shownVolumeIndices.forEach { vi ->
-                                    val vol = orderedVolumes[vi]
-                                    val key = volumeKeys[vi]
-                                    val open = key == activeVolumeKey
-                                    item(key = "vol-$vi-$key") {
-                                        VolumeAccordionRow(
-                                            volume = vol,
-                                            index = vi,
-                                            expanded = open,
-                                            onClick = {
-                                                pickedVolumeKey = if (open) "-" else key
-                                                if (expandedChaptersKey != key) expandedChaptersKey = ""
-                                            },
-                                        )
-                                    }
-                                    if (open) {
-                                        val allChaptersOpen = expandedChaptersKey == key
-                                        // Preview 5 chapter; kalau chapter yang terakhir dibaca ada di volume ini, jendelanya berakhir di situ.
-                                        val volumeCurrent = progressChapter?.slug?.takeIf { slug -> vol.chapters.any { it.slug == slug } }
-                                        val chapters = if (allChaptersOpen) vol.chapters else novelChapterPreview(vol.chapters, volumeCurrent, PREVIEW_COUNT)
-                                        itemsIndexed(chapters, key = { _, ch -> "ch-${ch.slug}" }) { i, ch ->
-                                            Box(Modifier.animateItem().staggerIn(stagger, ch.slug, i)) {
-                                                ChapterRow(
-                                                    ch = ch,
-                                                    current = progressChapter?.slug == ch.slug,
-                                                    read = ch.slug in readChapters,
-                                                    onRead = { onRead(novel.slug, ch.slug) },
-                                                    onSetRead = { onSetChapterRead(ch.slug, it) },
-                                                    onMarkBefore = { onMarkBefore(ch.slug) },
-                                                )
-                                            }
-                                        }
-                                        if (vol.chapters.size > PREVIEW_COUNT) {
-                                            item(key = "vol-more-$vi-$key") {
-                                                PreviewMoreButton(
-                                                    expanded = allChaptersOpen,
-                                                    total = vol.chapters.size,
-                                                    onToggle = { expandedChaptersKey = if (allChaptersOpen) "" else key },
-                                                )
-                                            }
-                                        }
-                                    }
+                                // Banyak volume: dropdown Volume 1 / Volume 2 / ... lalu chapter volume terpilih (preview 5).
+                                val vol = orderedVolumes.getOrNull(activeVolumeIndex)
+                                item(key = "volPicker") {
+                                    VolumePicker(
+                                        volumes = orderedVolumes,
+                                        selectedIndex = activeVolumeIndex,
+                                        onSelect = { i ->
+                                            pickedVolumeKey = volumeKeys.getOrNull(i).orEmpty()
+                                            expandedChaptersKey = ""
+                                        },
+                                    )
                                 }
-                                if (orderedVolumes.size > PREVIEW_COUNT) {
-                                    item(key = "vol-more-all") {
-                                        PreviewMoreButton(
-                                            expanded = showAllVolumes,
-                                            total = orderedVolumes.size,
-                                            volumes = true,
-                                            onToggle = {
-                                                showAllVolumes = !showAllVolumes
-                                                // Tutup daftar penuh: volume yang terbuka di luar preview ikut disembunyikan.
-                                                val visible = novelPreviewIndices(orderedVolumes.size, progressVolumeIndex, PREVIEW_COUNT).map { volumeKeys[it] }
-                                                if (!showAllVolumes && pickedVolumeKey !in visible) pickedVolumeKey = "-"
-                                            },
-                                        )
+                                if (vol != null) {
+                                    val volKey = volumeKeys.getOrNull(activeVolumeIndex).orEmpty()
+                                    val allChaptersOpen = expandedChaptersKey == volKey
+                                    val chapters = if (allChaptersOpen) vol.chapters
+                                        else novelChapterPreview(vol.chapters, PREVIEW_COUNT)
+                                    itemsIndexed(chapters, key = { _, ch -> "ch-${ch.slug}" }) { i, ch ->
+                                        Box(Modifier.animateItem().staggerIn(stagger, ch.slug, i)) {
+                                            ChapterRow(
+                                                ch = ch,
+                                                current = progressChapter?.slug == ch.slug,
+                                                read = ch.slug in readChapters,
+                                                onRead = { onRead(novel.slug, ch.slug) },
+                                                onSetRead = { onSetChapterRead(ch.slug, it) },
+                                                onMarkBefore = { onMarkBefore(ch.slug) },
+                                            )
+                                        }
+                                    }
+                                    if (vol.chapters.size > PREVIEW_COUNT) {
+                                        item(key = "ch-more-$volKey") {
+                                            PreviewMoreButton(
+                                                expanded = allChaptersOpen,
+                                                total = vol.chapters.size,
+                                                onToggle = { expandedChaptersKey = if (allChaptersOpen) "" else volKey },
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -573,7 +547,7 @@ private fun NovelDetailScreen(
                                     }
                                     val singleKey = volumeKeys.firstOrNull().orEmpty()
                                     val allChaptersOpen = expandedChaptersKey == singleKey
-                                    val chapters = if (allChaptersOpen) vol.chapters else novelChapterPreview(vol.chapters, progressChapter?.slug, PREVIEW_COUNT)
+                                    val chapters = if (allChaptersOpen) vol.chapters else novelChapterPreview(vol.chapters, PREVIEW_COUNT)
                                     itemsIndexed(chapters, key = { _, ch -> "ch-${ch.slug}" }) { i, ch ->
                                         Box(Modifier.animateItem().staggerIn(stagger, ch.slug, i)) {
                                             ChapterRow(
@@ -994,47 +968,72 @@ private fun ArtGallery(arts: List<NovelArt>, onOpen: (NovelArt) -> Unit) {
 
 private const val PREVIEW_COUNT = 5
 
-/** One collapsed volume in the accordion; tapping opens its chapters underneath. */
+/** Dropdown of volumes: Volume 1 / Volume 2 / ...; picking one swaps the chapter list below it. */
 @Composable
-private fun VolumeAccordionRow(
-    volume: NovelVolume,
-    index: Int,
-    expanded: Boolean,
-    onClick: () -> Unit,
+private fun VolumePicker(
+    volumes: List<NovelVolume>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
 ) {
-    val arrow by animateFloatAsState(if (expanded) 180f else 0f, label = "volumeArrow")
-    val colors = MaterialTheme.colorScheme
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 4.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (expanded) colors.primary.copy(alpha = 0.12f) else colors.surfaceContainerLow)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                volume.name.ifBlank { "Volume ${index + 1}" },
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = if (expanded) colors.primary else colors.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                pluralStringResource(R.plurals.novel_chapters_count, volume.chapters.size, volume.chapters.size),
-                style = MaterialTheme.typography.labelSmall,
-                color = colors.onSurfaceVariant,
-            )
+    val current = volumes.getOrNull(selectedIndex) ?: return
+    var open by remember { mutableStateOf(false) }
+    Box(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp)) {
+        OutlinedButton(
+            onClick = { open = true },
+            shape = RoundedCornerShape(14.dp),
+            contentPadding = PaddingValues(start = 14.dp, end = 10.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    current.name.ifBlank { "Volume ${selectedIndex + 1}" },
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    "${pluralStringResource(R.plurals.novel_chapters_count, current.chapters.size, current.chapters.size)} · " +
+                        "${selectedIndex + 1}/${volumes.size}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Icon(Icons.Rounded.ArrowDropDown, null)
         }
-        Icon(
-            Icons.Rounded.ArrowDropDown,
-            null,
-            Modifier.rotate(arrow),
-            tint = if (expanded) colors.primary else colors.onSurfaceVariant,
-        )
+        DropdownMenu(
+            expanded = open,
+            onDismissRequest = { open = false },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ) {
+            volumes.forEachIndexed { i, vol ->
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            vol.name.ifBlank { "Volume ${i + 1}" },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            fontWeight = if (i == selectedIndex) FontWeight.Bold else FontWeight.Normal,
+                        )
+                    },
+                    trailingIcon = {
+                        if (i == selectedIndex) {
+                            Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary)
+                        } else {
+                            Text(
+                                vol.chapters.size.toString(),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    },
+                    onClick = {
+                        open = false
+                        onSelect(i)
+                    },
+                )
+            }
+        }
     }
 }
 
@@ -1042,15 +1041,10 @@ private fun VolumeAccordionRow(
 private fun PreviewMoreButton(
     expanded: Boolean,
     total: Int,
-    volumes: Boolean = false,
     onToggle: () -> Unit,
 ) {
-    val label = when {
-        volumes && expanded -> stringResource(R.string.novel_volumes_show_less)
-        volumes -> stringResource(R.string.novel_volumes_show_all, total)
-        expanded -> stringResource(R.string.novel_chapters_show_less)
-        else -> stringResource(R.string.novel_chapters_show_all, total)
-    }
+    val label = if (expanded) stringResource(R.string.novel_chapters_show_less)
+        else stringResource(R.string.novel_chapters_show_all, total)
     Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
         TextButton(onClick = onToggle) { Text(label) }
     }

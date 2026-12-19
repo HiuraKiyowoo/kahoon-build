@@ -17,23 +17,6 @@ fun novelChaptersBefore(chapters: List<NovelChapterMeta>, targetSlug: String): L
     return if (index <= 0) emptyList() else chapters.subList(0, index).map { it.slug }
 }
 
-/**
- * Indices of the preview window: at most [limit] entries. When the last-opened entry sits past the
- * first [limit], the window ends on it so the reader can see where they left off; otherwise the first
- * [limit] entries are shown. A negative [currentIndex] (no progress) starts at the beginning.
- */
-fun novelPreviewIndices(size: Int, currentIndex: Int, limit: Int): List<Int> {
-    if (size <= limit || limit <= 0) return (0 until size).toList()
-    val start = if (currentIndex >= limit) currentIndex - limit + 1 else 0
-    return (start until (start + limit).coerceAtMost(size)).toList()
-}
-
-/** Preview slice of at most [limit] chapters, anchored on the last-opened chapter when it lies further down. */
-fun novelChapterPreview(
-    chapters: List<NovelChapterMeta>,
-    currentSlug: String?,
-    limit: Int,
-): List<NovelChapterMeta> {
-    val current = currentSlug?.let { slug -> chapters.indexOfFirst { it.slug == slug } } ?: -1
-    return novelPreviewIndices(chapters.size, current, limit).map { chapters[it] }
-}
+/** First [limit] chapters of a volume for the collapsed preview; [limit] <= 0 means no preview. */
+fun novelChapterPreview(chapters: List<NovelChapterMeta>, limit: Int): List<NovelChapterMeta> =
+    if (limit <= 0) emptyList() else chapters.take(limit)

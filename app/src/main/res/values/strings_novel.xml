@@ -34,8 +34,6 @@
     <string name="novel_status_dropped">Dihentikan</string>
     <string name="novel_status_new">Baru</string>
     <string name="novel_credit">Data &amp; gambar dari Archives Novel</string>
-    <string name="novel_volumes_show_all">Lihat semua volume (%1$d)</string>
-    <string name="novel_volumes_show_less">Tutup daftar volume</string>
     <string name="novel_chapters_show_all">Lihat semua chapter (%1$d)</string>
     <string name="novel_chapters_show_less">Tutup daftar chapter</string>
 </resources>
