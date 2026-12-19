@@ -146,6 +146,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.LocalIndication
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import com.kahoon.app.ui.motion.Motion
 import com.kahoon.app.ui.motion.sharedPosterKey
