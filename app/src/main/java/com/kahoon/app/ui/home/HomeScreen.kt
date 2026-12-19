@@ -38,6 +38,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
@@ -145,7 +146,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.LocalIndication
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import com.kahoon.app.ui.motion.Motion
 import com.kahoon.app.ui.motion.sharedPosterKey
@@ -259,9 +259,19 @@ fun HomeRoute(
             else -> "anime"
         }
         val cycleCategory = { vm.setHomeCategory(nextCategory) }
-        androidx.compose.animation.Crossfade(
+        // Fade through: layar lama keluar cepat, layar baru masuk dengan fade + scale kecil.
+        AnimatedContent(
             targetState = kategori,
-            animationSpec = androidx.compose.animation.core.tween(220),
+            modifier = Modifier.fillMaxSize(),
+            transitionSpec = {
+                (
+                    fadeIn(tween(210, delayMillis = 90, easing = Motion.EmphasizedDecelerate)) +
+                        scaleIn(
+                            tween(210, delayMillis = 90, easing = Motion.EmphasizedDecelerate),
+                            initialScale = 0.96f,
+                        )
+                    ).togetherWith(fadeOut(tween(90, easing = Motion.EmphasizedAccelerate)))
+            },
             label = "kategori",
         ) { k ->
         if (k == "novel") {
