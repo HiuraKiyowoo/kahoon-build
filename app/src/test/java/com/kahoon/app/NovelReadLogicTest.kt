@@ -1,7 +1,6 @@
 package com.kahoon.app
 
 import com.kahoon.app.data.novel.NovelChapterMeta
-import com.kahoon.app.data.novel.novelChapterPreview
 import com.kahoon.app.data.novel.novelChaptersBefore
 import com.kahoon.app.data.novel.novelReadSet
 import org.junit.Assert.assertEquals
@@ -28,16 +27,6 @@ class NovelReadLogicTest {
     @Test fun legacyProgressWithoutReadMapOnlyMarksLastOpenedChapter() {
         assertEquals(setOf("ch3"), novelReadSet(emptyMap(), "n", "ch3"))
         assertEquals(emptySet<String>(), novelReadSet(emptyMap(), "n", null))
-    }
-
-    @Test fun previewShowsOnlyTheFirstFiveChapters() {
-        val chapters = (1..12).map { ch("c$it") }
-        assertEquals(listOf("c1", "c2", "c3", "c4", "c5"), novelChapterPreview(chapters, 5).map { it.slug })
-    }
-
-    @Test fun previewReturnsEverythingWhenItFits() {
-        val chapters = (1..3).map { ch("c$it") }
-        assertEquals(chapters, novelChapterPreview(chapters, 5))
     }
 
     @Test fun markBeforeCoversOnlyEarlierChaptersInReadingOrder() {

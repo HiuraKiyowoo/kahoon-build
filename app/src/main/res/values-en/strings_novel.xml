@@ -35,6 +35,4 @@
     <string name="novel_status_dropped">Dropped</string>
     <string name="novel_status_new">New</string>
     <string name="novel_credit">Data &amp; images from Archives Novel</string>
-    <string name="novel_chapters_show_all">Show all chapters (%1$d)</string>
-    <string name="novel_chapters_show_less">Hide chapter list</string>
 </resources>

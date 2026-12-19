@@ -16,7 +16,3 @@ fun novelChaptersBefore(chapters: List<NovelChapterMeta>, targetSlug: String): L
     val index = chapters.indexOfFirst { it.slug == targetSlug }
     return if (index <= 0) emptyList() else chapters.subList(0, index).map { it.slug }
 }
-
-/** First [limit] chapters of a volume for the collapsed preview; [limit] <= 0 means no preview. */
-fun novelChapterPreview(chapters: List<NovelChapterMeta>, limit: Int): List<NovelChapterMeta> =
-    if (limit <= 0) emptyList() else chapters.take(limit)
