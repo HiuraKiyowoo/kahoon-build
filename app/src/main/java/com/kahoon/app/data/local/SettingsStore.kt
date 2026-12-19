@@ -124,6 +124,8 @@ internal object Keys {
     val novelBookmarks = stringPreferencesKey("novel_bookmarks")
     /** Progres baca novel sebagai objek JSON slug -> {c: chapterSlug, l: label, t: updatedAt}. */
     val novelProgress = stringPreferencesKey("novel_progress")
+    /** Chapter yang benar-benar dibaca per novel: JSON slug -> array chapterSlug. */
+    val novelRead = stringPreferencesKey("novel_read")
     val backupTreeUri = stringPreferencesKey("backup_tree_uri")
     val backupAuto = booleanPreferencesKey("backup_auto")
     val backupLastMs = longPreferencesKey("backup_last_ms")
@@ -322,9 +324,49 @@ class SettingsStore(private val context: Context) {
     suspend fun setNovelProgress(slug: String, chapterSlug: String, chapterLabel: String, updatedAt: Long) =
         context.dataStore.edit { prefs ->
             val obj = runCatching { JSONObject(prefs[Keys.novelProgress].orEmpty()) }.getOrDefault(JSONObject())
+            // Sebelum novel_read ada, chapter terakhir yang dibuka adalah satu-satunya bukti chapter pernah dibaca.
+            val previous = obj.optJSONObject(slug)?.optString("c").orEmpty()
             obj.put(slug, JSONObject().put("c", chapterSlug).put("l", chapterLabel).put("t", updatedAt))
             prefs[Keys.novelProgress] = obj.toString()
+            // Membuka chapter yang berhasil dimuat berarti chapter itu sudah dibaca; chapter yang dilewati tidak.
+            val read = parseNovelRead(prefs[Keys.novelRead].orEmpty()).toMutableMap()
+            val known = read[slug]
+            read[slug] = if (known == null) {
+                // Pertama kali novel_read ditulis: chapter terakhir yang pernah dibuka memang pernah dibaca.
+                setOfNotNull(chapterSlug.takeIf { it.isNotBlank() }, previous.takeIf { it.isNotBlank() })
+            } else {
+                known + listOfNotNull(chapterSlug.takeIf { it.isNotBlank() })
+            }
+            prefs[Keys.novelRead] = writeNovelRead(read)
         }
+
+    /** Chapter yang benar-benar dibaca per novel (slug -> chapter slug). */
+    val novelRead: Flow<Map<String, Set<String>>> = context.dataStore.data.map { prefs ->
+        parseNovelRead(prefs[Keys.novelRead].orEmpty())
+    }
+
+    suspend fun setNovelChapterRead(slug: String, chapterSlug: String, read: Boolean) =
+        context.dataStore.edit { prefs ->
+            val map = parseNovelRead(prefs[Keys.novelRead].orEmpty()).toMutableMap()
+            val current = map.seedNovelRead(prefs, slug).toMutableSet()
+            if (read) current.add(chapterSlug) else current.remove(chapterSlug)
+            map[slug] = current
+            prefs[Keys.novelRead] = writeNovelRead(map)
+        }
+
+    suspend fun setNovelChaptersRead(slug: String, chapterSlugs: Collection<String>) =
+        context.dataStore.edit { prefs ->
+            if (chapterSlugs.isEmpty()) return@edit
+            val map = parseNovelRead(prefs[Keys.novelRead].orEmpty()).toMutableMap()
+            map[slug] = map.seedNovelRead(prefs, slug) + chapterSlugs
+            prefs[Keys.novelRead] = writeNovelRead(map)
+        }
+
+    /** Sebelum ada entri, chapter yang tercatat di progres memang pernah dibuka dan ikut ditandai. */
+    private fun MutableMap<String, Set<String>>.seedNovelRead(prefs: Preferences, slug: String): Set<String> =
+        this[slug] ?: runCatching {
+            JSONObject(prefs[Keys.novelProgress].orEmpty()).optJSONObject(slug)?.optString("c").orEmpty()
+        }.getOrDefault("").takeIf { it.isNotBlank() }?.let { setOf(it) }.orEmpty()
     suspend fun setMatureContent(enabled: Boolean) = context.dataStore.edit { it[Keys.mangaMature] = enabled }
 
     /** Compat alias used by existing manga UI. */
@@ -404,6 +446,27 @@ class SettingsStore(private val context: Context) {
         context.dataStore.data.map { it[Keys.updateNotifiedTag] }.firstOrNull()
 
     suspend fun setUpdateNotifiedTag(tag: String) = context.dataStore.edit { it[Keys.updateNotifiedTag] = tag }
+}
+
+private fun parseNovelRead(raw: String): Map<String, Set<String>> = runCatching {
+    val obj = JSONObject(raw)
+    buildMap {
+        for (slug in obj.keys()) {
+            val arr = obj.optJSONArray(slug) ?: continue
+            put(slug, buildSet {
+                for (i in 0 until arr.length()) {
+                    val chapter = arr.optString(i)
+                    if (chapter.isNotBlank()) add(chapter)
+                }
+            })
+        }
+    }
+}.getOrDefault(emptyMap())
+
+private fun writeNovelRead(map: Map<String, Set<String>>): String {
+    val obj = JSONObject()
+    map.forEach { (slug, chapters) -> obj.put(slug, JSONArray(chapters.toList())) }
+    return obj.toString()
 }
 
 internal fun Preferences.toSettings(): AppSettings {

@@ -34,4 +34,8 @@
     <string name="novel_status_dropped">已弃坑</string>
     <string name="novel_status_new">新作</string>
     <string name="novel_credit">数据与图片来自 Archives Novel</string>
+    <string name="novel_volumes_show_all">查看全部卷 (%1$d)</string>
+    <string name="novel_volumes_show_less">收起卷列表</string>
+    <string name="novel_chapters_show_all">查看全部章节 (%1$d)</string>
+    <string name="novel_chapters_show_less">收起章节列表</string>
 </resources>

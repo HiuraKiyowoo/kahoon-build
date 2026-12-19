@@ -109,6 +109,8 @@ class BackupCodecTest {
         assertFalse(isBackedUpSetting("download_baseline_9"))
         assertFalse(isBackedUpSetting("backup_tree_uri"))
         assertFalse(isBackedUpSetting("bookmark_hint_shown"))
+        assertTrue(isBackedUpSetting("novel_read"))
+        assertTrue(isBackedUpSetting("novel_progress"))
     }
 
     @Test fun existingBackupIsOnlyOverwrittenAfterThisInstallAdoptedTheFolder() {
@@ -132,6 +134,8 @@ class BackupCodecTest {
         assertFalse(settingTypeAccepted("op_end_42", "string"))
         assertTrue(settingTypeAccepted("notify_ongoing_anime", "boolean"))
         assertFalse(settingTypeAccepted("notify_new_chapters", "int"))
+        assertTrue(settingTypeAccepted("novel_read", "string"))
+        assertFalse(settingTypeAccepted("novel_read", "int"))
         assertTrue(settingTypeAccepted("manga_auto_scroll", "boolean"))
         assertFalse(settingTypeAccepted("manga_auto_scroll", "int"))
         assertTrue(settingTypeAccepted("some_future_key", "string"))

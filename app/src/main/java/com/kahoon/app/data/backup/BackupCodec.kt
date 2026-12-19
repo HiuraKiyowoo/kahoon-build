@@ -93,6 +93,7 @@ private val SETTING_TYPES = mapOf(
     "notify_ongoing_anime" to "boolean", "notify_new_chapters" to "boolean",
     "jump_ahead_button" to "boolean", "age_confirmed" to "boolean", "background_audio" to "boolean", "manga_data_saver" to "boolean", "manga_mature" to "boolean", "manga_translate" to "boolean", "manga_auto_scroll" to "boolean", "manga_keep_screen_on" to "boolean",
     "preferred_quality" to "int", "double_tap_seek_seconds" to "int", "download_quality" to "int", "mobile_data_quality" to "int",
+    "novel_bookmarks" to "string", "novel_progress" to "string", "novel_read" to "string",
 )
 private val SUPPORTED_TYPES = setOf("string", "boolean", "int", "long", "double")
 

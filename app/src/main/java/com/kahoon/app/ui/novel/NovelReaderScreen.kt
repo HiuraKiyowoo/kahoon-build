@@ -102,6 +102,7 @@ class NovelReaderViewModel(
                 )
                 val label = chapterHeading(content.chapterNumber)
                     ?: content.title.ifBlank { chapterSlug }
+                // Opening a chapter counts as reading it; skipped chapters are not ticked.
                 settings.setNovelProgress(slug, chapterSlug, label, System.currentTimeMillis())
             } catch (e: CancellationException) {
                 throw e
