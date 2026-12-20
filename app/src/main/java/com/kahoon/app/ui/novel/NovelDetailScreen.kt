@@ -942,6 +942,18 @@ private fun VolumeAccordionRow(
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (volume.coverUrl.isNotBlank()) {
+            NetImage(
+                volume.coverUrl,
+                Modifier
+                    .width(38.dp)
+                    .height(54.dp)
+                    .clip(RoundedCornerShape(7.dp)),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+            )
+            Spacer(Modifier.width(12.dp))
+        }
         Column(Modifier.weight(1f)) {
             Text(
                 volume.name.ifBlank { "Volume ${index + 1}" },

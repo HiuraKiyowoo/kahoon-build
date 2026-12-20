@@ -156,7 +156,14 @@ class NovelRepository(
                         )
                     }
                 }
-                add(NovelVolume(id = v.optString("id"), name = v.optString("volumeName"), chapters = chs))
+                add(
+                    NovelVolume(
+                        id = v.optString("id"),
+                        name = v.optString("volumeName"),
+                        coverUrl = v.optString("coverUrl"),
+                        chapters = chs,
+                    ),
+                )
             }
         }
         val arts = buildList {

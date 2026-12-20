@@ -100,6 +100,8 @@ data class NovelChapterMeta(
 data class NovelVolume(
     val id: String = "",
     val name: String = "",
+    /** Cover art for this volume, when the API has one. Blank hides the thumbnail. */
+    val coverUrl: String = "",
     val chapters: List<NovelChapterMeta> = emptyList(),
 )
 
