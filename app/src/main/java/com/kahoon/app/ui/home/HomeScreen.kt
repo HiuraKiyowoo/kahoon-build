@@ -309,6 +309,8 @@ fun HomeRoute(
                 onSearch = onSearch,
                 onSettings = onSettings,
                 onLayar = { layarSumber = it },
+                categoryLabel = paket.name,
+                onCategoryClick = cycleCategory,
                 modifier = Modifier.fillMaxSize(),
             )
         } else HomeScreen(

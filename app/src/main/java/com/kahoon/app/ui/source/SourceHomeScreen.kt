@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -149,6 +150,44 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.pm.ActivityInfo
+import android.media.AudioManager
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.rounded.BrightnessMedium
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.LockOpen
+import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import com.kahoon.app.ui.components.Pill
+import com.kahoon.app.ui.components.TagChip
+import com.kahoon.app.ui.components.liquidGlass
+import com.kahoon.app.ui.theme.AnimeTheme
 
 /** Hasil pemutaran: URL langsung (ExoPlayer) dan/atau halaman web (cadangan). */
 internal data class Play(
@@ -190,6 +229,9 @@ fun SourceHomeScreen(
     onSettings: () -> Unit = {},
     /** "beranda" | "detail" | "putar" — dipakai induk untuk menyembunyikan switcher. */
     onLayar: (String) -> Unit = {},
+    /** Label kategori di kanan atas bar beranda (mis. "Hentai"); null menyembunyikan switch. */
+    categoryLabel: String? = null,
+    onCategoryClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val konteks = LocalContext.current
@@ -350,6 +392,7 @@ fun SourceHomeScreen(
                                     simpanScope.launch { library.saveProgress(a, e, pos, dur) }
                                 }
                             },
+                            onPindah = pindahEpisode,
                         )
                     }
                 }
@@ -452,37 +495,24 @@ fun SourceHomeScreen(
                                 .padding(horizontal = 20.dp, vertical = 12.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Text(
+                            Pill(
                                 "Jelajah",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .background(MaterialTheme.colorScheme.primary)
-                                    .clickable { jelajah = true }
-                                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                                modifier = Modifier.clickable { jelajah = true },
+                                container = MaterialTheme.colorScheme.primary,
+                                content = MaterialTheme.colorScheme.onPrimary,
                             )
-                            Text(
+                            Pill(
                                 "Genre",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                                    .clickable { jelajah = true }
-                                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                                modifier = Modifier.clickable { jelajah = true },
+                                container = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                content = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             if (notifikasi.isNotEmpty()) {
-                                Text(
+                                Pill(
                                     "Notifikasi ${notifikasi.size}",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(50))
-                                        .background(MaterialTheme.colorScheme.tertiaryContainer)
-                                        .clickable { dialogNotif = true }
-                                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                                    modifier = Modifier.clickable { dialogNotif = true },
+                                    container = MaterialTheme.colorScheme.tertiaryContainer,
+                                    content = MaterialTheme.colorScheme.onTertiaryContainer,
                                 )
                             }
                         }
@@ -578,7 +608,15 @@ fun SourceHomeScreen(
                     }
                 }
                 // Bar atas menumpuk di atas daftar; HeroPager sudah punya jarak untuk status bar + bar ini.
-                HomeTopBar(solid = padat, syncing = false, onSearch = onSearch, onSettings = onSettings)
+                HomeTopBar(
+                    solid = padat,
+                    syncing = false,
+                    onSearch = onSearch,
+                    onSettings = onSettings,
+                    overImage = true,
+                    categoryLabel = categoryLabel,
+                    onCategoryClick = onCategoryClick,
+                )
                 }
             }
         }
@@ -723,7 +761,6 @@ private fun SectionListScreen(
  * Detail bergaya layar Anime: backdrop 280dp, poster 116dp (2:3) menumpuk, judul headline,
  * satu baris meta, sinopsis, lalu daftar episode 124x70. Untuk judul tunggal dipakai satu tombol.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SourceDetailScreen(
     engine: SourceGateway,
@@ -742,8 +779,13 @@ fun SourceDetailScreen(
     var detail by remember(slug) { mutableStateOf<SourceDetail?>(null) }
     var loading by remember(slug) { mutableStateOf(true) }
     var error by remember(slug) { mutableStateOf<String?>(null) }
+    var ulang by remember(slug) { mutableIntStateOf(0) }
+    var cariBuka by remember(slug) { mutableStateOf(false) }
+    var cari by remember(slug) { mutableStateOf("") }
+    val listState = rememberLazyListState()
 
-    // Histori tonton dipakai untuk tombol "Lanjut ..." — persis perilaku layar Anime.
+    // Histori tonton dipakai untuk tombol "Lanjut ..." dan progress bar episode,
+    // persis perilaku layar Anime.
     val konteks = LocalContext.current
     val library = remember { (konteks.applicationContext as KahoonApp).container.libraryRepository }
     val koleksiRepo = remember { (konteks.applicationContext as KahoonApp).container.collectionListRepository }
@@ -755,21 +797,26 @@ fun SourceDetailScreen(
     var resumeId by remember(slug) { mutableStateOf<String?>(null) }
     var resumePosisi by remember(slug) { mutableStateOf(0L) }
     var resumeDurasi by remember(slug) { mutableStateOf(0L) }
+    var riwayat by remember(slug) { mutableStateOf<Map<String, WatchHistoryEntity>>(emptyMap()) }
     LaunchedEffect(slug, detail?.items?.size) {
         val items = detail?.items.orEmpty()
-        if (items.isEmpty()) return@LaunchedEffect
-        var terbaru: WatchHistoryEntity? = null
-        for (ep in items) {
-            val h = runCatching { library.historyEntry(ep.id.ifBlank { ep.slug }) }.getOrNull() ?: continue
-            if (terbaru == null || h.updatedAt > terbaru.updatedAt) terbaru = h
+        if (items.isEmpty()) {
+            riwayat = emptyMap()
+            return@LaunchedEffect
         }
-        val b = terbaru
-        resumeId = b?.episodeId
-        resumePosisi = b?.positionMs ?: 0L
-        resumeDurasi = b?.durationMs ?: 0L
+        val map = LinkedHashMap<String, WatchHistoryEntity>()
+        for (ep in items) {
+            val kunci = ep.id.ifBlank { ep.slug }
+            runCatching { library.historyEntry(kunci) }.getOrNull()?.let { map[kunci] = it }
+        }
+        riwayat = map
+        val terbaru = map.values.maxByOrNull { it.updatedAt }
+        resumeId = terbaru?.episodeId
+        resumePosisi = terbaru?.positionMs ?: 0L
+        resumeDurasi = terbaru?.durationMs ?: 0L
     }
 
-    LaunchedEffect(slug) {
+    LaunchedEffect(slug, ulang) {
         loading = true
         error = null
         runCatching { withContext(Dispatchers.IO) { engine.detail(slug) } }
@@ -779,7 +826,6 @@ fun SourceDetailScreen(
     }
 
     // Warna aksen dari poster, persis layar Anime: dipakai untuk wash header dan tombol utama.
-    // Tanpa ini halaman detail sumber terlihat "monokrom hardcore" dibanding detail Anime.
     val posterUrl = posterAwal.ifBlank { detail?.poster.orEmpty() }
     val tint by produceState<Color?>(null, posterUrl) {
         value = if (posterUrl.isBlank()) null else {
@@ -790,205 +836,200 @@ fun SourceDetailScreen(
         }
     }
     val headerTint by animateColorAsState(tint ?: Color.Transparent, label = "srcPosterTint")
+    val padat by remember {
+        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 520 }
+    }
 
-    val d = detail
-    Column(Modifier.fillMaxSize()) {
-        // Bar atas sama seperti layar Anime: merek + cari + setelan, dengan tombol kembali.
-        Row(
-            Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            TextButton(onClick = onBack) { Text("‹") }
-            Text(
-                "Kahoon",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f),
-            )
-            IconButton(onClick = onSearch) {
-                Icon(
-                    Icons.Rounded.Search,
-                    contentDescription = "Cari",
-                )
-            }
-            IconButton(onClick = onSettings) {
-                Icon(
-                    Icons.Rounded.Settings,
-                    contentDescription = "Setelan",
-                )
-            }
-        }
-    Box(Modifier.fillMaxSize()) {
-        when {
-            loading -> Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-                SkeletonBox(Modifier.fillMaxWidth().height(280.dp), RoundedCornerShape(12.dp))
-                Row(Modifier.padding(top = 12.dp)) {
-                    SkeletonBox(Modifier.width(116.dp).aspectRatio(2f / 3f))
-                    Spacer(Modifier.width(16.dp))
-                    Column(Modifier.weight(1f)) {
-                        SkeletonBox(Modifier.fillMaxWidth().height(24.dp))
-                        Spacer(Modifier.height(8.dp))
-                        SkeletonBox(Modifier.fillMaxWidth(0.6f).height(14.dp))
+    AnimeTheme(tint) {
+        Box(Modifier.fillMaxSize()) {
+            val d = detail
+            when {
+                loading -> Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 20.dp)) {
+                    SkeletonBox(Modifier.fillMaxWidth().height(280.dp), RoundedCornerShape(12.dp))
+                    Row(Modifier.padding(top = 12.dp)) {
+                        SkeletonBox(Modifier.width(116.dp).aspectRatio(2f / 3f))
+                        Spacer(Modifier.width(16.dp))
+                        Column(Modifier.weight(1f)) {
+                            SkeletonBox(Modifier.fillMaxWidth().height(24.dp))
+                            Spacer(Modifier.height(8.dp))
+                            SkeletonBox(Modifier.fillMaxWidth(0.6f).height(14.dp))
+                        }
+                    }
+                    repeat(4) {
+                        Row(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                            SkeletonBox(Modifier.width(124.dp).height(70.dp), RoundedCornerShape(10.dp))
+                            Spacer(Modifier.width(14.dp))
+                            SkeletonBox(Modifier.fillMaxWidth(0.5f).height(16.dp))
+                        }
                     }
                 }
-                repeat(4) {
-                    Row(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-                        SkeletonBox(Modifier.width(124.dp).height(70.dp), RoundedCornerShape(10.dp))
-                        Spacer(Modifier.width(14.dp))
-                        SkeletonBox(Modifier.fillMaxWidth(0.5f).height(16.dp))
-                    }
+
+                d == null -> Column(Modifier.fillMaxSize().statusBarsPadding().padding(20.dp)) {
+                    Text(error ?: "Data tidak tersedia", style = MaterialTheme.typography.bodyMedium)
+                    TextButton(onClick = { ulang++ }) { Text("Coba lagi") }
                 }
-            }
 
-            d == null -> Column(Modifier.fillMaxSize().padding(20.dp)) {
-                Text(error ?: "Data tidak tersedia", style = MaterialTheme.typography.bodyMedium)
-            }
-
-            else -> LazyColumn(
-                Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    bottom = androidx.compose.foundation.layout.WindowInsets.navigationBars
-                        .asPaddingValues().calculateBottomPadding() + 88.dp,
-                ),
-            ) {
-                item("kepala") { DetailHeader(d, posterAwal.ifBlank { d.poster }, (d.tags + tagKartu).distinct(), headerTint) }
-
-                // Tombol utama tepat di bawah header, mengikuti layar Anime: ikon putar,
-                // "Lanjut <episode>" kalau ada progres, plus sisa menit di baris kedua.
-                item("cta") {
-                    val posterCta = posterAwal.ifBlank { d.poster }
-                    val target = d.items.firstOrNull { it.id.ifBlank { it.slug } == resumeId } ?: d.items.first()
-                    val lanjut = resumeId != null && resumeDurasi > 0 && resumePosisi > 0
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                else -> {
+                    val episodeTampil = remember(d.items, cari) {
+                        if (cari.isBlank()) d.items
+                        else d.items.filter { it.label.contains(cari, true) }
+                    }
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            bottom = androidx.compose.foundation.layout.WindowInsets.navigationBars
+                                .asPaddingValues().calculateBottomPadding() + 88.dp,
+                        ),
                     ) {
-                        Button(
-                            onClick = { onPlay(target, d.title, posterCta) },
-                            shape = RoundedCornerShape(14.dp),
-                            contentPadding = PaddingValues(horizontal = 16.dp),
-                            colors = tint?.let { c ->
-                                val container = lighten(c.toArgb())
-                                ButtonDefaults.buttonColors(
-                                    containerColor = Color(container),
-                                    contentColor = Color(onColorFor(container)),
+                        item("kepala") { DetailHeader(d, posterAwal.ifBlank { d.poster }, (d.tags + tagKartu).distinct(), headerTint) }
+
+                        // Tombol utama tepat di bawah header, mengikuti layar Anime: ikon putar,
+                        // "Lanjut <episode>" kalau ada progres, plus sisa menit di baris kedua.
+                        item("cta") {
+                            val posterCta = posterAwal.ifBlank { d.poster }
+                            val target = d.items.firstOrNull { it.id.ifBlank { it.slug } == resumeId } ?: d.items.firstOrNull()
+                            val lanjut = resumeId != null && resumeDurasi > 0 && resumePosisi > 0
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                val bentukAksi = RoundedCornerShape(14.dp)
+                                val permukaanKaca = Modifier.liquidGlass(bentukAksi)
+                                val isiCta = tint ?: MaterialTheme.colorScheme.primary
+                                val permukaanCta = Modifier.liquidGlass(bentukAksi, tint = isiCta, tintStrength = 0.34f)
+                                val warnaChip = IconButtonDefaults.filledTonalIconButtonColors(
+                                    containerColor = Color.Transparent,
+                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
-                            } ?: ButtonDefaults.buttonColors(),
-                            modifier = Modifier.weight(1f).heightIn(min = 52.dp),
-                        ) {
-                            Icon(Icons.Rounded.PlayArrow, null)
-                            Spacer(Modifier.width(10.dp))
-                            Column {
-                                Text(
-                                    if (lanjut) "Lanjut ${target.label}" else "Putar ${target.label}",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                if (lanjut) {
-                                    remainingLabel(konteks.resources, resumePosisi, resumeDurasi)?.let { sisa ->
+                                Button(
+                                    onClick = { target?.let { onPlay(it, d.title, posterCta) } },
+                                    enabled = target != null,
+                                    shape = bentukAksi,
+                                    contentPadding = PaddingValues(horizontal = 16.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Color.Transparent,
+                                        contentColor = Color.White,
+                                        disabledContainerColor = Color.Transparent,
+                                        disabledContentColor = Color.White.copy(alpha = 0.6f),
+                                    ),
+                                    modifier = Modifier.weight(1f).heightIn(min = 52.dp).then(permukaanCta),
+                                ) {
+                                    Icon(Icons.Rounded.PlayArrow, null)
+                                    Spacer(Modifier.width(10.dp))
+                                    Column {
                                         Text(
-                                            sisa,
-                                            style = MaterialTheme.typography.labelSmall,
+                                            when {
+                                                lanjut -> "Lanjut ${target?.label.orEmpty()}"
+                                                target != null -> "Putar ${target.label}"
+                                                else -> "Belum ada episode"
+                                            },
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.ExtraBold,
                                             maxLines = 1,
-                                            modifier = Modifier.alpha(0.75f),
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        if (lanjut) {
+                                            remainingLabel(konteks.resources, resumePosisi, resumeDurasi)?.let { sisa ->
+                                                Text(
+                                                    sisa,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    maxLines = 1,
+                                                    modifier = Modifier.alpha(0.75f),
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                // Koleksi: sama seperti tombol "tambah ke daftar" di detail Anime.
+                                FilledTonalIconButton(
+                                    onClick = { dialogKoleksi = true },
+                                    modifier = Modifier.size(52.dp).then(permukaanKaca),
+                                    shape = bentukAksi,
+                                    colors = warnaChip,
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.PlaylistAdd,
+                                        contentDescription = "Tambah ke koleksi",
+                                        tint = if (keanggotaan.isNotEmpty()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+
+                        val genre = genreList(d, tagKartu)
+                        if (genre.isNotEmpty()) {
+                            item("genre") {
+                                LazyRow(
+                                    contentPadding = PaddingValues(horizontal = 20.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    items(genre) { g ->
+                                        Pill(
+                                            g,
+                                            container = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                            content = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
                                 }
                             }
                         }
-                        Spacer(Modifier.width(12.dp))
-                        // Koleksi: sama seperti tombol "tambah ke daftar" di detail Anime.
-                        FilledTonalIconButton(
-                            onClick = { dialogKoleksi = true },
-                            modifier = Modifier
-                                .size(52.dp)
-                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp)),
-                            shape = RoundedCornerShape(14.dp),
-                        ) {
-                            Icon(
-                                Icons.Rounded.PlaylistAdd,
-                                contentDescription = "Tambah ke koleksi",
-                                tint = if (keanggotaan.isNotEmpty()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+
+                        if (d.synopsis.isNotBlank()) {
+                            item("sinopsis") { SourceSynopsis(d.synopsis) }
+                        }
+
+                        // Panel info bergaya InfoGrid Anime: Surface tonal + baris label/nilai.
+                        item("info") { InfoGridSource(d) }
+
+                        if (d.related.isNotEmpty()) {
+                            item("terkait-judul") { SectionHeader(title = "Series terkait") }
+                            item("terkait-baris") {
+                                PosterRow(
+                                    items = d.related.map { it.asAnime() },
+                                    loading = false,
+                                    onClick = { a -> onOpen(a.id) },
+                                    origin = "src-" + pack.id + "-terkait",
+                                )
+                            }
+                        }
+
+                        item("epheader") {
+                            SourceEpisodeHeader(
+                                label = pack.itemLabel,
+                                jumlah = d.items.size,
+                                cariBuka = cariBuka,
+                                cari = cari,
+                                onCariBuka = { cariBuka = !cariBuka; if (!cariBuka) cari = "" },
+                                onCari = { cari = it },
                             )
                         }
-                    }
-                }
-
-                val genre = genreList(d, tagKartu)
-                if (genre.isNotEmpty()) {
-                    item("genre") {
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-                        ) {
-                            genre.forEach { g ->
+                        itemsIndexed(episodeTampil) { _, ep ->
+                            val kunci = ep.id.ifBlank { ep.slug }
+                            EpisodeRowSource(
+                                poster = posterAwal.ifBlank { d.poster },
+                                ep = ep,
+                                judulSeri = d.title,
+                                progress = riwayat[kunci],
+                                isResume = kunci == resumeId,
+                                onClick = { onPlay(ep, d.title, posterAwal.ifBlank { d.poster }) },
+                            )
+                        }
+                        if (episodeTampil.isEmpty()) {
+                            item("epkosong") {
                                 Text(
-                                    g,
-                                    style = MaterialTheme.typography.labelMedium,
+                                    if (cari.isBlank()) "Belum ada episode" else "Episode \"$cari\" tidak ditemukan",
+                                    style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(50))
-                                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                                    modifier = Modifier.padding(20.dp),
                                 )
                             }
                         }
                     }
-                }
-
-                if (d.synopsis.isNotBlank()) {
-                    item("sinopsis") {
-                        var buka by remember(d.slug) { mutableStateOf(false) }
-                        val panjang = d.synopsis.length > 180
-                        Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-                            Text(
-                                d.synopsis,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = if (buka || !panjang) Int.MAX_VALUE else 4,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            if (panjang) {
-                                Text(
-                                    if (buka) "Ringkas" else "Selengkapnya",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier
-                                        .padding(top = 4.dp)
-                                        .clickable { buka = !buka },
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Panel info bergaya InfoGrid Anime: Surface tonal + baris label/nilai.
-                item("info") { InfoGridSource(d) }
-
-                if (d.related.isNotEmpty()) {
-                    item("terkait-judul") { SectionHeader(title = "Series terkait") }
-                    item("terkait-baris") {
-                        PosterRow(
-                            items = d.related.map { it.asAnime() },
-                            loading = false,
-                            onClick = { a -> onOpen(a.id) },
-                            origin = "src-" + pack.id + "-terkait",
-                        )
-                    }
-                }
-
-                if (d.items.size > 1) {
-                    item("label") { SectionHeader(title = pack.itemLabel) }
-                    itemsIndexed(d.items) { i, ep ->
-                        EpisodeRowSource(posterAwal.ifBlank { d.poster }, ep, d.title) { onPlay(ep, d.title, posterAwal.ifBlank { d.poster }) }
-                    }
-                }
-                if (dialogKoleksi) {
-                    item("dialog-koleksi") {
+                    if (dialogKoleksi) {
                         AddToListDialog(
                             lists = daftarKoleksi,
                             checkedIds = keanggotaan,
@@ -1011,10 +1052,15 @@ fun SourceDetailScreen(
                         )
                     }
                 }
-
             }
+            SourceDetailTopBar(
+                solid = padat,
+                title = detail?.title.orEmpty(),
+                onBack = onBack,
+                onSearch = onSearch,
+                onSettings = onSettings,
+            )
         }
-    }
     }
 }
 
@@ -1182,7 +1228,8 @@ private fun DetailHeader(
                     .background(
                         Brush.verticalGradient(
                             0f to Color.Transparent,
-                            0.62f to tint.copy(alpha = 0.55f),
+                            0.44f to Color.Transparent,
+                            0.62f to tint.copy(alpha = 0.5f),
                             0.82f to bg,
                             1f to bg,
                         ),
@@ -1199,8 +1246,8 @@ private fun DetailHeader(
                     Modifier
                         .width(116.dp)
                         .aspectRatio(2f / 3f)
-                        .shadow(16.dp, RoundedCornerShape(8.dp))
-                        .clip(RoundedCornerShape(8.dp)),
+                        .shadow(24.dp, MaterialTheme.shapes.medium)
+                        .clip(MaterialTheme.shapes.medium),
                     d.title,
                     ContentScale.Crop,
                 )
@@ -1242,24 +1289,82 @@ private fun DetailHeader(
     }
 }
 
-/** Satu baris episode: thumbnail poster beranda (124x70) + judul + subjudul, seperti EpisodeRow Anime. */
+/** Satu baris episode: thumbnail poster beranda (124x70) + progress + judul, seperti EpisodeRow Anime. */
 @Composable
-private fun EpisodeRowSource(poster: String, ep: SourceEpisode, judulSeri: String, onClick: () -> Unit) {
+private fun EpisodeRowSource(
+    poster: String,
+    ep: SourceEpisode,
+    judulSeri: String,
+    progress: WatchHistoryEntity?,
+    isResume: Boolean,
+    onClick: () -> Unit,
+) {
+    val selesai = progress?.isFinished == true
     Row(
         Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
+            .background(if (isResume) MaterialTheme.colorScheme.surfaceContainerLow else Color.Transparent)
             .padding(horizontal = 20.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.width(124.dp).height(70.dp).clip(RoundedCornerShape(10.dp))) {
             if (poster.isNotBlank()) {
-                NetImage(poster, Modifier.fillMaxSize(), null, ContentScale.Crop)
+                NetImage(
+                    poster,
+                    Modifier.fillMaxSize().alpha(if (selesai) 0.4f else 1f),
+                    null,
+                    ContentScale.Crop,
+                )
+            }
+            // Thumbnail melebur ke kanan supaya tidak berakhir sebagai kotak keras.
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.horizontalGradient(
+                        0f to Color.Transparent,
+                        0.30f to Color.Transparent,
+                        0.72f to Color.Black.copy(alpha = 0.60f),
+                        1f to Color.Black.copy(alpha = 0.95f),
+                    ),
+                ),
+            )
+            if (selesai) {
+                Icon(
+                    Icons.Rounded.Check,
+                    "Sudah ditonton",
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.align(Alignment.Center).size(22.dp),
+                )
+            }
+            if (progress != null) {
+                LinearProgressIndicator(
+                    progress = { if (selesai) 1f else progress.progress },
+                    modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(3.dp),
+                    trackColor = Color.White.copy(alpha = 0.3f),
+                    drawStopIndicator = {},
+                    gapSize = 0.dp,
+                )
             }
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(ep.label, style = MaterialTheme.typography.titleSmall)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    ep.label,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = if (isResume) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (isResume) {
+                    Spacer(Modifier.width(6.dp))
+                    Pill(
+                        "Lanjut",
+                        container = MaterialTheme.colorScheme.primaryContainer,
+                        content = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
+            }
             if (judulSeri.isNotBlank()) {
                 Text(
                     judulSeri,
@@ -1269,7 +1374,20 @@ private fun EpisodeRowSource(poster: String, ep: SourceEpisode, judulSeri: Strin
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            if (progress != null && !selesai && progress.durationMs > 0) {
+                Text(
+                    "${waktu(progress.positionMs)} / ${waktu(progress.durationMs)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
+        Icon(
+            Icons.Rounded.PlayArrow,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 8.dp).size(22.dp),
+        )
     }
 }
 
@@ -1320,7 +1438,7 @@ private fun InfoGridSource(d: SourceDetail) {
     if (d.durationMin > 0) baris += "Durasi" to "${d.durationMin} mnt"
     d.tags.firstOrNull { it.equals("TV", true) || it.equals("JAV", true) }?.let { baris += "Tipe" to it }
     if (baris.isEmpty()) return
-    androidx.compose.material3.Surface(
+    Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = MaterialTheme.shapes.large,
         modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp).fillMaxWidth(),
@@ -1350,6 +1468,126 @@ private fun metaBaris(d: SourceDetail): String {
     d.chips.firstOrNull { it.label == "Episode" }?.let { bagian += "${it.value} episode" }
     d.chips.firstOrNull { it.label == "Rilis" }?.let { bagian += it.value }
     return bagian.filter { it.isNotBlank() }.joinToString(" · ")
+}
+
+/** Sinopsis dengan lipat/buka, sama seperti layar Anime. */
+@Composable
+private fun SourceSynopsis(text: String) {
+    var buka by rememberSaveable { mutableStateOf(false) }
+    Column(
+        Modifier
+            .padding(horizontal = 20.dp, vertical = 16.dp)
+            .animateContentSize(),
+    ) {
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = if (buka) Int.MAX_VALUE else 3,
+            overflow = TextOverflow.Ellipsis,
+        )
+        TextButton(onClick = { buka = !buka }, contentPadding = PaddingValues(0.dp)) {
+            Text(
+                if (buka) "Ringkas" else "Selengkapnya",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+    }
+}
+
+/** Judul daftar episode + pencarian, mengikuti EpisodeHeader layar Anime. */
+@Composable
+private fun SourceEpisodeHeader(
+    label: String,
+    jumlah: Int,
+    cariBuka: Boolean,
+    cari: String,
+    onCariBuka: () -> Unit,
+    onCari: (String) -> Unit,
+) {
+    Column(Modifier.padding(top = 24.dp)) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                label,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                "$jumlah",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(end = 4.dp),
+            )
+            IconButton(onClick = onCariBuka) {
+                Icon(
+                    if (cariBuka) Icons.Rounded.Close else Icons.Rounded.Search,
+                    contentDescription = if (cariBuka) "Tutup pencarian" else "Cari episode",
+                )
+            }
+        }
+        AnimatedVisibility(cariBuka) {
+            OutlinedTextField(
+                value = cari,
+                onValueChange = onCari,
+                placeholder = { Text("Cari episode") },
+                singleLine = true,
+                shape = RoundedCornerShape(50),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+/** Bar atas detail: transparan di atas poster, jadi strip tonal setelah konten tergeser. */
+@Composable
+private fun SourceDetailTopBar(
+    solid: Boolean,
+    title: String,
+    onBack: () -> Unit,
+    onSearch: () -> Unit,
+    onSettings: () -> Unit,
+) {
+    val warnaTombol = if (solid) {
+        IconButtonDefaults.iconButtonColors()
+    } else {
+        IconButtonDefaults.iconButtonColors(containerColor = Color.Black.copy(alpha = 0.4f), contentColor = Color.White)
+    }
+    Box(Modifier.fillMaxWidth()) {
+        if (solid) {
+            Box(Modifier.matchParentSize().background(MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)))
+        }
+        Row(
+            Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onBack, colors = warnaTombol) {
+                Icon(Icons.Rounded.ArrowBack, "Kembali")
+            }
+            AnimatedVisibility(solid, enter = fadeIn(), exit = fadeOut()) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(start = 8.dp, end = 16.dp),
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            IconButton(onClick = onSearch, colors = warnaTombol) {
+                Icon(Icons.Rounded.Search, "Cari")
+            }
+            IconButton(onClick = onSettings, colors = warnaTombol) {
+                Icon(Icons.Rounded.Settings, "Setelan")
+            }
+        }
+    }
 }
 
 private fun SourceItem.asAnime() = Anime(
@@ -1402,11 +1640,11 @@ internal fun SourcePlayer(
 }
 
 /**
- * Kontrol pemutar yang mengikuti `Controls()` layar Anime: scrim 4 lapis, bar atas 4dp,
- * transport tengah (mundur 10 s · lingkaran 64dp · maju 10 s) jarak 36dp, bawah slider + waktu
- * dengan padding 32/12. Auto-hide 3,5 s, ketuk untuk memunculkan lagi.
+ * Kontrol pemutar yang mengikuti `Controls()` layar Anime: scrim 4 lapis, bar atas, transport
+ * tengah (lingkaran 64dp), slider dengan buffer di bawah. Gestur: ketuk = kontrol, ketuk dua
+ * kali = ±10 dtk, tahan = 2x, geser vertikal = kecerahan/suara.
  */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun ExoPlayerBox(
     play: Play,
@@ -1416,19 +1654,29 @@ private fun ExoPlayerBox(
     onGagal: () -> Unit,
 ) {
     val ctx = LocalContext.current
-    var gagal by remember(play.url) { mutableStateOf(false) }
+    val view = LocalView.current
+    val activity = remember(ctx) { ctx.findActivity() }
+    val scope = rememberCoroutineScope()
+    var gagal by remember(play.url, play.episodeId) { mutableStateOf(false) }
     var tampil by remember { mutableStateOf(true) }
     var posisi by remember { mutableStateOf(0L) }
     var durasi by remember { mutableStateOf(0L) }
+    var buffered by remember { mutableStateOf(0L) }
     var sedangMain by remember { mutableStateOf(true) }
     var buffering by remember { mutableStateOf(true) }
     var seret by remember { mutableStateOf<Float?>(null) }
     // Pemilih kualitas: daftar server dari /playback; ganti varian tanpa menutup pemutar.
-    var varianAktif by remember(play.url) { mutableStateOf(play.varian.firstOrNull()) }
-    var menuKualitas by remember { mutableStateOf(false) }
-    var menuEpisode by remember { mutableStateOf(false) }
+    var varianAktif by remember(play.url, play.episodeId) { mutableStateOf(play.varian.firstOrNull()) }
+    var menuBawah by remember { mutableStateOf(false) }
+    var kecepatan by remember { mutableStateOf(1f) }
+    var penuh by remember { mutableStateOf(false) }
+    var terkunci by remember { mutableStateOf(false) }
+    var tampilBuka by remember { mutableStateOf(false) }
+    var seekFeedback by remember { mutableStateOf<Pair<Boolean, Int>?>(null) }
+    var gestureLevel by remember { mutableStateOf<Pair<ImageVector, Float>?>(null) }
+    var sentuh by remember { mutableIntStateOf(0) }
 
-    val player = remember(play.url) {
+    val player = remember(play.url, play.episodeId) {
         val ds = DefaultHttpDataSource.Factory()
             .setDefaultRequestProperties(play.headers)
             .setAllowCrossProtocolRedirects(true)
@@ -1436,15 +1684,20 @@ private fun ExoPlayerBox(
             .setMediaSourceFactory(DefaultMediaSourceFactory(ds))
             .build()
     }
-    LaunchedEffect(play.url, varianAktif?.url) {
+    // Posisi lanjut hanya dipakai sekali; ganti kualitas harus tetap di posisi sekarang.
+    var resumeDipakai by remember(play.url, play.episodeId) { mutableStateOf(false) }
+    LaunchedEffect(play.url, play.episodeId, varianAktif?.url) {
         val url = varianAktif?.url ?: play.url!!
+        val lanjut = if (resumeDipakai) player.currentPosition else play.lanjutMs
+        resumeDipakai = true
         player.setMediaItem(MediaItem.fromUri(url))
         player.prepare()
         // Lanjutkan dari posisi terakhir kalau ada (resume_ms dari /playback).
-        if (play.lanjutMs > 0) player.seekTo(play.lanjutMs)
+        if (lanjut > 0) player.seekTo(lanjut)
+        player.setPlaybackSpeed(kecepatan)
         player.playWhenReady = true
     }
-    DisposableEffect(Unit) {
+    DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
                 gagal = true
@@ -1452,6 +1705,11 @@ private fun ExoPlayerBox(
 
             override fun onPlaybackStateChanged(state: Int) {
                 buffering = state == Player.STATE_BUFFERING
+                if (state == Player.STATE_READY) gagal = false
+            }
+
+            override fun onIsPlayingChanged(playing: Boolean) {
+                sedangMain = playing
             }
         }
         player.addListener(listener)
@@ -1468,57 +1726,183 @@ private fun ExoPlayerBox(
         while (true) {
             posisi = player.currentPosition.coerceAtLeast(0L)
             durasi = player.duration.coerceAtLeast(0L)
+            buffered = player.bufferedPosition.coerceAtLeast(0L)
             sedangMain = player.isPlaying
             // Tiap ~5 detik, sama seperti pemutar Anime: cukup rapat untuk "Lanjut", cukup jarang
-            // untuk tidak menulis DB tiap 500 ms.
-            if (durasi > 0 && kotlin.math.abs(posisi - simpanTerakhir) >= 5_000L) {
+            // untuk tidak menulis DB tiap 250 ms.
+            if (durasi > 0 && abs(posisi - simpanTerakhir) >= 5_000L) {
                 simpanTerakhir = posisi
                 onProgress(posisi, durasi)
             }
-            delay(500)
+            delay(250)
         }
     }
-    LaunchedEffect(tampil) {
-        if (tampil) {
-            delay(3500)
+
+    fun ganggu() {
+        tampil = true
+        sentuh++
+    }
+
+    // Kontrol sembunyi sendiri saat video berjalan; tetap terbuka saat jeda atau buffering.
+    LaunchedEffect(tampil, sentuh, sedangMain) {
+        if (tampil && sedangMain) {
+            delay(3_500)
             tampil = false
         }
     }
+    LaunchedEffect(seekFeedback) {
+        val s = seekFeedback ?: return@LaunchedEffect
+        delay(700)
+        if (seekFeedback == s) seekFeedback = null
+    }
+    LaunchedEffect(gestureLevel) {
+        if (gestureLevel != null) {
+            delay(800)
+            gestureLevel = null
+        }
+    }
 
-    // Mode jendela (default) sama seperti pemutar Anime: video 16:9 di atas, info di bawah.
-    // Layar penuh hanya kalau tombolnya ditekan.
-    var penuh by remember { mutableStateOf(false) }
+    // Sistem bar disembunyikan selama pemutar terbuka, sama seperti layar Anime.
+    DisposableEffect(Unit) {
+        val window = activity?.window
+        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
+        controller?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller?.hide(WindowInsetsCompat.Type.systemBars())
+        view.keepScreenOn = true
+        onDispose {
+            controller?.show(WindowInsetsCompat.Type.systemBars())
+            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            view.keepScreenOn = false
+        }
+    }
+    fun aturPenuh(aktif: Boolean) {
+        penuh = aktif
+        activity?.requestedOrientation =
+            if (aktif) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    }
+    BackHandler {
+        when {
+            terkunci -> tampilBuka = true
+            penuh -> aturPenuh(false)
+            else -> onBack()
+        }
+    }
 
-    Column(Modifier.fillMaxSize().background(Color.Black)) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .then(if (penuh) Modifier.weight(1f) else Modifier.aspectRatio(16f / 9f)),
-        ) {
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
         AndroidView(
             factory = { v ->
                 PlayerView(v).apply {
                     this.player = player
                     useController = false
                     setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
+                    setShutterBackgroundColor(android.graphics.Color.BLACK)
                 }
             },
             modifier = Modifier.fillMaxSize(),
         )
+
+        // Lapisan gestur: ketuk = kontrol, ketuk dua kali = ±10 dtk, tahan = 2x,
+        // geser vertikal (layar penuh) = kecerahan di kiri, suara di kanan.
         Box(
             Modifier
                 .fillMaxSize()
-                .clickable(
-                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                    indication = null,
-                ) { tampil = !tampil },
+                .pointerInput(play.url) {
+                    detectTapGestures(
+                        onPress = {
+                            val boost = scope.launch {
+                                delay(viewConfiguration.longPressTimeoutMillis)
+                                player.setPlaybackSpeed(2f)
+                            }
+                            try {
+                                tryAwaitRelease()
+                            } finally {
+                                // Juga jalan saat gestur dibatalkan (rotasi), jadi 2x tidak pernah nyangkut.
+                                boost.cancel()
+                                player.setPlaybackSpeed(kecepatan)
+                            }
+                        },
+                        // Ditangani di onPress; deklarasi ini mencegah lepasnya dihitung sebagai ketuk.
+                        onLongPress = {},
+                        onTap = {
+                            tampil = !tampil
+                            sentuh++
+                        },
+                        onDoubleTap = { offset ->
+                            val maju = offset.x > size.width / 2
+                            player.seekTo((player.currentPosition + if (maju) 10_000 else -10_000).coerceAtLeast(0))
+                            val sebelumnya = seekFeedback
+                            val detik = if (sebelumnya != null && sebelumnya.first == maju) sebelumnya.second + 10 else 10
+                            seekFeedback = maju to detik
+                            ganggu()
+                        },
+                    )
+                }
+                .pointerInput(penuh, terkunci) {
+                    if (!penuh || terkunci) return@pointerInput
+                    val audio = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                    val maks = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).toFloat()
+                    var kiri = false
+                    var level = 0f
+                    detectVerticalDragGestures(
+                        onDragStart = { start ->
+                            kiri = start.x < size.width / 2
+                            level = if (kiri) {
+                                activity?.window?.attributes?.screenBrightness?.takeIf { it >= 0 } ?: 0.5f
+                            } else {
+                                audio.getStreamVolume(AudioManager.STREAM_MUSIC) / maks
+                            }
+                        },
+                        onDragEnd = { gestureLevel = null },
+                        onDragCancel = { gestureLevel = null },
+                        onVerticalDrag = { change, dy ->
+                            change.consume()
+                            level = (level - dy / (size.height * 0.8f)).coerceIn(0f, 1f)
+                            if (kiri) {
+                                activity?.window?.let { w ->
+                                    w.attributes = w.attributes.apply { screenBrightness = level.coerceAtLeast(0.01f) }
+                                }
+                                gestureLevel = Icons.Rounded.BrightnessMedium to level
+                            } else {
+                                audio.setStreamVolume(AudioManager.STREAM_MUSIC, (level * maks).toInt(), 0)
+                                gestureLevel = Icons.Rounded.VolumeUp to level
+                            }
+                        },
+                    )
+                },
         )
 
+        seekFeedback?.let { (maju, detik) ->
+            SeekBubbleSource(maju, detik, Modifier.align(if (maju) Alignment.CenterEnd else Alignment.CenterStart))
+        }
+        gestureLevel?.let { (ikon, level) ->
+            LevelIndikator(ikon, level, Modifier.align(Alignment.Center).padding(top = 84.dp))
+        }
         if (buffering && !gagal) {
             CircularProgressIndicator(Modifier.align(Alignment.Center), color = Color.White)
         }
 
-        if (tampil) {
+        if (terkunci) {
+            Box(
+                Modifier.fillMaxSize().pointerInput(Unit) {
+                    detectTapGestures(onTap = { tampilBuka = !tampilBuka })
+                },
+            ) {
+                if (tampilBuka) {
+                    Button(
+                        onClick = { terkunci = false; tampilBuka = false; ganggu() },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color.Black.copy(alpha = 0.6f),
+                            contentColor = Color.White,
+                        ),
+                        modifier = Modifier.align(Alignment.Center),
+                    ) {
+                        Icon(Icons.Rounded.LockOpen, null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Buka kunci")
+                    }
+                }
+            }
+        } else if (tampil) {
             // Scrim yang sama dengan pemutar Anime: gelap di atas dan bawah, tipis di tengah.
             Box(
                 Modifier.fillMaxSize().background(
@@ -1531,9 +1915,10 @@ private fun ExoPlayerBox(
                 ),
             )
 
-            // Bar atas mengikuti Controls() Anime: judul + baris episode/server + ikon kanan.
+            // Bar atas: kembali, judul + episode/server, kunci, layar penuh, setelan.
             Row(
-                Modifier.fillMaxWidth().align(Alignment.TopCenter).padding(horizontal = 4.dp, vertical = 4.dp),
+                Modifier.fillMaxWidth().align(Alignment.TopCenter).statusBarsPadding()
+                    .padding(horizontal = 4.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = onBack) {
@@ -1561,78 +1946,45 @@ private fun ExoPlayerBox(
                         )
                     }
                 }
-                IconButton(onClick = { penuh = !penuh }) {
+                IconButton(onClick = { terkunci = true; tampil = false }) {
+                    Icon(Icons.Rounded.Lock, "Kunci layar", tint = Color.White)
+                }
+                IconButton(onClick = { aturPenuh(!penuh) }) {
                     Icon(
                         if (penuh) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen,
                         if (penuh) "Keluar layar penuh" else "Layar penuh",
                         tint = Color.White,
                     )
                 }
-                if (play.daftarEp.isNotEmpty()) {
-                    Box {
-                        IconButton(onClick = { menuEpisode = true }) {
-                            Icon(Icons.Rounded.PlaylistPlay, "Daftar episode", tint = Color.White)
-                        }
-                        DropdownMenu(expanded = menuEpisode, onDismissRequest = { menuEpisode = false }) {
-                            play.daftarEp.forEach { (id, label) ->
-                                DropdownMenuItem(
-                                    text = { Text(if (id == play.episodeId) "▶ $label" else label) },
-                                    onClick = {
-                                        menuEpisode = false
-                                        if (id != play.episodeId) onPindah(id)
-                                    },
-                                )
-                            }
-                        }
-                    }
-                }
-                play.prevId?.let { id ->
-                    IconButton(onClick = { onPindah(id) }) {
-                        Icon(Icons.Rounded.SkipPrevious, "Episode sebelumnya", tint = Color.White)
-                    }
-                }
-                play.nextId?.let { id ->
-                    IconButton(onClick = { onPindah(id) }) {
-                        Icon(Icons.Rounded.SkipNext, "Episode berikutnya", tint = Color.White)
-                    }
-                }
-                var menuKecepatan by remember { mutableStateOf(false) }
-                Box {
-                    IconButton(onClick = { menuKecepatan = true }) {
-                        Icon(Icons.Rounded.Speed, "Kecepatan", tint = Color.White)
-                    }
-                    DropdownMenu(expanded = menuKecepatan, onDismissRequest = { menuKecepatan = false }) {
-                        listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f).forEach { k ->
-                            DropdownMenuItem(
-                                text = { Text(if (k == 1f) "Normal" else "${k}x") },
-                                onClick = { player.setPlaybackSpeed(k); menuKecepatan = false },
-                            )
-                        }
-                    }
+                IconButton(onClick = { menuBawah = true }) {
+                    Icon(Icons.Rounded.Settings, "Kualitas, kecepatan, episode", tint = Color.White)
                 }
             }
 
-            // Transport tengah: jarak 36dp, tombol utama lingkaran 64dp (sama seperti Anime).
+            // Transport tengah: sama seperti Anime, tombol utama lingkaran 64dp.
             Row(
                 Modifier.align(Alignment.Center),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(36.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (penuh) 36.dp else 16.dp),
             ) {
+                play.prevId?.let { id ->
+                    TransportButton(Icons.Rounded.SkipPrevious, "Episode sebelumnya") { onPindah(id); ganggu() }
+                }
                 TransportButton(Icons.Rounded.FastRewind, "Mundur 10 detik") {
                     player.seekTo((player.currentPosition - 10_000).coerceAtLeast(0))
-                    tampil = true
+                    ganggu()
                 }
                 Box(
                     Modifier
                         .size(64.dp)
-                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .clip(CircleShape)
                         .background(Color.White.copy(alpha = 0.18f))
                         .clickable {
                             if (player.isPlaying) player.pause() else {
                                 if (player.playbackState == Player.STATE_ENDED) player.seekTo(0)
                                 player.play()
                             }
-                            tampil = true
+                            ganggu()
                         },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -1645,75 +1997,78 @@ private fun ExoPlayerBox(
                 }
                 TransportButton(Icons.Rounded.FastForward, "Maju 10 detik") {
                     player.seekTo(player.currentPosition + 10_000)
-                    tampil = true
+                    ganggu()
+                }
+                play.nextId?.let { id ->
+                    TransportButton(Icons.Rounded.SkipNext, "Episode berikutnya") { onPindah(id); ganggu() }
                 }
             }
 
-            // Pemilih kualitas: sama seperti daftar '720p·Direkomendasikan / 480p / 1080p' di Anime.
-            if (play.varian.size > 1) {
-                Box(Modifier.align(Alignment.BottomEnd).padding(end = 32.dp, bottom = 44.dp)) {
+            // Bawah: waktu + chip kualitas/kecepatan, lalu buffer + slider.
+            Column(
+                Modifier.fillMaxWidth().align(Alignment.BottomCenter).navigationBarsPadding()
+                    .padding(horizontal = if (penuh) 32.dp else 12.dp, vertical = 12.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        varianAktif?.let { if (it.name.isNotBlank()) it.name else it.kind.uppercase() } ?: "Kualitas",
+                        "${waktu(seret?.let { (it * durasi).toLong() } ?: posisi)} / ${waktu(durasi)}",
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.weight(1f).padding(start = 4.dp),
+                    )
+                    if (play.varian.size > 1) {
+                        Text(
+                            varianAktif?.let { if (it.name.isNotBlank()) it.name else it.kind.uppercase() } ?: "Kualitas",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color.White,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(Color.White.copy(alpha = 0.18f))
+                                .clickable { menuBawah = true }
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Text(
+                        if (kecepatan == 1f) "1x" else "${kecepatan}x",
                         style = MaterialTheme.typography.labelMedium,
                         color = Color.White,
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
-                            .background(Color.White.copy(alpha = 0.22f))
-                            .clickable { menuKualitas = true }
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                            .background(Color.White.copy(alpha = 0.18f))
+                            .clickable { menuBawah = true }
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
                     )
-                    DropdownMenu(expanded = menuKualitas, onDismissRequest = { menuKualitas = false }) {
-                        play.varian.forEach { k ->
-                            DropdownMenuItem(
-                                text = { Text(k.name.ifBlank { k.kind.uppercase() } + if (k.id == varianAktif?.id) "  ✓" else "") },
-                                onClick = {
-                                    menuKualitas = false
-                                    varianAktif = k
-                                },
-                            )
-                        }
-                    }
                 }
-            }
-
-            // Chip kecil di atas slider: sumber/CDN yang sedang diputar (sama seperti label sumber Anime).
-            play.serverLabel.takeIf { it.isNotBlank() }?.let { srv ->
-                Text(
-                    srv,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color.White,
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(start = 32.dp, bottom = 44.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(Color.White.copy(alpha = 0.18f))
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
-                )
-            }
-
-            // Bawah: waktu + slider, padding 32/12 seperti versi layar penuh Anime.
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.BottomCenter)
-                    .padding(horizontal = 32.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(waktu(posisi), color = Color.White, style = MaterialTheme.typography.labelMedium)
-                Slider(
-                    value = seret ?: if (durasi > 0) (posisi.toFloat() / durasi).coerceIn(0f, 1f) else 0f,
-                    onValueChange = { frac ->
-                        seret = frac
-                        tampil = true
-                    },
-                    onValueChangeFinished = {
-                        val frac = seret
-                        if (frac != null && durasi > 0) player.seekTo((frac * durasi).toLong())
-                        seret = null
-                    },
-                    modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
-                )
-                Text(waktu(durasi), color = Color.White, style = MaterialTheme.typography.labelMedium)
+                Box(Modifier.fillMaxWidth().height(24.dp), contentAlignment = Alignment.Center) {
+                    LinearProgressIndicator(
+                        progress = { if (durasi > 0) (buffered.toFloat() / durasi).coerceIn(0f, 1f) else 0f },
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp).height(3.dp).clip(CircleShape),
+                        color = Color.White.copy(alpha = 0.35f),
+                        trackColor = Color.White.copy(alpha = 0.15f),
+                        drawStopIndicator = {},
+                        gapSize = 0.dp,
+                    )
+                    Slider(
+                        value = seret ?: if (durasi > 0) (posisi.toFloat() / durasi).coerceIn(0f, 1f) else 0f,
+                        onValueChange = { frac ->
+                            seret = frac
+                            ganggu()
+                        },
+                        onValueChangeFinished = {
+                            val frac = seret
+                            if (frac != null && durasi > 0) player.seekTo((frac * durasi).toLong())
+                            seret = null
+                            ganggu()
+                        },
+                        colors = SliderDefaults.colors(
+                            thumbColor = MaterialTheme.colorScheme.primary,
+                            activeTrackColor = MaterialTheme.colorScheme.primary,
+                            inactiveTrackColor = Color.Transparent,
+                        ),
+                        modifier = Modifier.fillMaxWidth().height(24.dp),
+                    )
+                }
             }
         }
 
@@ -1729,96 +2084,50 @@ private fun ExoPlayerBox(
                 }
             }
         }
-        }
+    }
 
-        // Panel di bawah video: judul, episode, kualitas, dan tetangga episode — seperti halaman
-        // pemutar Anime dalam mode potret.
-        if (!penuh) {
+    if (menuBawah) {
+        ModalBottomSheet(onDismissRequest = { menuBawah = false }) {
             Column(
-                Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(
-                    play.seriJudul.ifBlank { play.judul },
-                    style = MaterialTheme.typography.titleMedium,
-                    color = Color.White,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                val sub = listOfNotNull(
-                    play.episodeLabel.takeIf { it.isNotBlank() },
-                    play.serverLabel.takeIf { it.isNotBlank() },
-                ).joinToString(" • ")
-                if (sub.isNotBlank()) {
-                    Text(sub, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f))
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    play.prevId?.let { id ->
-                        Text(
-                            "‹ Sebelumnya",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = Color.White,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(Color.White.copy(alpha = 0.16f))
-                                .clickable { onPindah(id) }
-                                .padding(horizontal = 14.dp, vertical = 8.dp),
-                        )
-                    }
-                    play.nextId?.let { id ->
-                        Text(
-                            "Berikutnya ›",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = Color.White,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(Color.White.copy(alpha = 0.16f))
-                                .clickable { onPindah(id) }
-                                .padding(horizontal = 14.dp, vertical = 8.dp),
-                        )
-                    }
-                }
-
                 if (play.varian.size > 1) {
-                    Text("Kualitas", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.7f))
-                    androidx.compose.foundation.layout.FlowRow(
+                    Text("Kualitas", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         play.varian.forEach { k ->
-                            val aktif = k.id == varianAktif?.id
-                            Text(
-                                k.name.ifBlank { k.kind.uppercase() },
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (aktif) Color.Black else Color.White,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .background(if (aktif) Color.White else Color.White.copy(alpha = 0.16f))
-                                    .clickable { varianAktif = k }
-                                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                            )
+                            val label = k.name.ifBlank { k.kind.uppercase() }
+                            TagChip(label, onClick = { varianAktif = k }, selected = k.id == varianAktif?.id)
                         }
                     }
                 }
-
+                Text("Kecepatan", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f).forEach { k ->
+                        TagChip(
+                            if (k == 1f) "Normal" else "${k}x",
+                            onClick = { kecepatan = k; player.setPlaybackSpeed(k) },
+                            selected = kecepatan == k,
+                        )
+                    }
+                }
                 if (play.daftarEp.size > 1) {
-                    Text("Episode", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.7f))
-                    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Episode", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(play.daftarEp) { (id, label) ->
-                            val aktif = id == play.episodeId
-                            Text(
+                            TagChip(
                                 label,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (aktif) Color.Black else Color.White,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(if (aktif) Color.White else Color.White.copy(alpha = 0.16f))
-                                    .clickable { if (!aktif) onPindah(id) }
-                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                onClick = {
+                                    menuBawah = false
+                                    if (id != play.episodeId) onPindah(id)
+                                },
+                                selected = id == play.episodeId,
                             )
                         }
                     }
@@ -1830,12 +2139,61 @@ private fun ExoPlayerBox(
 
 @Composable
 private fun TransportButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     deskripsi: String,
     onClick: () -> Unit,
 ) {
     IconButton(onClick = onClick) {
         Icon(icon, deskripsi, tint = Color.White, modifier = Modifier.size(30.dp))
+    }
+}
+
+/** Gelembung feedback saat ketuk dua kali: +10 dtk / -10 dtk. */
+@Composable
+private fun SeekBubbleSource(forward: Boolean, seconds: Int, modifier: Modifier) {
+    Box(
+        modifier
+            .fillMaxHeight()
+            .fillMaxWidth(0.35f)
+            .clip(
+                if (forward) RoundedCornerShape(topStartPercent = 50, bottomStartPercent = 50)
+                else RoundedCornerShape(topEndPercent = 50, bottomEndPercent = 50),
+            )
+            .background(Color.White.copy(alpha = 0.12f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(if (forward) Icons.Rounded.FastForward else Icons.Rounded.FastRewind, null, tint = Color.White)
+            Text(
+                if (forward) "+${seconds} dtk" else "-${seconds} dtk",
+                color = Color.White,
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
+    }
+}
+
+/** Indikator kecerahan/suara saat menggeser vertikal. */
+@Composable
+private fun LevelIndikator(icon: ImageVector, level: Float, modifier: Modifier) {
+    Row(
+        modifier
+            .clip(RoundedCornerShape(50))
+            .background(Color.Black.copy(alpha = 0.6f))
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = Color.White, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Box(
+            Modifier.width(96.dp).height(4.dp).clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.25f)),
+        ) {
+            Box(
+                Modifier.fillMaxHeight().fillMaxWidth(level.coerceIn(0f, 1f))
+                    .background(Color.White),
+            )
+        }
     }
 }
 
@@ -1846,6 +2204,12 @@ private fun waktu(ms: Long): String {
     val menit = (total % 3600) / 60
     val detik = total % 60
     return if (jam > 0) "%d:%02d:%02d".format(jam, menit, detik) else "%02d:%02d".format(menit, detik)
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
 
 @SuppressLint("SetJavaScriptEnabled")
