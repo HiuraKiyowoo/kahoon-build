@@ -337,9 +337,9 @@ private fun SelectionPuck(
                         InnerShadow(radius = GlassSpec.PuckInnerShadowRadius * progress, alpha = progress)
                     },
                     onDrawSurface = {
-                        // The rest wash clears as the lens takes over; a hint of
-                        // shade keeps the glyph beneath readable through glass.
-                        drawRect(Color.White.copy(alpha = GlassSpec.PuckRestWash * (1f - progress)))
+                        // Active pill stays a touch darker at rest and under the
+                        // lens, so it reads clearly against the glass bar.
+                        drawRect(Color.Black.copy(alpha = GlassSpec.PuckRestShade * (1f - progress)))
                         drawRect(Color.Black.copy(alpha = GlassSpec.PuckPressedShade * progress))
                     },
                 ),

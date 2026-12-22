@@ -103,9 +103,9 @@ internal object GlassSpec {
     val PuckInnerShadowRadius = 8.dp
     const val PuckInnerShadowAlpha = 0.15f
 
-    /** Flat tint at rest, easing clear as the lens takes over. */
-    const val PuckRestWash = 0.10f
-    const val PuckPressedShade = 0.03f
+    /** Subtle dark tint at rest so the active pill reads darker than the bar. */
+    const val PuckRestShade = 0.14f
+    const val PuckPressedShade = 0.08f
 
     /**
      * Blur under the puck at rest. It fades to zero as the press lens grows,
