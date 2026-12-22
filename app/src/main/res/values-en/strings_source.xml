@@ -1,0 +1,10 @@
+<resources>
+    <string name="source_notif_title">Source notifications</string>
+    <string name="source_notif_badge">Notifications %1$d</string>
+    <string name="source_empty_home">Nothing to show from %1$s yet.</string>
+    <string name="source_error_home">Failed to load home</string>
+    <string name="source_explore_no_genres">This source has no genre list</string>
+    <string name="source_player_rejected">Source rejected the in-app player</string>
+    <string name="source_player_use_web">Use web player</string>
+    <string name="source_title_count">%1$d titles</string>
+</resources>

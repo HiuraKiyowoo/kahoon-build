@@ -1,0 +1,10 @@
+<resources>
+    <string name="source_notif_title">Notifikasi sumber</string>
+    <string name="source_notif_badge">Notifikasi %1$d</string>
+    <string name="source_empty_home">Belum ada yang bisa ditampilkan dari %1$s.</string>
+    <string name="source_error_home">Gagal memuat beranda</string>
+    <string name="source_explore_no_genres">Sumber ini tidak menyediakan daftar genre</string>
+    <string name="source_player_rejected">Pemutar aplikasi ditolak sumber</string>
+    <string name="source_player_use_web">Pakai pemutar web</string>
+    <string name="source_title_count">%1$d judul</string>
+</resources>

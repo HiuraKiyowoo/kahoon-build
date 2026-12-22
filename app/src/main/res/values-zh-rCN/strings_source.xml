@@ -1,0 +1,10 @@
+<resources>
+    <string name="source_notif_title">来源通知</string>
+    <string name="source_notif_badge">通知 %1$d</string>
+    <string name="source_empty_home">暂无可显示的 %1$s 内容。</string>
+    <string name="source_error_home">无法加载主页</string>
+    <string name="source_explore_no_genres">此来源没有类型列表</string>
+    <string name="source_player_rejected">来源拒绝了应用内播放器</string>
+    <string name="source_player_use_web">使用网页播放器</string>
+    <string name="source_title_count">%1$d 部</string>
+</resources>
