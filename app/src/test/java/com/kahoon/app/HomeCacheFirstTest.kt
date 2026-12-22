@@ -101,8 +101,10 @@ class HomeCacheFirstTest {
         val cache = FakeAnimeApi()
         HomeFeedLoader(AnimeRepository(net, cache), Day.MONDAY).fetch(cacheOnly = true)
         assertTrue(net.calls.isEmpty())
-        // popular + hot + every day's schedule + latest
-        assertEquals(2 + Day.entries.size + 1, cache.calls.size)
+        // explore + latest + homeHot + homeList (hot fallback) + 2 airing pages + schedule + studio
+        assertEquals(8, cache.calls.size)
+        listOf("explore(", "latestEpisodes(", "homeHot(", "homeList(", "exploreByYear(", "schedule(", "exploreByStudio(")
+            .forEach { endpoint -> assertTrue("missing $endpoint in ${cache.calls}", cache.calls.any { it.startsWith(endpoint) }) }
     }
 
     @Test fun reduce_networkLoadServedFromCacheStaysStale() {

@@ -33,4 +33,7 @@
     <string name="system_channel_app_updates_name">App updates</string>
     <string name="system_channel_app_updates_desc">Notifications when a new Kahoon version is available</string>
     <string name="system_app_update_title">Update %1$s is available</string>
+    <string name="system_channel_comeback_name">Comeback nudge</string>
+    <string name="system_channel_comeback_desc">Fun messages when you haven\'t opened Kahoon for a while</string>
+    <string name="system_comeback_title">Kahoon</string>
 </resources>

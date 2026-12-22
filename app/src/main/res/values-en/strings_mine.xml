@@ -121,6 +121,8 @@
     <string name="mine_notify_releases_desc">New episodes from every airing anime, not just favorites</string>
     <string name="mine_notify_app_updates">App update notifications</string>
     <string name="mine_notify_app_updates_desc">Notify when a new Kahoon version is available (checked on app open and periodically)</string>
+    <string name="mine_notify_comeback">Comeback nudge</string>
+    <string name="mine_notify_comeback_desc">Playful notification if you haven\'t opened Kahoon for a few days</string>
     <string name="mine_notify_blocked_title">Notifications blocked</string>
     <string name="mine_notify_blocked_desc">Android is blocking Kahoon notifications. Allow them so new episodes and chapters can be announced.</string>
     <string name="mine_notify_channel_blocked_title">Notification channels are off</string>

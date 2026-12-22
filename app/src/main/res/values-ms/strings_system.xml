@@ -31,4 +31,7 @@
     <string name="system_channel_app_updates_name">Kemas kini aplikasi</string>
     <string name="system_channel_app_updates_desc">Pemberitahuan apabila versi baharu Kahoon tersedia</string>
     <string name="system_app_update_title">Kemas kini %1$s tersedia</string>
+    <string name="system_channel_comeback_name">Pesan rindu</string>
+    <string name="system_channel_comeback_desc">Pesan lucu apabila anda lama tidak membuka Kahoon</string>
+    <string name="system_comeback_title">Kahoon</string>
 </resources>
