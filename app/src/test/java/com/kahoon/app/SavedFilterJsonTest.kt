@@ -4,7 +4,7 @@ import android.app.Application
 import com.kahoon.app.data.SortOrder
 import com.kahoon.app.ui.explore.ExploreFilters
 import com.kahoon.app.ui.explore.StatusFilter
-import com.kahoon.app.ui.explore.TypeFilter
+import com.kahoon.app.data.TypeFilter
 import com.kahoon.app.ui.explore.exploreFiltersFromJson
 import com.kahoon.app.ui.explore.toJson
 import org.junit.Assert.assertEquals

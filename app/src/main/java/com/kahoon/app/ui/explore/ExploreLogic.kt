@@ -2,6 +2,7 @@ package com.kahoon.app.ui.explore
 
 import com.kahoon.app.data.Anime
 import com.kahoon.app.data.SortOrder
+import com.kahoon.app.data.TypeFilter
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.random.Random

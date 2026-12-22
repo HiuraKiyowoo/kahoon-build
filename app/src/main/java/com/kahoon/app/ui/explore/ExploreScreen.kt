@@ -105,6 +105,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kahoon.app.data.SortOrder
+import com.kahoon.app.data.TypeFilter
 import com.kahoon.app.data.MATURE_ANIME_GENRES
 import com.kahoon.app.ui.components.ErrorState
 import com.kahoon.app.ui.components.LocalNavBarPadding

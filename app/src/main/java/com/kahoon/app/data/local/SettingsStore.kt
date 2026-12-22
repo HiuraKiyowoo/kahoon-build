@@ -15,7 +15,6 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.kahoon.app.data.OpMark
 import com.kahoon.app.data.novel.NovelProgress
-import com.kahoon.app.ui.library.FavoriteSort
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlinx.coroutines.flow.Flow

@@ -3,7 +3,7 @@ package com.kahoon.app.util
 import android.content.res.Resources
 import androidx.annotation.StringRes
 import com.kahoon.app.R
-import com.kahoon.app.ui.explore.TypeFilter
+import com.kahoon.app.data.TypeFilter
 import java.text.DateFormatSymbols
 import java.text.DecimalFormatSymbols
 import java.text.SimpleDateFormat

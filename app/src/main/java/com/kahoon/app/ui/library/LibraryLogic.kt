@@ -1,19 +1,13 @@
 package com.kahoon.app.ui.library
 
 import android.content.res.Resources
-import androidx.annotation.StringRes
 import com.kahoon.app.R
 import com.kahoon.app.data.DownloadItem
 import com.kahoon.app.data.DownloadState
 import com.kahoon.app.data.local.FavoriteEntity
+import com.kahoon.app.data.local.FavoriteSort
 import com.kahoon.app.data.local.WatchHistoryEntity
 import kotlin.math.floor
-
-enum class FavoriteSort(@StringRes val label: Int) {
-    ADDED(R.string.library_sort_added),
-    LAST_WATCHED(R.string.library_sort_last_watched),
-    TITLE(R.string.library_sort_title),
-}
 
 /** [lastWatched] maps animeId to its newest history timestamp; unwatched favourites go last, newest added first. */
 fun sortFavorites(favs: List<FavoriteEntity>, lastWatched: Map<String, Long>, sort: FavoriteSort): List<FavoriteEntity> = when (sort) {

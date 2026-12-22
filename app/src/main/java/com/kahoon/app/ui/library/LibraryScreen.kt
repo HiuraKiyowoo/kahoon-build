@@ -105,6 +105,7 @@ import com.kahoon.app.ui.motion.OpenAnime
 import com.kahoon.app.data.Anime
 import com.kahoon.app.util.formatBytes
 import com.kahoon.app.data.local.DownloadEntity
+import com.kahoon.app.data.local.FavoriteSort
 import com.kahoon.app.data.DownloadState
 import com.kahoon.app.data.DownloadRepository
 import com.kahoon.app.data.DownloadItem

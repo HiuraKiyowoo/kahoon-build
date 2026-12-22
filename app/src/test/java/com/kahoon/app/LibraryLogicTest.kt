@@ -5,7 +5,7 @@ import com.kahoon.app.data.DownloadState
 import com.kahoon.app.data.local.DownloadEntity
 import com.kahoon.app.data.local.FavoriteEntity
 import com.kahoon.app.data.local.WatchHistoryEntity
-import com.kahoon.app.ui.library.FavoriteSort
+import com.kahoon.app.data.local.FavoriteSort
 import com.kahoon.app.ui.library.newBadgeLabel
 import com.kahoon.app.ui.library.newEpisodeCount
 import com.kahoon.app.ui.library.sortFavorites

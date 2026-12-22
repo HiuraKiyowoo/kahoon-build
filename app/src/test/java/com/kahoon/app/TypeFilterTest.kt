@@ -1,7 +1,7 @@
 package com.kahoon.app
 
 import com.kahoon.app.ui.explore.ExploreFilters
-import com.kahoon.app.ui.explore.TypeFilter
+import com.kahoon.app.data.TypeFilter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
