@@ -38,8 +38,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -56,6 +58,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -66,6 +69,7 @@ import com.kahoon.app.KahoonApp
 import com.kahoon.app.R
 import com.kahoon.app.data.Anime
 import com.kahoon.app.data.Episode
+import com.kahoon.app.data.local.WatchHistoryEntity
 import com.kahoon.app.data.source.SourceEpisode
 import com.kahoon.app.data.source.SourceGateway
 import com.kahoon.app.data.source.SourceHome
@@ -78,14 +82,16 @@ import com.kahoon.app.ui.components.HeroCardShape
 import com.kahoon.app.ui.components.ListCardShape
 import com.kahoon.app.ui.components.LocalNavBarPadding
 import com.kahoon.app.ui.components.NetImage
-import com.kahoon.app.ui.components.Pill
 import com.kahoon.app.ui.components.PosterRow
 import com.kahoon.app.ui.components.SectionHeader
 import com.kahoon.app.ui.components.SkeletonBox
 import com.kahoon.app.ui.home.HeroPager
+import com.kahoon.app.ui.home.HomeQuickTile
 import com.kahoon.app.ui.home.HomeTopBar
+import com.kahoon.app.ui.home.heroBleedHeightDp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.material3.TextButton as M3TextButton
@@ -124,6 +130,13 @@ fun SourceHomeScreen(
     var jelajah by remember { mutableStateOf(false) }
     var notifikasi by remember { mutableStateOf<List<SourceNotice>>(emptyList()) }
     var dialogNotif by remember { mutableStateOf(false) }
+    var refreshing by remember { mutableStateOf(false) }
+    val perpustakaan = remember { (konteks.applicationContext as KahoonApp).container.libraryRepository }
+    val riwayat by remember(pack.id) {
+        perpustakaan.continueWatching(30).map { daftar ->
+            daftar.filter { it.animeId.startsWith("src:${pack.id}:") }
+        }
+    }.collectAsState(initial = emptyList())
     LaunchedEffect(pack.id) {
         notifikasi = withContext(Dispatchers.IO) { runCatching { engine.notifications() }.getOrDefault(emptyList()) }
     }
@@ -135,6 +148,16 @@ fun SourceHomeScreen(
             .onSuccess { home = it }
             .onFailure { error = it.message ?: konteks.getString(R.string.source_error_home) }
         loading = false
+    }
+    val muatUlang: () -> Unit = {
+        scope.launch {
+            refreshing = true
+            error = null
+            runCatching { withContext(Dispatchers.IO) { engine.home() } }
+                .onSuccess { home = it }
+                .onFailure { error = it.message ?: konteks.getString(R.string.source_error_home) }
+            refreshing = false
+        }
     }
 
     // Pemilih sumber: sembunyi saat menurun, muncul saat menaik, selalu muncul di posisi teratas.
@@ -161,12 +184,12 @@ fun SourceHomeScreen(
             .collect { (i, o) -> if (i == 0 && o <= 4) switch.visible = true }
     }
 
-    val putar: (SourceEpisode, String, String) -> Unit = { ep, judul, poster ->
+    val putar: (SourceEpisode, String, String, String) -> Unit = { ep, judul, poster, slugSeri ->
         val kunci = ep.id.ifBlank { ep.slug }
         scope.launch {
             val hasil =
                 withContext(Dispatchers.IO) {
-                    val seriId = "src:" + pack.id + ":" + (bukaSlug ?: "")
+                    val seriId = "src:" + pack.id + ":" + slugSeri
                     val pb = runCatching { engine.playback(kunci) }.getOrNull()
                     if (pb != null && pb.servers.isNotEmpty()) {
                         val utama = pb.servers.first()
@@ -228,6 +251,7 @@ fun SourceHomeScreen(
                 SourceEpisode(id = id, slug = id, label = label),
                 sekarang.seriJudul.ifBlank { sekarang.judul },
                 sekarang.poster,
+                sekarang.seriId.removePrefix("src:${pack.id}:"),
             )
         }
     }
@@ -338,7 +362,7 @@ fun SourceHomeScreen(
                             pack = pack,
                             slug = slug,
                             onBack = { bukaSlug = null },
-                            onPlay = { ep, judul, poster -> putar(ep, judul, poster) },
+                            onPlay = { ep, judul, poster -> putar(ep, judul, poster, bukaSlug.orEmpty()) },
                             onOpen = { bukaSlug = it },
                             onSearch = onSearch,
                             onSettings = onSettings,
@@ -373,160 +397,155 @@ fun SourceHomeScreen(
                             )
                         }
                         val res = LocalContext.current.resources
-                        LazyColumn(
-                            state = listState,
-                            modifier = Modifier.fillMaxSize().nestedScroll(nested),
-                            contentPadding = PaddingValues(bottom = 24.dp + LocalNavBarPadding.current),
+                        PullToRefreshBox(
+                            isRefreshing = refreshing,
+                            onRefresh = muatUlang,
+                            modifier = Modifier.fillMaxSize(),
                         ) {
-                            val isi = home
-                            if (isi != null && isi.hero.isNotEmpty()) {
+                            LazyColumn(
+                                state = listState,
+                                modifier = Modifier.fillMaxSize().nestedScroll(nested),
+                                contentPadding = PaddingValues(bottom = 24.dp + LocalNavBarPadding.current),
+                            ) {
+                                val isi = home
                                 item("hero") {
-                                    HeroPager(
-                                        items = isi.hero.map { it.asAnime() },
-                                        favoriteIds = emptySet(),
-                                        onToggleFavorite = {},
-                                        onOpen = { a -> bukaSlug = a.id },
-                                    )
-                                }
-                            } else if (!loading && isi != null) {
-                                // Hero kosong tetap menyisakan ruang untuk bar atas (sama seperti Anime).
-                                item("ruang-atas") {
-                                    Spacer(
-                                        Modifier
-                                            .windowInsetsTopHeight(androidx.compose.foundation.layout.WindowInsets.statusBars)
-                                            .height(72.dp),
-                                    )
-                                }
-                            }
-                            item("aksi-jelajah") {
-                                Row(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 20.dp, vertical = 12.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    Pill(
-                                        stringResource(R.string.common_tab_explore),
-                                        modifier = Modifier.clickable { jelajah = true },
-                                        container = MaterialTheme.colorScheme.primary,
-                                        content = MaterialTheme.colorScheme.onPrimary,
-                                    )
-                                    Pill(
-                                        stringResource(R.string.common_genre),
-                                        modifier = Modifier.clickable { jelajah = true },
-                                        container = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                        content = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                    if (notifikasi.isNotEmpty()) {
-                                        Pill(
-                                            stringResource(R.string.source_notif_badge, notifikasi.size),
-                                            modifier = Modifier.clickable { dialogNotif = true },
-                                            container = MaterialTheme.colorScheme.tertiaryContainer,
-                                            content = MaterialTheme.colorScheme.onTertiaryContainer,
-                                        )
-                                    }
-                                }
-                            }
-                            if (isi == null || (loading && isi.sections.isEmpty())) {
-                                // Skeleton seperti beranda Anime: hero + dua baris kartu.
-                                item("kerangka-hero") {
-                                    Column(
-                                        Modifier.padding(
-                                            top =
-                                                androidx.compose.foundation.layout.WindowInsets.statusBars
-                                                    .asPaddingValues()
-                                                    .calculateTopPadding() + 64.dp,
-                                            start = 20.dp,
-                                            end = 20.dp,
-                                        ),
-                                    ) {
-                                        SkeletonBox(
-                                            Modifier.fillMaxWidth().height(260.dp),
-                                            com.kahoon.app.ui.components.HeroCardShape,
-                                        )
-                                    }
-                                }
-                                repeat(2) { baris ->
-                                    item("kerangka-judul-$baris") {
-                                        Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
-                                            SkeletonBox(Modifier.fillMaxWidth(0.4f).height(18.dp))
+                                    val heroLoading = loading && isi == null
+                                    Crossfade(heroLoading, animationSpec = tween(220), label = "source-hero") { tampil ->
+                                        when {
+                                            tampil -> {
+                                                SkeletonBox(
+                                                    Modifier.fillMaxWidth().height(
+                                                        heroBleedHeightDp(
+                                                            LocalDensity.current.fontScale,
+                                                            LocalConfiguration.current.screenHeightDp,
+                                                        ).dp,
+                                                    ),
+                                                    shape = RoundedCornerShape(0.dp),
+                                                )
+                                            }
+
+                                            isi != null && isi.hero.isNotEmpty() -> {
+                                                HeroPager(
+                                                    items = isi.hero.map { it.asAnime() },
+                                                    favoriteIds = emptySet(),
+                                                    onToggleFavorite = {},
+                                                    onOpen = { a -> bukaSlug = a.id },
+                                                )
+                                            }
+
+                                            else -> {
+                                                Spacer(
+                                                    Modifier
+                                                        .windowInsetsTopHeight(WindowInsets.statusBars)
+                                                        .height(72.dp),
+                                                )
+                                            }
                                         }
                                     }
-                                    item("kerangka-baris-$baris") {
-                                        PosterRow(
-                                            items = emptyList(),
-                                            loading = true,
-                                            onClick = {},
-                                            origin = null,
-                                        )
-                                    }
                                 }
-                            }
-                            isi?.sections?.forEachIndexed { indeks, section ->
-                                // Ritme yang sama dengan Section() di beranda Anime:
-                                // 24dp dari section sebelumnya, header, 12dp, lalu baris kartu.
-                                val ket = section.items.associate { it.id.ifBlank { it.slug } to keterangan(res, it) }
-                                item("section-$indeks-${section.title}") {
-                                    Column(Modifier.padding(top = 24.dp)) {
-                                        SectionHeader(
-                                            title = section.title,
-                                            subtitle = jumlahKartu(res, section.items.size),
-                                            onSeeAll = { lihatSemua = section },
-                                        )
-                                        androidx.compose.foundation.layout
-                                            .Spacer(Modifier.height(12.dp))
-                                        val badge = section.items.associate { it.id.ifBlank { it.slug } to labelBadge(it) }
-                                        val baru =
-                                            section.items
-                                                .filter { it.tags.any { t -> t.equals("BARU", true) } }
-                                                .map { it.id.ifBlank { it.slug } }
-                                                .toSet()
-                                        PosterRow(
-                                            items = section.items.map { it.asAnime() },
-                                            loading = false,
-                                            onClick = { a -> bukaSlug = a.id },
-                                            caption = { a -> ket[a.id] },
-                                            badge = { a -> badge[a.id] },
-                                            isNew = { a -> a.id in baru },
-                                            origin = "src-" + pack.id + "-" + section.title,
-                                        )
-                                    }
-                                }
-                            }
-                            if (error != null) {
-                                item("galat") {
-                                    Column(
-                                        Modifier.fillMaxWidth().padding(20.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                    ) {
-                                        Text(error ?: "", style = MaterialTheme.typography.bodyMedium)
-                                        TextButton(onClick = {
-                                            error = null
-                                            loading = true
-                                            scope.launch {
-                                                runCatching { withContext(Dispatchers.IO) { engine.home() } }
-                                                    .onSuccess { home = it }
-                                                    .onFailure { error = it.message }
-                                                loading = false
-                                            }
-                                        }) { Text(stringResource(R.string.common_retry)) }
-                                    }
-                                }
-                            }
-                            if (!loading && error == null && isi?.sections.isNullOrEmpty()) {
-                                item("kosong") {
-                                    Text(
-                                        stringResource(R.string.source_empty_home, pack.name),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        modifier = Modifier.padding(20.dp),
+                                item("quick") {
+                                    val fallback =
+                                        isi?.hero?.firstOrNull() ?: isi
+                                            ?.sections
+                                            ?.firstOrNull()
+                                            ?.items
+                                            ?.firstOrNull()
+                                    SourceQuickRow(
+                                        lanjut = riwayat.firstOrNull(),
+                                        fallback = fallback,
+                                        notifikasi = notifikasi,
+                                        onLanjut = { h ->
+                                            val slug = h.animeId.removePrefix("src:${pack.id}:")
+                                            putar(
+                                                SourceEpisode(
+                                                    id = h.episodeId,
+                                                    slug = h.episodeId,
+                                                    label = h.episodeNumber.ifBlank { h.episodeTitle },
+                                                ),
+                                                h.animeTitle,
+                                                h.animePoster.ifBlank { h.animeCover },
+                                                slug,
+                                            )
+                                        },
+                                        onMulai = { item -> bukaSlug = item.id.ifBlank { item.slug } },
+                                        onNotif = { dialogNotif = true },
+                                        onJelajah = { jelajah = true },
                                     )
+                                }
+                                if (isi == null || (loading && isi.sections.isEmpty())) {
+                                    repeat(2) { baris ->
+                                        item("kerangka-judul-$baris") {
+                                            Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
+                                                SkeletonBox(Modifier.fillMaxWidth(0.4f).height(18.dp))
+                                            }
+                                        }
+                                        item("kerangka-baris-$baris") {
+                                            PosterRow(
+                                                items = emptyList(),
+                                                loading = true,
+                                                onClick = {},
+                                                origin = null,
+                                            )
+                                        }
+                                    }
+                                }
+                                isi?.sections?.forEachIndexed { indeks, section ->
+                                    // Ritme yang sama dengan Section() di beranda Anime:
+                                    // 24dp dari section sebelumnya, header, 12dp, lalu baris kartu.
+                                    val ket = section.items.associate { it.id.ifBlank { it.slug } to keterangan(res, it) }
+                                    item("section-$indeks-${section.title}") {
+                                        Column(Modifier.padding(top = 24.dp)) {
+                                            SectionHeader(
+                                                title = section.title,
+                                                subtitle = jumlahKartu(res, section.items.size),
+                                                onSeeAll = { lihatSemua = section },
+                                            )
+                                            androidx.compose.foundation.layout
+                                                .Spacer(Modifier.height(12.dp))
+                                            val badge = section.items.associate { it.id.ifBlank { it.slug } to labelBadge(it) }
+                                            val baru =
+                                                section.items
+                                                    .filter { it.tags.any { t -> t.equals("BARU", true) } }
+                                                    .map { it.id.ifBlank { it.slug } }
+                                                    .toSet()
+                                            PosterRow(
+                                                items = section.items.map { it.asAnime() },
+                                                loading = false,
+                                                onClick = { a -> bukaSlug = a.id },
+                                                caption = { a -> ket[a.id] },
+                                                badge = { a -> badge[a.id] },
+                                                isNew = { a -> a.id in baru },
+                                                origin = "src-" + pack.id + "-" + section.title,
+                                            )
+                                        }
+                                    }
+                                }
+                                if (error != null) {
+                                    item("galat") {
+                                        Column(
+                                            Modifier.fillMaxWidth().padding(20.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                        ) {
+                                            Text(error ?: "", style = MaterialTheme.typography.bodyMedium)
+                                            TextButton(onClick = muatUlang) { Text(stringResource(R.string.common_retry)) }
+                                        }
+                                    }
+                                }
+                                if (!loading && error == null && isi?.sections.isNullOrEmpty()) {
+                                    item("kosong") {
+                                        Text(
+                                            stringResource(R.string.source_empty_home, pack.name),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            modifier = Modifier.padding(20.dp),
+                                        )
+                                    }
                                 }
                             }
                         }
                         // Bar atas menumpuk di atas daftar; HeroPager sudah punya jarak untuk status bar + bar ini.
                         HomeTopBar(
                             solid = padat,
-                            syncing = false,
+                            syncing = refreshing,
                             onSearch = onSearch,
                             onSettings = onSettings,
                             overImage = true,
@@ -536,6 +555,66 @@ fun SourceHomeScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Suppress("FunctionNaming")
+@Composable
+private fun SourceQuickRow(
+    lanjut: WatchHistoryEntity?,
+    fallback: SourceItem?,
+    notifikasi: List<SourceNotice>,
+    onLanjut: (WatchHistoryEntity) -> Unit,
+    onMulai: (SourceItem) -> Unit,
+    onNotif: () -> Unit,
+    onJelajah: () -> Unit,
+) {
+    if (lanjut == null && fallback == null && notifikasi.isEmpty()) return
+    val labelLanjut =
+        if (lanjut != null) {
+            val episode = lanjut.episodeNumber.ifBlank { lanjut.episodeTitle }
+            stringResource(R.string.source_quick_continue, episode)
+        } else {
+            stringResource(R.string.source_quick_start)
+        }
+    val subLanjut =
+        if (lanjut != null) {
+            lanjut.episodeTitle.ifBlank { lanjut.episodeNumber }
+        } else {
+            fallback?.subtitle.orEmpty().ifBlank { fallback?.tags?.joinToString(" · ").orEmpty() }
+        }
+    Row(
+        Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        HomeQuickTile(
+            cover = lanjut?.let { it.animePoster.ifBlank { it.animeCover } } ?: fallback?.poster,
+            label = labelLanjut,
+            title = lanjut?.animeTitle ?: fallback?.title.orEmpty(),
+            sub = subLanjut,
+            onClick = { if (lanjut != null) onLanjut(lanjut) else fallback?.let(onMulai) },
+            modifier = Modifier.weight(1f),
+        )
+        val teratas = notifikasi.firstOrNull()
+        if (teratas != null) {
+            HomeQuickTile(
+                cover = null,
+                label = stringResource(R.string.source_quick_notice),
+                title = stringResource(R.string.source_notif_badge, notifikasi.size),
+                sub = teratas.title,
+                onClick = onNotif,
+                modifier = Modifier.weight(1f),
+            )
+        } else {
+            HomeQuickTile(
+                cover = fallback?.poster,
+                label = stringResource(R.string.source_quick_explore),
+                title = stringResource(R.string.source_quick_explore_sub),
+                sub = fallback?.title.orEmpty(),
+                onClick = onJelajah,
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }

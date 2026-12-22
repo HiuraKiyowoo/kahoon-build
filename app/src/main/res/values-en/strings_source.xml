@@ -7,4 +7,9 @@
     <string name="source_player_rejected">Source rejected the in-app player</string>
     <string name="source_player_use_web">Use web player</string>
     <string name="source_title_count">%1$d titles</string>
+    <string name="source_quick_continue">Continue · %1$s</string>
+    <string name="source_quick_start">Start</string>
+    <string name="source_quick_notice">Info</string>
+    <string name="source_quick_explore">Explore</string>
+    <string name="source_quick_explore_sub">Genres and catalog</string>
 </resources>

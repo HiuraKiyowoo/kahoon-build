@@ -51,6 +51,7 @@ import com.kahoon.app.ui.components.LocalNavBarPadding
 import com.kahoon.app.ui.components.PosterRow
 import com.kahoon.app.ui.components.SectionHeader
 import com.kahoon.app.ui.home.HeroPager
+import com.kahoon.app.ui.home.HomeQuickTile
 import com.kahoon.app.ui.home.HomeTopBar
 import com.kahoon.app.ui.home.PopularChart
 import com.kahoon.app.ui.home.StudioSpotlight
@@ -285,7 +286,7 @@ private fun KomikQuickRow(
         Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        QuickTile(
+        HomeQuickTile(
             cover = cont?.coverUrl ?: fallback?.coverUrl,
             label = if (cont != null) "LANJUT · ${cont.chapterLabel}" else "MULAI BACA",
             title = cont?.mangaTitle ?: fallback?.title.orEmpty(),
@@ -296,7 +297,7 @@ private fun KomikQuickRow(
             },
             modifier = Modifier.weight(1f),
         )
-        QuickTile(
+        HomeQuickTile(
             cover = update?.let { r -> state.favorites.firstOrNull { it.mangaId == r.mangaId }?.coverUrl }
                 ?: fallback?.coverUrl,
             label = "UPDATE KOLEKSI",
@@ -308,60 +309,6 @@ private fun KomikQuickRow(
             },
             modifier = Modifier.weight(1f),
         )
-    }
-}
-
-@Composable
-private fun QuickTile(
-    cover: String?,
-    label: String,
-    title: String,
-    sub: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Box(
-        modifier.height(76.dp).clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick),
-    ) {
-        if (!cover.isNullOrBlank()) {
-            AsyncImage(cover, null, Modifier.width(58.dp).height(76.dp), contentScale = ContentScale.Crop)
-            Box(
-                Modifier.width(74.dp).height(76.dp).background(
-                    Brush.horizontalGradient(
-                        listOf(Color.Transparent, MaterialTheme.colorScheme.surfaceContainer),
-                    ),
-                ),
-            )
-        }
-        Column(Modifier.padding(start = if (cover.isNullOrBlank()) 14.dp else 62.dp, end = 10.dp, top = 12.dp)) {
-            Text(
-                label,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 3.dp),
-            )
-            Text(
-                sub,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-        }
     }
 }
 

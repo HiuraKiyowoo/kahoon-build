@@ -7,4 +7,9 @@
     <string name="source_player_rejected">Pemain aplikasi ditolak oleh sumber</string>
     <string name="source_player_use_web">Guna pemain web</string>
     <string name="source_title_count">%1$d tajuk</string>
+    <string name="source_quick_continue">Sambung · %1$s</string>
+    <string name="source_quick_start">Mula</string>
+    <string name="source_quick_notice">Info</string>
+    <string name="source_quick_explore">Jelajah</string>
+    <string name="source_quick_explore_sub">Genre dan katalog</string>
 </resources>
