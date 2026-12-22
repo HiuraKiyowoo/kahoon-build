@@ -3,6 +3,35 @@ plugins {
   alias(libs.plugins.kotlin.compose)
   alias(libs.plugins.ksp)
   alias(libs.plugins.androidx.baselineprofile)
+  alias(libs.plugins.detekt)
+  alias(libs.plugins.ktlint)
+}
+
+// Static analysis gate. Legacy violations live in the committed baselines; only new code must be clean.
+detekt {
+  buildUponDefaultConfig = true
+  config.setFrom(files("$rootDir/config/detekt/detekt.yml"))
+  baseline = file("$rootDir/config/detekt/baseline.xml")
+  source.setFrom(files("src/main/java", "src/test/java", "src/androidTest/java"))
+  parallel = true
+}
+
+tasks.withType<io.gitlab.arturbosch.detekt.Detekt>().configureEach {
+  jvmTarget = "17"
+  reports {
+    html.required.set(true)
+    xml.required.set(true)
+    txt.required.set(false)
+    sarif.required.set(false)
+    md.required.set(false)
+  }
+}
+
+ktlint {
+  version.set(libs.versions.ktlintCli.get())
+  outputToConsole.set(true)
+  ignoreFailures.set(false)
+  baseline.set(file("$rootDir/config/ktlint/baseline.xml"))
 }
 
 // CI injects the release keystore through these env vars (see .github/workflows/build.yml).

@@ -1,0 +1,395 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>EmptyElseBlock:MangaTranslation.kt$IsMangaChapterTranslator$if (result.taskPayload == null) throw IsApiException("Tidak ada taskId")</ID>
+    <ID>EmptyElseBlock:MangaTranslation.kt$IsTextRenderer$if (l.height &lt;= maxH) break</ID>
+    <ID>EmptyFunctionBlock:AnimeLinkMigrationTest.kt$AnimeLinkMigrationTest.&lt;no name provided&gt;${}</ID>
+    <ID>EmptyFunctionBlock:CollectionListsMigrationTest.kt$CollectionListsMigrationTest.&lt;no name provided&gt;${}</ID>
+    <ID>EmptyFunctionBlock:EmptyBackdrop.kt$EmptyBackdrop${ }</ID>
+    <ID>EmptyFunctionBlock:MangaDownloadMigrationTest.kt$MangaDownloadMigrationTest.&lt;no name provided&gt;${}</ID>
+    <ID>EmptyFunctionBlock:PersonalizationMigrationTest.kt$PersonalizationMigrationTest.&lt;no name provided&gt;${}</ID>
+    <ID>EmptyFunctionBlock:PlaybackBookmarkMigrationTest.kt$PlaybackBookmarkMigrationTest.&lt;no name provided&gt;${}</ID>
+    <ID>EmptyFunctionBlock:ProfileMigrationTest.kt$ProfileMigrationTest.&lt;no name provided&gt;${}</ID>
+    <ID>ForbiddenComment:LayerBackdrop.kt$LayerBackdrop$// TODO: Account for outer transforms in this fallback calculation.</ID>
+    <ID>FunctionNaming:A11y.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun IconWithTooltip( label: String, icon: ImageVector, onClick: () -&gt; Unit, modifier: Modifier = Modifier, enabled: Boolean = true, tint: Color = LocalContentColor.current, )</ID>
+    <ID>FunctionNaming:AgeGateScreen.kt$@Composable fun AgeGateScreen(onConfirm: () -&gt; Unit, onExit: () -&gt; Unit)</ID>
+    <ID>FunctionNaming:AgeGateScreen.kt$@Composable private fun GateScrim(modifier: Modifier)</ID>
+    <ID>FunctionNaming:AgeGateScreen.kt$@Composable private fun PosterMosaic(modifier: Modifier)</ID>
+    <ID>FunctionNaming:AnimeTheme.kt$@Composable fun AnimeTheme(seed: Color?, content: @Composable () -&gt; Unit)</ID>
+    <ID>FunctionNaming:CollectionListDialogs.kt$@Composable fun AddToListDialog( lists: List&lt;CollectionListEntity&gt;, checkedIds: Set&lt;Long&gt;, onToggle: (listId: Long, add: Boolean) -&gt; Unit, onCreate: (name: String, emoji: String?) -&gt; Unit, onDismiss: () -&gt; Unit, )</ID>
+    <ID>FunctionNaming:CollectionListDialogs.kt$@Composable fun ListNameDialog( title: String, confirmLabel: String, initialName: String = "", initialEmoji: String? = null, onConfirm: (name: String, emoji: String?) -&gt; Unit, onDismiss: () -&gt; Unit, )</ID>
+    <ID>FunctionNaming:CollectionListsSection.kt$@Composable fun CollectionTabs( lists: List&lt;CollectionListEntity&gt;, selectedTab: Long, onSelect: (Long) -&gt; Unit, onCreate: () -&gt; Unit, )</ID>
+    <ID>FunctionNaming:CollectionListsSection.kt$@Composable fun DeleteListDialog(list: CollectionListEntity, onConfirm: () -&gt; Unit, onDismiss: () -&gt; Unit)</ID>
+    <ID>FunctionNaming:CollectionListsSection.kt$@Composable fun ListManageRow( list: CollectionListEntity, count: Int, canMoveUp: Boolean, canMoveDown: Boolean, onMove: (up: Boolean) -&gt; Unit, onRename: () -&gt; Unit, onDelete: () -&gt; Unit, modifier: Modifier = Modifier, )</ID>
+    <ID>FunctionNaming:CollectionListsSection.kt$@Composable private fun TabLabel(text: String, selected: Boolean)</ID>
+    <ID>FunctionNaming:Components.kt$@Composable fun CornerTab( modifier: Modifier = Modifier, container: Color, contentColor: Color, content: @Composable RowScope.() -&gt; Unit, )</ID>
+    <ID>FunctionNaming:Components.kt$@Composable fun ErrorState(message: UiText, onRetry: () -&gt; Unit, modifier: Modifier = Modifier)</ID>
+    <ID>FunctionNaming:Components.kt$@Composable fun MessageState( icon: ImageVector, title: String, modifier: Modifier = Modifier, message: String? = null, actionLabel: String? = null, onAction: (() -&gt; Unit)? = null, )</ID>
+    <ID>FunctionNaming:Components.kt$@Composable fun NetImage( url: String, modifier: Modifier = Modifier, contentDescription: String? = null, contentScale: ContentScale = ContentScale.Crop, )</ID>
+    <ID>FunctionNaming:Components.kt$@Composable fun NewBadge(modifier: Modifier = Modifier)</ID>
+    <ID>FunctionNaming:Components.kt$@Composable fun Pill( text: String, modifier: Modifier = Modifier, container: Color = MaterialTheme.colorScheme.secondaryContainer, content: Color = MaterialTheme.colorScheme.onSecondaryContainer, leading: ImageVector? = null, )</ID>
+    <ID>FunctionNaming:Components.kt$@Composable fun PosterRow( items: List&lt;Anime&gt;, loading: Boolean, onClick: (Anime) -&gt; Unit, caption: (Anime) -&gt; String? = { null }, /** Draws each caption on its poster (see [PosterCard.metaInCard]) — rows whose caption is airing context. */ metaInCard: Boolean = false, /** Shared-poster origin for this row, e.g. "home-popular"; null disables the poster transition. */ origin: String? = null, isNew: (Anime) -&gt; Boolean = { false }, /** Pil badge per kartu (mis. "Hentai · Sub"); null menyembunyikan. */ badge: (Anime) -&gt; String? = { null }, highlightId: String? = null, )</ID>
+    <ID>FunctionNaming:Components.kt$@Composable fun PosterSkeleton(modifier: Modifier = Modifier, width: Dp? = null)</ID>
+    <ID>FunctionNaming:Components.kt$@Composable fun SectionHeader( title: String, modifier: Modifier = Modifier, subtitle: String? = null, onSeeAll: (() -&gt; Unit)? = null, )</ID>
+    <ID>FunctionNaming:Components.kt$@Composable fun SkeletonBox(modifier: Modifier, shape: androidx.compose.ui.graphics.Shape = MaterialTheme.shapes.medium)</ID>
+    <ID>FunctionNaming:Components.kt$@Composable fun StatusPill(status: String, modifier: Modifier = Modifier)</ID>
+    <ID>FunctionNaming:Components.kt$@Composable fun TagChip(label: String, onClick: () -&gt; Unit, modifier: Modifier = Modifier, selected: Boolean = false, compact: Boolean = false)</ID>
+    <ID>FunctionNaming:Components.kt$@OptIn(ExperimentalSharedTransitionApi::class) @Composable fun ContinueWatchingCard( entry: WatchHistoryEntity, onClick: () -&gt; Unit, modifier: Modifier = Modifier, /** When set, the thumbnail flies into the player's video area. */ sharedOrigin: String? = null, /** Removes this title from Lanjutkan without deleting its progress. */ onHide: (() -&gt; Unit)? = null, )</ID>
+    <ID>FunctionNaming:Components.kt$@OptIn(ExperimentalSharedTransitionApi::class, ExperimentalFoundationApi::class) @Composable fun PosterCard( anime: Anime, onClick: () -&gt; Unit, modifier: Modifier = Modifier, width: Dp? = null, caption: String? = null, /** * Puts [caption] on the artwork (thin line over a bottom scrim) instead of under the title. For rows * whose caption is airing context ("Episode 10 · 12 jam lalu"), the poster stays the label carrier and * the row below is a single two-line title. */ metaInCard: Boolean = false, /** Row the card sits in; when set, its poster flies into the detail header. */ sharedOrigin: String? = null, /** Shows the BARU badge (it wins over Tayang). */ isNew: Boolean = false, /** Marks the title the user is on, e.g. the open season in "Season &amp; Terkait". */ highlighted: Boolean = false, /** Short count pill in the top-right corner, e.g. "3 baru". */ badge: String? = null, /** Enables long-press, e.g. to start multi-select. */ onLongClick: (() -&gt; Unit)? = null, /** Multi-select state: outlined, dimmed and checked. */ selected: Boolean = false, /** Personal rating 1–10; shown as a small star pill on the poster. 0 hides it. */ rating: Int = 0, /** What TalkBack's actions menu calls [onLongClick]. */ longClickLabel: String = stringResource(R.string.common_select), )</ID>
+    <ID>FunctionNaming:ContinueWidget.kt$@Composable private fun ContinueList(context: Context, entries: List&lt;ContinueEntry&gt;, posters: Map&lt;String, Bitmap?&gt;, res: android.content.res.Resources)</ID>
+    <ID>FunctionNaming:ContinueWidget.kt$@Composable private fun EntryRow(context: Context, entry: ContinueEntry, poster: Bitmap?, subtitle: String)</ID>
+    <ID>FunctionNaming:ContinueWidget.kt$@Composable private fun Hero(context: Context, entry: ContinueEntry, poster: Bitmap?, res: android.content.res.Resources, featured: Boolean)</ID>
+    <ID>FunctionNaming:ContinueWidget.kt$@Composable private fun WidgetBody(context: Context, entries: List&lt;ContinueEntry&gt;, posters: Map&lt;String, Bitmap?&gt;)</ID>
+    <ID>FunctionNaming:DetailScreen.kt$@Composable fun DetailRoute( /** Row the poster was tapped in; keys the shared poster transition. */ origin: String?, /** Unique per back-stack entry, so rows on stacked detail pages never share keys. */ entryKey: String, onBack: () -&gt; Unit, /** [sharedKey] names the image that flies into the player; [thumb] is what the player shows meanwhile. */ onPlay: (anime: Anime, episode: Episode, sharedKey: String?, thumb: String) -&gt; Unit, /** Opens the AniList trailer on its own stream page (see TrailerPlayerRoute). */ onPlayTrailer: (url: String, title: String, thumb: String) -&gt; Unit = { _, _, _ -&gt; }, onAnimeClick: OpenAnime, onGenre: (String) -&gt; Unit, onOpenManga: (mangaId: String) -&gt; Unit = {}, )</ID>
+    <ID>FunctionNaming:DetailScreen.kt$@Composable private fun AniListFooter(onUnlink: () -&gt; Unit)</ID>
+    <ID>FunctionNaming:DetailScreen.kt$@Composable private fun AnimeNotificationDialog( selected: TitleNotifyMode, autoDownload: Boolean, onMode: (TitleNotifyMode) -&gt; Unit, onAutoDownload: (Boolean) -&gt; Unit, onDismiss: () -&gt; Unit, )</ID>
+    <ID>FunctionNaming:DetailScreen.kt$@Composable private fun CastRow(cast: List&lt;CastEntry&gt;, onVoiceActor: (Int, String) -&gt; Unit)</ID>
+    <ID>FunctionNaming:DetailScreen.kt$@Composable private fun CollectionStatusDialog( selected: CollectionStatus?, hiddenFromContinue: Boolean, onSelect: (CollectionStatus?) -&gt; Unit, onHidden: (Boolean) -&gt; Unit, onDismiss: () -&gt; Unit, )</ID>
+    <ID>FunctionNaming:DetailScreen.kt$@Composable private fun DetailTopBar(solid: Boolean, title: String, onBack: () -&gt; Unit, backdrop: Backdrop?)</ID>
+    <ID>FunctionNaming:DetailScreen.kt$@Composable private fun EpisodeDownloadButton(download: DownloadItem?, onDownload: () -&gt; Unit, onDelete: () -&gt; Unit)</ID>
+    <ID>FunctionNaming:DetailScreen.kt$@Composable private fun EpisodeHeader(state: DetailUiState, vm: DetailViewModel)</ID>
+    <ID>FunctionNaming:DetailScreen.kt$@Composable private fun EpisodeSkeleton()</ID>
+    <ID>FunctionNaming:DetailScreen.kt$@Composable private fun GlassBackButton(backdrop: Backdrop, onBack: () -&gt; Unit)</ID>
+    <ID>FunctionNaming:DetailScreen.kt$@Composable private fun Header(anime: Anime?, origin: String?, entryKey: String, linkBackdrop: Boolean, episodeCount: Double?, tint: Color)</ID>
+    <ID>FunctionNaming:DetailScreen.kt$@Composable private fun InfoGrid(anime: Anime, meta: AnimeMeta?)</ID>
+    <ID>FunctionNaming:DetailScreen.kt$@Composable private fun MetaRow(meta: AnimeMeta, modifier: Modifier)</ID>
+    <ID>FunctionNaming:DetailScreen.kt$@Composable private fun ReadMangaButton(lookup: MangaLookup, onClick: () -&gt; Unit, modifier: Modifier)</ID>
+    <ID>FunctionNaming:DetailScreen.kt$@Composable private fun Synopsis(text: String)</ID>
+    <ID>FunctionNaming:DetailScreen.kt$@OptIn(ExperimentalFoundationApi::class) @Composable private fun EpisodeRow( ep: Episode, progress: WatchHistoryEntity?, isResume: Boolean, download: DownloadItem?, onDownload: () -&gt; Unit, onDeleteDownload: () -&gt; Unit, onMark: (Boolean) -&gt; Unit, onRestart: () -&gt; Unit, onMarkBefore: () -&gt; Unit, onClick: () -&gt; Unit, )</ID>
+    <ID>FunctionNaming:DetailScreen.kt$@OptIn(ExperimentalLayoutApi::class) @Composable private fun DetailScreen( state: DetailUiState, episodes: List&lt;Episode&gt;, favorite: Boolean, collectionStatus: CollectionStatus?, preference: ContentPreferenceEntity?, progress: Map&lt;String, WatchHistoryEntity&gt;, downloads: Map&lt;String, DownloadItem&gt;, vm: DetailViewModel, origin: String?, entryKey: String, onBack: () -&gt; Unit, onPlay: (Anime, Episode, String?, String) -&gt; Unit, onPlayTrailer: (url: String, title: String, thumb: String) -&gt; Unit, onAnimeClick: OpenAnime, onGenre: (String) -&gt; Unit, )</ID>
+    <ID>FunctionNaming:DetailScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable private fun VoiceActorBottomSheet(sheet: VoiceActorSheet, onDismiss: () -&gt; Unit, onPick: (VoiceActorMedia) -&gt; Unit)</ID>
+    <ID>FunctionNaming:ExploreScreen.kt$@Composable fun ExploreRoute( focusSearch: Boolean, onAnimeClick: OpenAnime, onMangaClick: (String) -&gt; Unit, onNovelClick: (String) -&gt; Unit, )</ID>
+    <ID>FunctionNaming:ExploreScreen.kt$@Composable private fun ExploreScreen( state: ExploreUiState, recent: List&lt;String&gt;, matureContent: Boolean, focusSearch: Boolean, vm: ExploreViewModel, onAnimeClick: OpenAnime, onMangaClick: (String) -&gt; Unit, onNovelClick: (String) -&gt; Unit, gerbang: com.kahoon.app.data.source.SourceGateway? = null, packSumber: com.kahoon.app.data.source.SourcePack? = null, sumberAktif: Boolean = false, )</ID>
+    <ID>FunctionNaming:ExploreScreen.kt$@Composable private fun FilterBar(filters: ExploreFilters, matureContent: Boolean, vm: ExploreViewModel)</ID>
+    <ID>FunctionNaming:ExploreScreen.kt$@Composable private fun MenuLabel(text: String)</ID>
+    <ID>FunctionNaming:ExploreScreen.kt$@Composable private fun ResultsGrid( state: ExploreUiState, vm: ExploreViewModel, onAnimeClick: OpenAnime, onMangaClick: (String) -&gt; Unit, onNovelClick: (String) -&gt; Unit, topPad: Dp, hentai: List&lt;com.kahoon.app.data.source.SourceItem&gt; = emptyList(), hentaiMemuat: Boolean = false, onHentaiClick: (String) -&gt; Unit = {}, onJelajahHentai: () -&gt; Unit = {}, )</ID>
+    <ID>FunctionNaming:ExploreScreen.kt$@Composable private fun ResultsHeader(filters: ExploreFilters, vm: ExploreViewModel, onRandom: (() -&gt; Unit)?)</ID>
+    <ID>FunctionNaming:ExploreScreen.kt$@OptIn(ExperimentalLayoutApi::class) @Composable private fun RecentSearches(items: List&lt;String&gt;, topPad: Dp, onPick: (String) -&gt; Unit, onRemove: (String) -&gt; Unit, onClear: () -&gt; Unit)</ID>
+    <ID>FunctionNaming:FavoritesWidget.kt$@Composable private fun Grid(context: Context, entries: List&lt;FavoriteEntry&gt;, posters: Map&lt;String, Bitmap?&gt;, res: Resources)</ID>
+    <ID>FunctionNaming:FavoritesWidget.kt$@Composable private fun GridCard(context: Context, entry: FavoriteEntry, poster: Bitmap?, modifier: GlanceModifier)</ID>
+    <ID>FunctionNaming:FavoritesWidget.kt$@Composable private fun Hero(context: Context, entry: FavoriteEntry, poster: Bitmap?, res: Resources)</ID>
+    <ID>FunctionNaming:FavoritesWidget.kt$@Composable private fun PairCard(context: Context, entry: FavoriteEntry, poster: Bitmap?, res: Resources, modifier: GlanceModifier)</ID>
+    <ID>FunctionNaming:FavoritesWidget.kt$@Composable private fun PairRow(context: Context, entries: List&lt;FavoriteEntry&gt;, posters: Map&lt;String, Bitmap?&gt;, res: Resources)</ID>
+    <ID>FunctionNaming:FavoritesWidget.kt$@Composable private fun WidgetBody(context: Context, entries: List&lt;FavoriteEntry&gt;, posters: Map&lt;String, Bitmap?&gt;)</ID>
+    <ID>FunctionNaming:FuwaGlassNavBar.kt$@Composable fun FuwaGlassNavBar( backdrop: Backdrop?, items: List&lt;GlassNavItem&gt;, selectedIndex: Int, onSelect: (Int) -&gt; Unit, searchLabel: String, onSearch: () -&gt; Unit, modifier: Modifier = Modifier, )</ID>
+    <ID>FunctionNaming:FuwaGlassNavBar.kt$@Composable private fun ChromeTab( item: GlassNavItem, selected: Boolean, tint: Color, modifier: Modifier = Modifier, )</ID>
+    <ID>FunctionNaming:FuwaGlassNavBar.kt$@Composable private fun FallbackSurface( shape: androidx.compose.ui.graphics.Shape, dark: Boolean, modifier: Modifier, alpha: Float = 1f, content: @Composable () -&gt; Unit = {}, )</ID>
+    <ID>FunctionNaming:FuwaGlassNavBar.kt$@Composable private fun NavPill( backdrop: Backdrop?, items: List&lt;GlassNavItem&gt;, selectedIndex: Int, press: GlassPress, dark: Boolean, modifier: Modifier, )</ID>
+    <ID>FunctionNaming:FuwaGlassNavBar.kt$@Composable private fun SearchCircle( backdrop: Backdrop?, dark: Boolean, label: String, onClick: () -&gt; Unit, modifier: Modifier, )</ID>
+    <ID>FunctionNaming:FuwaGlassNavBar.kt$@Composable private fun SelectionPuck( backdrop: Backdrop, tabsBackdrop: Backdrop, pressProgress: Float, modifier: Modifier, )</ID>
+    <ID>FunctionNaming:FuwaNavHost.kt$@Composable private fun NavLabel(text: String, selected: Boolean)</ID>
+    <ID>FunctionNaming:FuwaNavHost.kt$@OptIn(ExperimentalAnimationApi::class) @Composable private fun AnimatedContentScope.Scoped(content: @Composable () -&gt; Unit)</ID>
+    <ID>FunctionNaming:FuwaNavHost.kt$@OptIn(ExperimentalSharedTransitionApi::class) @Composable fun KahoonNavHost(initialTarget: LaunchTarget? = null, onInitialTargetConsumed: () -&gt; Unit = {})</ID>
+    <ID>FunctionNaming:FuwaSnackbar.kt$@Composable fun KahoonSnackbarHost(state: SnackbarHostState, modifier: Modifier = Modifier)</ID>
+    <ID>FunctionNaming:FuwaSnackbar.kt$@Composable private fun KahoonSnackbar(data: SnackbarData)</ID>
+    <ID>FunctionNaming:GenreSheet.kt$@Composable fun GenreChip(selectedCount: Int, onClick: () -&gt; Unit)</ID>
+    <ID>FunctionNaming:GenreSheet.kt$@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class) @Composable fun GenreSheet(genres: List&lt;Pair&lt;String, String&gt;&gt;, selected: Set&lt;String&gt;, onToggle: (String) -&gt; Unit, onClear: () -&gt; Unit, onDismiss: () -&gt; Unit)</ID>
+    <ID>FunctionNaming:GlassSurface.kt$@Composable internal fun GlassSurface( backdrop: Backdrop, shape: Shape, modifier: Modifier = Modifier, blur: Dp = GlassSpec.BarBlur, lensHeight: Dp = GlassSpec.BarLensHeight, lensAmount: Dp = GlassSpec.BarLensAmount, lift: Float = GlassSpec.BarBaseLiftDark, rimAlpha: Float = GlassSpec.BarRimAlpha, outerRimAlpha: Float = GlassSpec.OuterRimAlphaDark, /** Replaces the flat white lift when set: lets the bar paint a dark vertical shade instead. */ shade: Brush? = null, content: @Composable BoxScope.() -&gt; Unit, )</ID>
+    <ID>FunctionNaming:HomeScreen.kt$@Composable fun HeroPager(items: List&lt;Anime&gt;, favoriteIds: Set&lt;String&gt;, onToggleFavorite: (Anime) -&gt; Unit, onOpen: (Anime) -&gt; Unit)</ID>
+    <ID>FunctionNaming:HomeScreen.kt$@Composable fun HomeRoute( onAnimeClick: OpenAnime, onContinue: (WatchHistoryEntity) -&gt; Unit, onMangaContinue: (MangaHistoryEntity) -&gt; Unit, onSearch: () -&gt; Unit, onSettings: () -&gt; Unit, onSchedule: () -&gt; Unit, onExplore: (genre: String?) -&gt; Unit, onNovelClick: (slug: String) -&gt; Unit, onNovelRead: (slug: String, chapterSlug: String) -&gt; Unit, onKomikClick: (mangaId: String) -&gt; Unit, onKomikRead: (mangaId: String, chapterId: String) -&gt; Unit, )</ID>
+    <ID>FunctionNaming:HomeScreen.kt$@Composable fun HomeTopBar( solid: Boolean, syncing: Boolean, onSearch: () -&gt; Unit, onSettings: () -&gt; Unit, /** True when a full-bleed hero sits behind the bar, so its glyphs must be light on the artwork. */ overImage: Boolean = false, /** Label kategori beranda di kanan atas (mis. "Anime"/"Novel"); null menyembunyikan switch. */ categoryLabel: String? = null, onCategoryClick: () -&gt; Unit = {}, )</ID>
+    <ID>FunctionNaming:HomeScreen.kt$@Composable fun PopularChart(items: List&lt;Anime&gt;, onClick: (Anime) -&gt; Unit, origin: String)</ID>
+    <ID>FunctionNaming:HomeScreen.kt$@Composable fun TicketRow(items: List&lt;Anime&gt;, onClick: (Anime) -&gt; Unit)</ID>
+    <ID>FunctionNaming:HomeScreen.kt$@Composable fun Wordmark(onDark: Boolean = false)</ID>
+    <ID>FunctionNaming:HomeScreen.kt$@Composable internal fun StudioSpotlight( items: List&lt;Anime&gt;, onClick: (Anime) -&gt; Unit, badge: ((Anime) -&gt; String)? = null, actionLabel: String? = null, )</ID>
+    <ID>FunctionNaming:HomeScreen.kt$@Composable private fun AmbientBackdrop(url: String, modifier: Modifier = Modifier)</ID>
+    <ID>FunctionNaming:HomeScreen.kt$@Composable private fun CategorySwitchButton(label: String, onDark: Boolean, onClick: () -&gt; Unit)</ID>
+    <ID>FunctionNaming:HomeScreen.kt$@Composable private fun FeaturedStudioCard( anime: Anime, onClick: (Anime) -&gt; Unit, modifier: Modifier = Modifier, badgeText: String? = null, actionLabel: String? = null, )</ID>
+    <ID>FunctionNaming:HomeScreen.kt$@Composable private fun HeroSlide( anime: Anime, page: Int, pageCount: Int, currentPage: Int, favorite: Boolean, onToggleFavorite: (Anime) -&gt; Unit, onOpen: (Anime) -&gt; Unit, )</ID>
+    <ID>FunctionNaming:HomeScreen.kt$@Composable private fun PopularRow(anime: Anime, rank: Int, origin: String, onClick: (Anime) -&gt; Unit)</ID>
+    <ID>FunctionNaming:HomeScreen.kt$@Composable private fun PosterTrioCard(anime: Anime, modifier: Modifier, onClick: (Anime) -&gt; Unit, badgeText: String? = null)</ID>
+    <ID>FunctionNaming:HomeScreen.kt$@Composable private fun QuickProgressFooter(progress: Float, timeText: String)</ID>
+    <ID>FunctionNaming:HomeScreen.kt$@Composable private fun QuickSummaryCard( poster: String, overline: String, title: String, onClick: () -&gt; Unit, modifier: Modifier = Modifier, footer: @Composable () -&gt; Unit, )</ID>
+    <ID>FunctionNaming:HomeScreen.kt$@Composable private fun QuickSummaryRow( entry: WatchHistoryEntity?, fallback: Anime?, today: List&lt;Anime&gt;, todayLabel: String, onContinue: () -&gt; Unit, onStart: () -&gt; Unit, onSchedule: () -&gt; Unit, )</ID>
+    <ID>FunctionNaming:HomeScreen.kt$@Composable private fun RestoreBanner(onRestore: () -&gt; Unit, onDismiss: () -&gt; Unit)</ID>
+    <ID>FunctionNaming:HomeScreen.kt$@Composable private fun Section( title: String, subtitle: String? = null, onSeeAll: (() -&gt; Unit)? = null, content: @Composable () -&gt; Unit, )</ID>
+    <ID>FunctionNaming:HomeScreen.kt$@Composable private fun TicketCard(anime: Anime, rank: Int, width: Dp, onClick: (Anime) -&gt; Unit)</ID>
+    <ID>FunctionNaming:HomeScreen.kt$@Composable private fun TicketMetric(label: String, value: String, color: Color, modifier: Modifier)</ID>
+    <ID>FunctionNaming:HomeScreen.kt$@Composable private fun UpdatesSummary(updates: HomeUpdates)</ID>
+    <ID>FunctionNaming:HomeScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable private fun MangaContinueCard(entry: MangaHistoryEntity, onClick: () -&gt; Unit, onHide: () -&gt; Unit)</ID>
+    <ID>FunctionNaming:HomeScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable private fun UpdateBanner(info: UpdateRepository.UpdateInfo, onClick: () -&gt; Unit, onDismiss: () -&gt; Unit)</ID>
+    <ID>FunctionNaming:HomeScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable private fun UpdateSheet(info: UpdateRepository.UpdateInfo, install: HomeViewModel.Install, onInstall: () -&gt; Unit, onDismiss: () -&gt; Unit)</ID>
+    <ID>FunctionNaming:HomeScreen.kt$@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class) @Composable private fun HomeScreen( state: HomeUiState, favoriteIds: Set&lt;String&gt;, onToggleFavorite: (Anime) -&gt; Unit, todayLabel: String, onRefresh: () -&gt; Unit, update: UpdateRepository.UpdateInfo?, install: HomeViewModel.Install, onInstallUpdate: () -&gt; Unit, onDismissUpdate: () -&gt; Unit, showRestore: Boolean, onRestore: () -&gt; Unit, onDismissRestore: () -&gt; Unit, onAnimeClick: OpenAnime, onContinue: (WatchHistoryEntity) -&gt; Unit, onMangaContinue: (MangaHistoryEntity) -&gt; Unit, onHideContinue: (HomeContinue) -&gt; Unit, onSearch: () -&gt; Unit, onSettings: () -&gt; Unit, onSchedule: () -&gt; Unit, onExplore: (String?) -&gt; Unit, categoryLabel: String? = null, onCategoryClick: () -&gt; Unit = {}, switch: SourceSwitchState, listState: androidx.compose.foundation.lazy.LazyListState, )</ID>
+    <ID>FunctionNaming:KomikHome.kt$@Composable fun KomikHomeScreen( state: KomikHomeState, onMangaClick: (String) -&gt; Unit, onRead: (mangaId: String, chapterId: String) -&gt; Unit, onToggleFavorite: (Manga) -&gt; Unit, onRefresh: () -&gt; Unit, onSearch: () -&gt; Unit, onSettings: () -&gt; Unit, listState: LazyListState, categoryLabel: String? = null, onCategoryClick: () -&gt; Unit = {}, )</ID>
+    <ID>FunctionNaming:KomikHome.kt$@Composable private fun KomikQuickRow( state: KomikHomeState, onMangaClick: (String) -&gt; Unit, onRead: (mangaId: String, chapterId: String) -&gt; Unit, )</ID>
+    <ID>FunctionNaming:KomikHome.kt$@Composable private fun KomikSection(title: String, subtitle: String? = null, content: @Composable () -&gt; Unit)</ID>
+    <ID>FunctionNaming:KomikHome.kt$@Composable private fun QuickTile( cover: String?, label: String, title: String, sub: String, onClick: () -&gt; Unit, modifier: Modifier = Modifier, )</ID>
+    <ID>FunctionNaming:LegalScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun LegalRoute(type: String, onBack: () -&gt; Unit)</ID>
+    <ID>FunctionNaming:LibraryScreen.kt$@Composable private fun BannerStat(value: Int, label: String, modifier: Modifier = Modifier)</ID>
+    <ID>FunctionNaming:LibraryScreen.kt$@Composable private fun CollectionListGrid( items: List&lt;CollectionItemEntity&gt;, preferences: Map&lt;String, ContentPreferenceEntity&gt;, onOpenItem: (CollectionItemEntity) -&gt; Unit, onRemoveItem: (CollectionItemEntity) -&gt; Unit, )</ID>
+    <ID>FunctionNaming:LibraryScreen.kt$@Composable private fun DownloadList( items: List&lt;DownloadItem&gt;?, watched: List&lt;DownloadItem&gt;, onPlay: (DownloadEntity) -&gt; Unit, onDelete: (String) -&gt; Unit, onDeleteWatched: () -&gt; Unit, showEmpty: Boolean = true, )</ID>
+    <ID>FunctionNaming:LibraryScreen.kt$@Composable private fun FavoriteGrid( items: List&lt;Pair&lt;FavoriteEntity, Int&gt;&gt;?, sort: FavoriteSort, onSort: (FavoriteSort) -&gt; Unit, onAnimeClick: OpenAnime, selection: Set&lt;String&gt;, onToggleSelect: (String) -&gt; Unit, preferences: Map&lt;String, ContentPreferenceEntity&gt;, )</ID>
+    <ID>FunctionNaming:LibraryScreen.kt$@Composable private fun HistoryList( items: List&lt;WatchHistoryEntity&gt;?, onResume: (WatchHistoryEntity) -&gt; Unit, onAnimeClick: OpenAnime, onRemove: (String) -&gt; Unit, selection: Set&lt;String&gt;, onToggleSelect: (String) -&gt; Unit, )</ID>
+    <ID>FunctionNaming:LibraryScreen.kt$@Composable private fun ProfileBanner( profile: ProfileUi?, historyCount: Int, favoriteCount: Int, downloadCount: Int, onOpenProfile: () -&gt; Unit, modifier: Modifier = Modifier, )</ID>
+    <ID>FunctionNaming:LibraryScreen.kt$@Composable private fun SegmentedTabs(titles: List&lt;String&gt;, selected: Int, onSelect: (Int) -&gt; Unit)</ID>
+    <ID>FunctionNaming:LibraryScreen.kt$@Composable private fun WeekCard(week: WeekSummary, onClick: () -&gt; Unit)</ID>
+    <ID>FunctionNaming:LibraryScreen.kt$@OptIn(ExperimentalFoundationApi::class) @Composable private fun HistoryRow( entry: WatchHistoryEntity, onResume: (WatchHistoryEntity) -&gt; Unit, onAnimeClick: OpenAnime, onRemove: (String) -&gt; Unit, selected: Boolean, selecting: Boolean, onToggleSelect: (String) -&gt; Unit, )</ID>
+    <ID>FunctionNaming:LibraryScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun LibraryRoute( onAnimeClick: OpenAnime, onResume: (WatchHistoryEntity) -&gt; Unit, onPlayDownload: (DownloadEntity) -&gt; Unit, onStats: () -&gt; Unit, onSettings: () -&gt; Unit, onMangaClick: (String) -&gt; Unit, onOpenManga: () -&gt; Unit = {}, onOpenProfile: () -&gt; Unit = {}, onQrSend: () -&gt; Unit = {}, onQrReceive: () -&gt; Unit = {}, )</ID>
+    <ID>FunctionNaming:MangaDetailScreen.kt$@Composable private fun DownloadMark(d: MangaDownloadEntity)</ID>
+    <ID>FunctionNaming:MangaDetailScreen.kt$@Composable private fun Header(manga: Manga, favorite: Boolean, onCollection: () -&gt; Unit, onNotification: () -&gt; Unit)</ID>
+    <ID>FunctionNaming:MangaDetailScreen.kt$@Composable private fun InfoTable(manga: Manga, source: String, updated: Long?)</ID>
+    <ID>FunctionNaming:MangaDetailScreen.kt$@Composable private fun MangaCollectionDialog( selected: CollectionStatus?, hiddenFromContinue: Boolean, onSelect: (CollectionStatus?) -&gt; Unit, onHidden: (Boolean) -&gt; Unit, onDismiss: () -&gt; Unit, )</ID>
+    <ID>FunctionNaming:MangaDetailScreen.kt$@Composable private fun MangaDetailSkeleton()</ID>
+    <ID>FunctionNaming:MangaDetailScreen.kt$@Composable private fun MangaNotificationDialog( selected: TitleNotifyMode, autoDownload: Boolean, onMode: (TitleNotifyMode) -&gt; Unit, onAutoDownload: (Boolean) -&gt; Unit, onDismiss: () -&gt; Unit, )</ID>
+    <ID>FunctionNaming:MangaDetailScreen.kt$@Composable private fun Synopsis(manga: Manga)</ID>
+    <ID>FunctionNaming:MangaDetailScreen.kt$@OptIn(ExperimentalFoundationApi::class) /** One boxed chapter in the grid: number and date; read chapters are dimmed, the one "Lanjut" opens is outlined. */ @Composable private fun ChapterCell( c: MangaChapter, read: Boolean, current: Boolean, modifier: Modifier, download: MangaDownloadEntity?, onDownload: () -&gt; Unit, onDelete: () -&gt; Unit, onMark: (Boolean) -&gt; Unit, onMarkBefore: () -&gt; Unit, onClick: () -&gt; Unit, )</ID>
+    <ID>FunctionNaming:MangaDetailScreen.kt$@OptIn(ExperimentalLayoutApi::class) @Composable fun MangaDetailRoute(mangaId: String, onBack: () -&gt; Unit, onRead: (mangaId: String, chapterId: String) -&gt; Unit, onGenre: (String) -&gt; Unit)</ID>
+    <ID>FunctionNaming:MangaExplore.kt$@Composable fun MangaFilterBar(state: MangaExploreState, vm: MangaExploreViewModel)</ID>
+    <ID>FunctionNaming:MangaExplore.kt$@Composable fun MangaResultsGrid(state: MangaExploreState, vm: MangaExploreViewModel, onMangaClick: (String) -&gt; Unit, topPad: Dp)</ID>
+    <ID>FunctionNaming:MangaExplore.kt$@Composable private fun MangaResultsGridBody(state: MangaExploreState, vm: MangaExploreViewModel, onMangaClick: (String) -&gt; Unit, topPad: Dp)</ID>
+    <ID>FunctionNaming:MangaHome.kt$@Composable private fun MangaSection(title: Int, content: @Composable () -&gt; Unit)</ID>
+    <ID>FunctionNaming:MangaLibraryTab.kt$@Composable fun MangaDownloadRows(list: List&lt;DownloadedManga&gt;, onOpen: (mangaId: String) -&gt; Unit, onDelete: (mangaId: String) -&gt; Unit)</ID>
+    <ID>FunctionNaming:MangaLibraryTab.kt$@Composable fun MangaLibraryTab(onOpen: (mangaId: String) -&gt; Unit)</ID>
+    <ID>FunctionNaming:MangaLibraryTab.kt$@Composable private fun SectionTitle(text: String)</ID>
+    <ID>FunctionNaming:MangaLibraryTab.kt$@Composable private fun ShelfRow(title: String, cover: String?, subtitle: String?, onClick: () -&gt; Unit, trailing: @Composable () -&gt; Unit = {})</ID>
+    <ID>FunctionNaming:MangaReaderScreen.kt$@Composable private fun Credit(chapter: MangaChapter, modifier: Modifier = Modifier)</ID>
+    <ID>FunctionNaming:MangaReaderScreen.kt$@Composable private fun EndCard(label: String, chapter: MangaChapter, next: MangaChapter?, onNext: () -&gt; Unit)</ID>
+    <ID>FunctionNaming:MangaReaderScreen.kt$@Composable private fun Page(url: String, index: Int, generation: Int, onFailed: () -&gt; Unit)</ID>
+    <ID>FunctionNaming:MangaReaderScreen.kt$@Composable private fun ReaderPage(url: String, index: Int, generation: Int, onFailed: () -&gt; Unit)</ID>
+    <ID>FunctionNaming:MangaReaderScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable private fun ChapterPicker(chapters: List&lt;MangaChapter&gt;, currentId: String, onPick: (String) -&gt; Unit, onDismiss: () -&gt; Unit)</ID>
+    <ID>FunctionNaming:MangaReaderScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable private fun ReaderSettingsSheet( selected: ReaderMode, onSelect: (ReaderMode) -&gt; Unit, autoScrollEnabled: Boolean, onAutoScrollChange: (Boolean) -&gt; Unit, keepScreenOn: Boolean, onKeepScreenOnChange: (Boolean) -&gt; Unit, translationAvailable: Boolean, translationEnabled: Boolean, showingTranslated: Boolean, translationRunning: Boolean, onTranslate: () -&gt; Unit, onShowOriginal: () -&gt; Unit, onTranslationPrefChange: (Boolean) -&gt; Unit, onDismiss: () -&gt; Unit, )</ID>
+    <ID>FunctionNaming:MangaReaderScreen.kt$@OptIn(FlowPreview::class) @Composable fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -&gt; Unit)</ID>
+    <ID>FunctionNaming:MangaSourceNotice.kt$@Composable fun MangaSourceNotice(onRetry: () -&gt; Unit, modifier: Modifier = Modifier)</ID>
+    <ID>FunctionNaming:MangaTabScreen.kt$@Composable fun MangaTabScreen(onMangaClick: (String) -&gt; Unit, onRead: (mangaId: String, chapterId: String) -&gt; Unit)</ID>
+    <ID>FunctionNaming:MangaTabScreen.kt$@Composable private fun GenreTiles(tags: List&lt;MangaTag&gt;, onPick: (String) -&gt; Unit, onType: (MangaType) -&gt; Unit)</ID>
+    <ID>FunctionNaming:MiniPlayerOverlay.kt$@Composable fun MiniPlayerOverlay( player: ExoPlayer?, title: String, bottomPadding: Dp, onExpand: () -&gt; Unit, onClose: () -&gt; Unit, )</ID>
+    <ID>FunctionNaming:MiniPlayerOverlay.kt$@Composable private fun MiniButton(icon: ImageVector, onClick: () -&gt; Unit)</ID>
+    <ID>FunctionNaming:NetIndicators.kt$@Composable fun OfflinePill(state: NetState, reduceMotion: Boolean, modifier: Modifier = Modifier)</ID>
+    <ID>FunctionNaming:NetIndicators.kt$@Composable fun RefreshHairline(visible: Boolean, modifier: Modifier = Modifier)</ID>
+    <ID>FunctionNaming:NovelDetailScreen.kt$@Composable fun NovelDetailRoute( slug: String, onBack: () -&gt; Unit, onRead: (slug: String, chapterSlug: String) -&gt; Unit, )</ID>
+    <ID>FunctionNaming:NovelDetailScreen.kt$@Composable private fun ActionRow( tint: Color?, primaryChapter: NovelChapterMeta?, progressLabel: String, totalChapters: Int, chaptersLoading: Boolean, bookmarked: Boolean, inAnyList: Boolean, onRead: () -&gt; Unit, onToggleBookmark: () -&gt; Unit, onAddToList: () -&gt; Unit, )</ID>
+    <ID>FunctionNaming:NovelDetailScreen.kt$@Composable private fun ArtGallery(arts: List&lt;NovelArt&gt;, onOpen: (NovelArt) -&gt; Unit)</ID>
+    <ID>FunctionNaming:NovelDetailScreen.kt$@Composable private fun ChapterSkeleton()</ID>
+    <ID>FunctionNaming:NovelDetailScreen.kt$@Composable private fun GenrePill(text: String)</ID>
+    <ID>FunctionNaming:NovelDetailScreen.kt$@Composable private fun Header(novel: Novel?, enrichment: NovelEnrichment?, tint: Color)</ID>
+    <ID>FunctionNaming:NovelDetailScreen.kt$@Composable private fun InfoTable(novel: Novel, enrichment: NovelEnrichment?)</ID>
+    <ID>FunctionNaming:NovelDetailScreen.kt$@Composable private fun NovelDetailScreen( state: NovelDetailState, onBack: () -&gt; Unit, onRead: (slug: String, chapterSlug: String) -&gt; Unit, onToggleBookmark: () -&gt; Unit, onToggleList: (Long, Boolean) -&gt; Unit, onCreateListAndAdd: (String, String?) -&gt; Unit, onSetChapterRead: (String, Boolean) -&gt; Unit, onMarkBefore: (String) -&gt; Unit, onRetry: () -&gt; Unit, )</ID>
+    <ID>FunctionNaming:NovelDetailScreen.kt$@Composable private fun NovelDetailSkeleton()</ID>
+    <ID>FunctionNaming:NovelDetailScreen.kt$@Composable private fun NovelDetailTopBar(solid: Boolean, title: String, onBack: () -&gt; Unit, backdrop: Backdrop?)</ID>
+    <ID>FunctionNaming:NovelDetailScreen.kt$@Composable private fun NovelGlassBackButton(backdrop: Backdrop, onBack: () -&gt; Unit)</ID>
+    <ID>FunctionNaming:NovelDetailScreen.kt$@Composable private fun Synopsis(text: String)</ID>
+    <ID>FunctionNaming:NovelDetailScreen.kt$@Composable private fun Translators(translators: List&lt;NovelTranslator&gt;)</ID>
+    <ID>FunctionNaming:NovelDetailScreen.kt$@Composable private fun VolumeAccordionRow( volume: NovelVolume, index: Int, expanded: Boolean, onClick: () -&gt; Unit, )</ID>
+    <ID>FunctionNaming:NovelDetailScreen.kt$@OptIn(ExperimentalFoundationApi::class) @Composable private fun ChapterRow( ch: NovelChapterMeta, current: Boolean, read: Boolean, onRead: () -&gt; Unit, onSetRead: (Boolean) -&gt; Unit, onMarkBefore: () -&gt; Unit, )</ID>
+    <ID>FunctionNaming:NovelHome.kt$@Composable private fun NovelSection(title: String, subtitle: String? = null, content: @Composable () -&gt; Unit)</ID>
+    <ID>FunctionNaming:NovelHomeScreen.kt$@Composable fun NovelHomeScreen( state: NovelHomeState, onNovelClick: (slug: String) -&gt; Unit, onRead: (slug: String, chapterSlug: String) -&gt; Unit, onToggleBookmark: (slug: String) -&gt; Unit, onRefresh: () -&gt; Unit, onSearch: () -&gt; Unit, onSettings: () -&gt; Unit, listState: LazyListState, categoryLabel: String? = null, onCategoryClick: () -&gt; Unit = {}, )</ID>
+    <ID>FunctionNaming:NovelHomeScreen.kt$@Composable private fun NovelQuickRow( state: NovelHomeState, onNovelClick: (slug: String) -&gt; Unit, onRead: (slug: String, chapterSlug: String) -&gt; Unit, )</ID>
+    <ID>FunctionNaming:NovelReaderScreen.kt$@Composable fun NovelReaderRoute( slug: String, chapterSlug: String, onBack: () -&gt; Unit, onChapter: (slug: String, chapterSlug: String) -&gt; Unit, )</ID>
+    <ID>FunctionNaming:NovelReaderScreen.kt$@Composable private fun NovelReaderScreen( state: NovelReaderState, onBack: () -&gt; Unit, onChapter: (slug: String, chapterSlug: String) -&gt; Unit, onRetry: () -&gt; Unit, )</ID>
+    <ID>FunctionNaming:PersonalCard.kt$@Composable fun PersonalRatingNoteCard( rating: Int, note: String, onSave: (rating: Int, note: String) -&gt; Unit, modifier: Modifier = Modifier, )</ID>
+    <ID>FunctionNaming:PlayerScreen.kt$@Composable private fun BookmarkSection( bookmarks: List&lt;PlaybackBookmarkEntity&gt;, onSeek: (Long) -&gt; Unit, onDelete: (Long) -&gt; Unit, modifier: Modifier = Modifier, )</ID>
+    <ID>FunctionNaming:PlayerScreen.kt$@Composable private fun Controls( player: ExoPlayer, playback: PlaybackState, state: PlayerUiState, /** Skippable ranges (AniSkip segments, the user's OP mark) drawn on the seekbar. */ markers: List&lt;Pair&lt;Long, Long&gt;&gt;, /** Wall-clock sleep deadline; the top bar counts it down while armed. */ sleepAtMs: Long?, fullscreen: Boolean, pipSupported: Boolean, onLock: () -&gt; Unit, onBack: () -&gt; Unit, onToggleFullscreen: () -&gt; Unit, onOpenSettings: () -&gt; Unit, onEnterPip: () -&gt; Unit, onNext: () -&gt; Unit, onPrevious: () -&gt; Unit, onBookmark: () -&gt; Unit, onInteract: () -&gt; Unit, )</ID>
+    <ID>FunctionNaming:PlayerScreen.kt$@Composable private fun DownloadRow( state: PlayerUiState, download: DownloadItem?, onDownload: (StreamSource) -&gt; Unit, onDelete: () -&gt; Unit, )</ID>
+    <ID>FunctionNaming:PlayerScreen.kt$@Composable private fun EndOverlay( next: Episode?, nextSeason: SeasonEntry?, onOpenSeason: (Anime) -&gt; Unit, autoPlay: Boolean, onNext: () -&gt; Unit, onReplay: () -&gt; Unit, )</ID>
+    <ID>FunctionNaming:PlayerScreen.kt$@Composable private fun EpisodeInfo( state: PlayerUiState, download: DownloadItem?, onSelectSource: (StreamSource) -&gt; Unit, onPlay: (Episode) -&gt; Unit, onNext: () -&gt; Unit, onPrevious: () -&gt; Unit, onDownload: (StreamSource) -&gt; Unit, onDeleteDownload: () -&gt; Unit, bookmarks: List&lt;PlaybackBookmarkEntity&gt;, onSeekBookmark: (Long) -&gt; Unit, onDeleteBookmark: (Long) -&gt; Unit, modifier: Modifier = Modifier, )</ID>
+    <ID>FunctionNaming:PlayerScreen.kt$@Composable private fun LevelIndicator(icon: ImageVector, level: Float, modifier: Modifier)</ID>
+    <ID>FunctionNaming:PlayerScreen.kt$@Composable private fun LockedLayer(showUnlock: Boolean, onTap: () -&gt; Unit, onUnlock: () -&gt; Unit)</ID>
+    <ID>FunctionNaming:PlayerScreen.kt$@Composable private fun ResizeHint(resize: VideoResize, modifier: Modifier)</ID>
+    <ID>FunctionNaming:PlayerScreen.kt$@Composable private fun SeekBubble(forward: Boolean, seconds: Int, modifier: Modifier)</ID>
+    <ID>FunctionNaming:PlayerScreen.kt$@Composable private fun SheetTitle(text: String)</ID>
+    <ID>FunctionNaming:PlayerScreen.kt$@Composable private fun TransportButton(icon: ImageVector, description: String, enabled: Boolean = true, onClick: () -&gt; Unit)</ID>
+    <ID>FunctionNaming:PlayerScreen.kt$@OptIn(ExperimentalFoundationApi::class) @Composable private fun BookmarkRow(bookmark: PlaybackBookmarkEntity, onSeek: () -&gt; Unit, onDelete: () -&gt; Unit)</ID>
+    <ID>FunctionNaming:PlayerScreen.kt$@OptIn(UnstableApi::class) @Composable fun PlayerRoute( /** Key of the image (episode thumbnail or detail backdrop) that flies into the video area. */ sharedKey: String? = null, onBack: () -&gt; Unit, /** Opens another anime's Detail (the next season at the end of this one). */ onOpenAnime: (Anime) -&gt; Unit = {}, )</ID>
+    <ID>FunctionNaming:PlayerScreen.kt$@OptIn(UnstableApi::class) @kotlin.OptIn(ExperimentalAnimationApi::class) @Composable private fun VideoSurface( player: ExoPlayer, playback: PlaybackState, state: PlayerUiState, settings: AppSettings, resize: VideoResize, onResize: (VideoResize) -&gt; Unit, speed: Float, opMark: OpMark?, segments: List&lt;SkipSegment&gt;, sleep: SleepOption, sleepAtMs: Long?, sleepExpired: Boolean, thumbnailKey: String?, placeholderUrl: String, /** Anime artwork shown when the episode itself has no thumbnail (Animekompi). */ placeholderFallback: String, autoSkipHandledFor: String?, onAutoSkipped: (String) -&gt; Unit, fullscreen: Boolean, inPip: Boolean, pipSupported: Boolean, onBack: () -&gt; Unit, onToggleFullscreen: () -&gt; Unit, onOpenSettings: () -&gt; Unit, onEnterPip: () -&gt; Unit, onNext: () -&gt; Unit, onPrevious: () -&gt; Unit, onOpenAnime: (Anime) -&gt; Unit, onBookmark: () -&gt; Unit, /** One-line first-time hint next to the bookmark button; false once dismissed. */ bookmarkHint: Boolean, onDismissBookmarkHint: () -&gt; Unit, onRetry: () -&gt; Unit, modifier: Modifier, )</ID>
+    <ID>FunctionNaming:PlayerScreen.kt$@OptIn(UnstableApi::class) @kotlin.OptIn(ExperimentalMaterial3Api::class) @Composable private fun PlayerSettingsSheet( sources: List&lt;StreamSource&gt;, current: StreamSource?, recommended: StreamSource?, speed: Float, resize: VideoResize, positionMs: Long, opMark: OpMark?, sleep: SleepOption, customMinutes: Int, onDismiss: () -&gt; Unit, onSource: (StreamSource) -&gt; Unit, onSpeed: (Float) -&gt; Unit, onResize: (VideoResize) -&gt; Unit, onMarkOpStart: () -&gt; Unit, onMarkOpEnd: () -&gt; Unit, onClearOpMark: () -&gt; Unit, onSleep: (SleepOption) -&gt; Unit, onCustomMinutes: (Int) -&gt; Unit, bookmarks: List&lt;PlaybackBookmarkEntity&gt;, onAddBookmark: () -&gt; Unit, onSeekBookmark: (Long) -&gt; Unit, onDeleteBookmark: (Long) -&gt; Unit, /** Null for a downloaded episode: its file can't be handed to another app. */ onOpenExternal: (() -&gt; Unit)?, )</ID>
+    <ID>FunctionNaming:ProfileScreen.kt$@Composable private fun Header(p: ProfileUi, displayName: String, onEdit: () -&gt; Unit)</ID>
+    <ID>FunctionNaming:ProfileScreen.kt$@Composable private fun NameDialog(current: String, onDismiss: () -&gt; Unit, onSave: (String) -&gt; Unit)</ID>
+    <ID>FunctionNaming:ProfileScreen.kt$@Composable private fun QuestCard(q: QuestUi, onClaim: () -&gt; Unit)</ID>
+    <ID>FunctionNaming:ProfileScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun ProfileRoute(onBack: () -&gt; Unit)</ID>
+    <ID>FunctionNaming:QrTransferScreen.kt$@Composable fun QrScanRoute(onBack: () -&gt; Unit)</ID>
+    <ID>FunctionNaming:QrTransferScreen.kt$@Composable private fun QrCameraPreview(active: Boolean, onFrame: (String) -&gt; Unit)</ID>
+    <ID>FunctionNaming:QrTransferScreen.kt$@Composable private fun QrExportContent(state: QrExportState.Ready, modifier: Modifier)</ID>
+    <ID>FunctionNaming:QrTransferScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun QrExportRoute(onBack: () -&gt; Unit)</ID>
+    <ID>FunctionNaming:RenderEffect.kt$@RequiresApi(Build.VERSION_CODES.S) internal fun ColorFilterEffect( renderEffect: RenderEffect?, colorFilter: ColorFilter ): RenderEffect</ID>
+    <ID>FunctionNaming:RenderEffect.kt$@RequiresApi(Build.VERSION_CODES.TIRAMISU) internal fun RuntimeShaderEffect( runtimeShader: RuntimeShader, uniformShaderName: String ): RenderEffect</ID>
+    <ID>FunctionNaming:ScheduleScreen.kt$@Composable private fun ScheduleRow(anime: Anime, origin: String, onClick: () -&gt; Unit, isLast: Boolean = false)</ID>
+    <ID>FunctionNaming:ScheduleScreen.kt$@Composable private fun ScheduleSkeleton()</ID>
+    <ID>FunctionNaming:ScheduleScreen.kt$@Composable private fun SeasonPage( state: SeasonTab, onRetry: () -&gt; Unit, onAnimeClick: OpenAnime, favoriteIds: Set&lt;String&gt;, mineOnly: Boolean, )</ID>
+    <ID>FunctionNaming:ScheduleScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun ScheduleRoute(onAnimeClick: OpenAnime)</ID>
+    <ID>FunctionNaming:ScheduleWidget.kt$@Composable private fun Hero(context: Context, day: Day, anime: Anime, res: Resources)</ID>
+    <ID>FunctionNaming:ScheduleWidget.kt$@Composable private fun LoadingState(message: String)</ID>
+    <ID>FunctionNaming:ScheduleWidget.kt$@Composable private fun ScheduleRow(context: Context, anime: Anime, res: Resources, compact: Boolean)</ID>
+    <ID>FunctionNaming:ScheduleWidget.kt$@Composable private fun WidgetBody(context: Context, day: Day, state: ScheduleState)</ID>
+    <ID>FunctionNaming:SettingsScreen.kt$@Composable private fun ActionRow(icon: ImageVector, title: String, subtitle: String?, onClick: (() -&gt; Unit)?)</ID>
+    <ID>FunctionNaming:SettingsScreen.kt$@Composable private fun Group(title: String)</ID>
+    <ID>FunctionNaming:SettingsScreen.kt$@Composable private fun NotificationBlockedCard(title: String, subtitle: String, action: String, onAction: () -&gt; Unit)</ID>
+    <ID>FunctionNaming:SettingsScreen.kt$@Composable private fun SwitchRow(icon: ImageVector, title: String, subtitle: String?, checked: Boolean, onChange: (Boolean) -&gt; Unit)</ID>
+    <ID>FunctionNaming:SettingsScreen.kt$@Composable private fun ThemePresetCard( preset: ThemePreset, selected: Boolean, enabled: Boolean, onClick: () -&gt; Unit, )</ID>
+    <ID>FunctionNaming:SettingsScreen.kt$@OptIn(ExperimentalLayoutApi::class) @Composable private fun &lt;T&gt; ChoiceRow( icon: ImageVector, title: String, options: List&lt;T&gt;, selected: T, label: (T) -&gt; String, onSelect: (T) -&gt; Unit, )</ID>
+    <ID>FunctionNaming:SettingsScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun SettingsRoute(onBack: () -&gt; Unit, onOpenLegal: (String) -&gt; Unit, onQrSend: () -&gt; Unit = {}, onQrReceive: () -&gt; Unit = {})</ID>
+    <ID>FunctionNaming:SourceDetailScreen.kt$@Composable fun SourceDetailScreen( engine: SourceGateway, pack: SourcePack, slug: String, onBack: () -&gt; Unit, onPlay: (SourceEpisode, String, String) -&gt; Unit, onOpen: (String) -&gt; Unit, onSearch: () -&gt; Unit = {}, onSettings: () -&gt; Unit = {}, /** Poster dari kartu beranda: sumber utama, halaman detail kerap hanya memberi favicon. */ posterAwal: String = "", /** Label kategori dari kartu (Hentai / Sub / JAV / Ongoing). */ tagKartu: List&lt;String&gt; = emptyList(), )</ID>
+    <ID>FunctionNaming:SourceDetailScreen.kt$@Composable private fun EpisodeRowSource( poster: String, ep: SourceEpisode, judulSeri: String, progress: WatchHistoryEntity?, isResume: Boolean, onClick: () -&gt; Unit, )</ID>
+    <ID>FunctionNaming:SourceDetailScreen.kt$@Composable private fun InfoGridSource(d: SourceDetail)</ID>
+    <ID>FunctionNaming:SourceDetailScreen.kt$@Composable private fun SourceDetailTopBar( solid: Boolean, title: String, onBack: () -&gt; Unit, onSearch: () -&gt; Unit, onSettings: () -&gt; Unit, )</ID>
+    <ID>FunctionNaming:SourceDetailScreen.kt$@Composable private fun SourceEpisodeHeader( label: String, jumlah: Int, cariBuka: Boolean, cari: String, onCariBuka: () -&gt; Unit, onCari: (String) -&gt; Unit, )</ID>
+    <ID>FunctionNaming:SourceDetailScreen.kt$@Composable private fun SourceSynopsis(text: String)</ID>
+    <ID>FunctionNaming:SourceDetailScreen.kt$@OptIn(ExperimentalLayoutApi::class) @Composable private fun DetailHeader( d: SourceDetail, poster: String = d.poster, tags: List&lt;String&gt; = d.tags, tint: Color = Color.Transparent, )</ID>
+    <ID>FunctionNaming:SourceExploreScreen.kt$@OptIn(ExperimentalLayoutApi::class) @Composable internal fun SourceExploreScreen( engine: SourceGateway, onBack: () -&gt; Unit, onOpen: (String) -&gt; Unit, onSearch: () -&gt; Unit = {}, onSettings: () -&gt; Unit = {}, )</ID>
+    <ID>FunctionNaming:SourceHomeScreen.kt$@Composable fun SourceHomeScreen( pack: SourcePack, switch: SourceSwitchState, listState: androidx.compose.foundation.lazy.LazyListState = rememberLazyListState(), onSearch: () -&gt; Unit = {}, onSettings: () -&gt; Unit = {}, /** "beranda" | "detail" | "putar" — dipakai induk untuk menyembunyikan switcher. */ onLayar: (String) -&gt; Unit = {}, /** Label kategori di kanan atas bar beranda (mis. "Hentai"); null menyembunyikan switch. */ categoryLabel: String? = null, onCategoryClick: () -&gt; Unit = {}, modifier: Modifier = Modifier, )</ID>
+    <ID>FunctionNaming:SourceHomeScreen.kt$@Composable private fun SectionListScreen( judul: String, items: List&lt;SourceItem&gt;, onBack: () -&gt; Unit, onOpen: (String) -&gt; Unit, onSearch: () -&gt; Unit, onSettings: () -&gt; Unit, engine: SourceGateway? = null, seksi: SourceSection? = null, )</ID>
+    <ID>FunctionNaming:SourcePlayerScreen.kt$@Composable internal fun SourcePlayer( play: Play, onBack: () -&gt; Unit, onProgress: (Long, Long) -&gt; Unit = { _, _ -&gt; }, onPindah: (String) -&gt; Unit = {}, )</ID>
+    <ID>FunctionNaming:SourcePlayerScreen.kt$@Composable private fun LevelIndikator( icon: ImageVector, level: Float, modifier: Modifier, )</ID>
+    <ID>FunctionNaming:SourcePlayerScreen.kt$@Composable private fun SeekBubbleSource( forward: Boolean, seconds: Int, modifier: Modifier, )</ID>
+    <ID>FunctionNaming:SourcePlayerScreen.kt$@Composable private fun TransportButton( icon: ImageVector, deskripsi: String, onClick: () -&gt; Unit, )</ID>
+    <ID>FunctionNaming:SourcePlayerScreen.kt$@OptIn(ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class) @Composable private fun ExoPlayerBox( play: Play, onBack: () -&gt; Unit, onProgress: (Long, Long) -&gt; Unit = { _, _ -&gt; }, onPindah: (String) -&gt; Unit = {}, onGagal: () -&gt; Unit, )</ID>
+    <ID>FunctionNaming:SourcePlayerScreen.kt$@SuppressLint("SetJavaScriptEnabled") @Composable private fun WebPlayer(url: String)</ID>
+    <ID>FunctionNaming:SourceSwitch.kt$@Composable fun SourceSwitchBar( state: SourceSwitchState, packs: List&lt;SourcePack&gt;, modifier: Modifier = Modifier, onChange: (Boolean) -&gt; Unit = {}, )</ID>
+    <ID>FunctionNaming:SourceSwitch.kt$@Composable fun SourceSwitchSlot( state: SourceSwitchState, packs: List&lt;SourcePack&gt;, modifier: Modifier = Modifier, onChange: (Boolean) -&gt; Unit = {}, )</ID>
+    <ID>FunctionNaming:StatsScreen.kt$@Composable private fun BarChart(title: String, labels: List&lt;String&gt;, minutes: List&lt;Int&gt;)</ID>
+    <ID>FunctionNaming:StatsScreen.kt$@Composable private fun RecapCard(stats: WatchStats, monthYear: String)</ID>
+    <ID>FunctionNaming:StatsScreen.kt$@Composable private fun RecapLine(text: String)</ID>
+    <ID>FunctionNaming:StatsScreen.kt$@Composable private fun SectionLabel(text: String)</ID>
+    <ID>FunctionNaming:StatsScreen.kt$@Composable private fun StatCard(label: String, value: String, caption: String?, modifier: Modifier = Modifier, onClick: () -&gt; Unit)</ID>
+    <ID>FunctionNaming:StatsScreen.kt$@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class) @Composable fun StatsRoute(onBack: () -&gt; Unit, onExplore: () -&gt; Unit)</ID>
+    <ID>FunctionNaming:StatsWidget.kt$@Composable private fun Small(stats: WatchStats, res: Resources)</ID>
+    <ID>FunctionNaming:StatsWidget.kt$@Composable private fun StatCard( value: String, label: String, container: ColorProvider, onContainer: ColorProvider, modifier: GlanceModifier, valueSize: TextUnit, @DrawableRes fallback: Int, )</ID>
+    <ID>FunctionNaming:StatsWidget.kt$@Composable private fun Tall(stats: WatchStats, res: Resources)</ID>
+    <ID>FunctionNaming:StatsWidget.kt$@Composable private fun Wide(stats: WatchStats, res: Resources)</ID>
+    <ID>FunctionNaming:StatsWidget.kt$@Composable private fun WidgetBody(context: Context, stats: WatchStats)</ID>
+    <ID>FunctionNaming:Theme.kt$@Composable fun KahoonTheme(settings: AppSettings = AppSettings(), content: @Composable () -&gt; Unit)</ID>
+    <ID>FunctionNaming:TrailerDialog.kt$@Composable fun InlineTrailerPlayer( thumbnail: String, fallbackThumbnail: String, trailerUrl: String, modifier: Modifier = Modifier, )</ID>
+    <ID>FunctionNaming:TrailerPlayerScreen.kt$@Composable fun TrailerPlayerRoute( url: String, title: String, thumbnail: String, onBack: () -&gt; Unit, )</ID>
+    <ID>FunctionNaming:TrailerPlayerScreen.kt$@Composable private fun TrailerExoPlayer(streams: TrailerStreams, onConfirmed: () -&gt; Unit, onFailed: () -&gt; Unit)</ID>
+    <ID>FunctionNaming:WeeklyStatsWidget.kt$@Composable private fun Small(week: WeekSummary, res: Resources)</ID>
+    <ID>FunctionNaming:WeeklyStatsWidget.kt$@Composable private fun Tall(context: Context, week: WeekSummary, res: Resources)</ID>
+    <ID>FunctionNaming:WeeklyStatsWidget.kt$@Composable private fun WeekBars(days: List&lt;DayBar&gt;, barHeight: Dp, modifier: GlanceModifier = GlanceModifier)</ID>
+    <ID>FunctionNaming:WeeklyStatsWidget.kt$@Composable private fun WeeklyCard( value: String, label: String, modifier: GlanceModifier, onContainer: ColorProvider, valueSize: TextUnit, labelMaxLines: Int, )</ID>
+    <ID>FunctionNaming:WeeklyStatsWidget.kt$@Composable private fun Wide(week: WeekSummary, res: Resources)</ID>
+    <ID>FunctionNaming:WeeklyStatsWidget.kt$@Composable private fun WidgetBody(context: Context, week: WeekSummary)</ID>
+    <ID>FunctionNaming:WidgetCommon.kt$@Composable internal fun WidgetEmptyState(message: String, actionLabel: String, action: Action, hint: String? = null)</ID>
+    <ID>FunctionNaming:WidgetCommon.kt$@Composable internal fun WidgetHeader(text: String, modifier: GlanceModifier = GlanceModifier, fontSize: TextUnit = 13.sp)</ID>
+    <ID>FunctionNaming:WidgetCommon.kt$@Composable internal fun WidgetPill(text: String, primary: Boolean = false, fontSize: TextUnit = 11.sp)</ID>
+    <ID>FunctionNaming:WidgetCommon.kt$@Composable internal fun WidgetPoster(title: String, poster: Bitmap?, modifier: GlanceModifier)</ID>
+    <ID>FunctionNaming:WidgetCommon.kt$@Composable internal fun WidgetProgress(value: Float, height: Dp, track: ColorProvider)</ID>
+    <ID>FunctionNaming:WidgetCommon.kt$@Composable internal fun WidgetTheme(content: @Composable () -&gt; Unit)</ID>
+    <ID>FunctionNaming:WidgetConfigActivity.kt$@Composable private fun PresetCard(preset: SizePreset, selected: Boolean, onClick: () -&gt; Unit)</ID>
+    <ID>FunctionNaming:WidgetConfigActivity.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable private fun ConfigScreen(widgetName: String, onConfirm: (SizePreset) -&gt; Unit, onCancel: () -&gt; Unit)</ID>
+    <ID>ImplicitDefaultLocale:MangaTranslateV2ChapterTranslator.kt$MtSession$String.format("%08x", t)</ID>
+    <ID>InstanceOfCheckForException:MangaTranslateV2ChapterTranslator.kt$MangaTranslateV2ChapterTranslator$e is IOException</ID>
+    <ID>InstanceOfCheckForException:MangaTranslateV2ChapterTranslator.kt$MangaTranslateV2ChapterTranslator$e is InterruptedException</ID>
+    <ID>InstanceOfCheckForException:MangaTranslateV2ChapterTranslator.kt$MangaTranslateV2ChapterTranslator$e is MtV2Exception</ID>
+    <ID>InstanceOfCheckForException:MangaTranslateV2ChapterTranslator.kt$MangaTranslateV2ChapterTranslator$e is java.util.concurrent.CancellationException</ID>
+    <ID>InstanceOfCheckForException:MangaTranslation.kt$IsMangaChapterTranslator$e is IOException</ID>
+    <ID>LoopWithTooManyJumpStatements:AnimekompiSource.kt$AnimekompiSource$for</ID>
+    <ID>LoopWithTooManyJumpStatements:ChopperApi.kt$ChopperApi$for</ID>
+    <ID>LoopWithTooManyJumpStatements:KakaMangaSource.kt$KakaMangaSource$for</ID>
+    <ID>LoopWithTooManyJumpStatements:KuramanimeSource.kt$KuramanimeSource$for</ID>
+    <ID>LoopWithTooManyJumpStatements:MangaDownloads.kt$while</ID>
+    <ID>LoopWithTooManyJumpStatements:MangaParkSource.kt$MangaParkSource$for</ID>
+    <ID>LoopWithTooManyJumpStatements:MangaTranslateV2ChapterTranslator.kt$MangaTranslateV2ChapterTranslator$for</ID>
+    <ID>LoopWithTooManyJumpStatements:MangaTranslateV2ChapterTranslator.kt$MangaTranslateV2ChapterTranslator$while</ID>
+    <ID>LoopWithTooManyJumpStatements:MangaTranslation.kt$IsMangaChapterTranslator$for</ID>
+    <ID>LoopWithTooManyJumpStatements:MangaTranslation.kt$IsMangaChapterTranslator$while</ID>
+    <ID>LoopWithTooManyJumpStatements:NovelRepository.kt$NovelRepository$for</ID>
+    <ID>LoopWithTooManyJumpStatements:RawkumaSource.kt$RawkumaSource$for</ID>
+    <ID>LoopWithTooManyJumpStatements:ReleaseNotifyWorker.kt$ReleaseNotifyWorker$for</ID>
+    <ID>LoopWithTooManyJumpStatements:SourceEngine.kt$SourceEngine$for</ID>
+    <ID>LoopWithTooManyJumpStatements:StringsCompletenessTest.kt$StringsCompletenessTest$for</ID>
+    <ID>LoopWithTooManyJumpStatements:TrailerStreamResolver.kt$for</ID>
+    <ID>LoopWithTooManyJumpStatements:WebtoonSource.kt$WebtoonSource$while</ID>
+    <ID>LoopWithTooManyJumpStatements:WebtoonSource.kt$while</ID>
+    <ID>MatchingDeclarationName:FuwaNavHost.kt$Routes</ID>
+    <ID>MatchingDeclarationName:LegalScreen.kt$LegalText</ID>
+    <ID>MatchingDeclarationName:LibraryScreen.kt$LibraryViewModel : ViewModel</ID>
+    <ID>MatchingDeclarationName:MangaLibraryTab.kt$MangaShelfViewModel : ViewModel</ID>
+    <ID>MatchingDeclarationName:ProfileScreen.kt$ProfileViewModel : ViewModel</ID>
+    <ID>MatchingDeclarationName:QrTransfer.kt$QrFrames</ID>
+    <ID>MatchingDeclarationName:SettingsScreen.kt$SettingsViewModel : ViewModel</ID>
+    <ID>MatchingDeclarationName:SleepTimer.kt$SleepOption</ID>
+    <ID>MatchingDeclarationName:SourceSwitch.kt$SourceSwitchState</ID>
+    <ID>MatchingDeclarationName:StatsScreen.kt$StatsViewModel : ViewModel</ID>
+    <ID>MayBeConst:WebtoonSource.kt$private val WT_UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36"</ID>
+    <ID>NewLineAtEndOfFile:AgeGateScreen.kt$com.kahoon.app.ui.legal.AgeGateScreen.kt</ID>
+    <ID>NewLineAtEndOfFile:SourceSwitch.kt$com.kahoon.app.ui.source.SourceSwitch.kt</ID>
+    <ID>SafeCast:KakaMangaSource.kt$KakaMangaSource$if (it is String) it else null</ID>
+    <ID>SafeCast:RawkumaSource.kt$RawkumaSource$if (it is String) it else null</ID>
+    <ID>SpreadOperator:UiText.kt$UiText$(id, *args.map { if (it is UiText) it.resolve(res) else it }.toTypedArray())</ID>
+    <ID>SwallowedException:DownloadRepository.kt$DownloadRepository$e: Exception</ID>
+    <ID>SwallowedException:HomeViewModel.kt$HomeViewModel$e: Exception</ID>
+    <ID>SwallowedException:KuramanimeSource.kt$KuramanimeSource$e: Exception</ID>
+    <ID>SwallowedException:MangaDownloadWorker.kt$MangaDownloadWorker$e: Exception</ID>
+    <ID>SwallowedException:MangaDownloads.kt$MangaDownloadRepository$e: Exception</ID>
+    <ID>SwallowedException:NovelDetailScreen.kt$NovelDetailViewModel$e: Exception</ID>
+    <ID>SwallowedException:NovelHome.kt$NovelHomeViewModel$e: Exception</ID>
+    <ID>SwallowedException:NovelReaderScreen.kt$NovelReaderViewModel$e: Exception</ID>
+    <ID>SwallowedException:NovelRepository.kt$NovelRepository$e: Exception</ID>
+    <ID>SwallowedException:PlayerScreen.kt$e: ActivityNotFoundException</ID>
+    <ID>SwallowedException:SourceEngine.kt$SourceEngine.Companion.&lt;no name provided&gt;$e: java.io.IOException</ID>
+    <ID>ThrowsCount:AnimekompiSource.kt$AnimekompiSource$suspend fun stream(episodeId: String): EpisodeStream</ID>
+    <ID>ThrowsCount:ExploreViewModel.kt$ExploreViewModel$private fun searchManga(query: String)</ID>
+    <ID>ThrowsCount:MangaReaderScreen.kt$MangaReaderViewModel$fun open(chapterId: String)</ID>
+    <ID>ThrowsCount:MangaRepository.kt$MangaRepository$suspend fun detail(id: String): Manga</ID>
+    <ID>ThrowsCount:MangaTranslateV2ChapterTranslator.kt$MangaTranslateV2ChapterTranslator$private fun downloadPage(url: String): ByteArray</ID>
+    <ID>ThrowsCount:MangaTranslateV2ChapterTranslator.kt$MangaTranslateV2ChapterTranslator$private fun downloadTranslatedResult(url: String): ByteArray</ID>
+    <ID>ThrowsCount:MangaTranslateV2ChapterTranslator.kt$MangaTranslateV2ChapterTranslator$private fun saveAsPng(bytes: ByteArray, out: File)</ID>
+    <ID>ThrowsCount:MangaTranslateV2ChapterTranslator.kt$MangaTranslateV2ChapterTranslator$private fun translateOne(imageBytes: ByteArray, sourceLanguage: String): ByteArray</ID>
+    <ID>ThrowsCount:MangaTranslateV2ChapterTranslator.kt$MangaTranslateV2ChapterTranslator$private fun translateOneWithKey(apiKey: String, imageBytes: ByteArray, sourceLanguage: String): ByteArray</ID>
+    <ID>ThrowsCount:MangaTranslateV2ChapterTranslator.kt$MangaTranslateV2ChapterTranslator$private fun translatePageWithRetry(url: String, out: File, sourceLanguage: String)</ID>
+    <ID>ThrowsCount:MangaTranslation.kt$IsMangaChapterTranslator$private fun create(bytes: ByteArray, visitId: String, deviceId: String): IsResult</ID>
+    <ID>ThrowsCount:MangaTranslation.kt$IsMangaChapterTranslator$private fun downloadPage(url: String): ByteArray</ID>
+    <ID>ThrowsCount:MangaTranslation.kt$IsMangaChapterTranslator$private fun poll(task: IsTaskPayload, visitId: String, deviceId: String, maxSeconds: Int = 180): IsResult</ID>
+    <ID>ThrowsCount:MangaTranslation.kt$IsMangaChapterTranslator$private fun translateOne(imageBytes: ByteArray): Bitmap</ID>
+    <ID>ThrowsCount:MangaTranslationInstrumentedTest.kt$MangaTranslationInstrumentedTest$private fun downloadPage(app: KahoonApp, url: String): ByteArray</ID>
+    <ID>TooGenericExceptionCaught:AnimeLinkRepository.kt$AnimeLinkRepository$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:AnimeRepository.kt$AnimeRepository$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:BackupRepository.kt$BackupRepository$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:DownloadRepository.kt$DownloadRepository$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:ExploreViewModel.kt$ExploreViewModel$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:HomeViewModel.kt$HomeViewModel$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:KuramanimeSource.kt$KuramanimeSource$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:MangaDetailScreen.kt$MangaDetailViewModel$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:MangaDownloadWorker.kt$MangaDownloadWorker$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:MangaDownloads.kt$MangaDownloadRepository$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:MangaExplore.kt$MangaExploreViewModel$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:MangaHome.kt$MangaHomeViewModel$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:MangaReaderScreen.kt$MangaReaderViewModel$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:MangaTranslateV2ChapterTranslator.kt$MangaTranslateV2ChapterTranslator$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:MangaTranslateV2ChapterTranslator.kt$MangaTranslateV2ChapterTranslator$e: Throwable</ID>
+    <ID>TooGenericExceptionCaught:MangaTranslateWorker.kt$MangaTranslateWorker$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:MangaTranslation.kt$IsMangaChapterTranslator$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:NovelDetailScreen.kt$NovelDetailViewModel$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:NovelHome.kt$NovelHomeViewModel$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:NovelReaderScreen.kt$NovelReaderViewModel$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:NovelRepository.kt$NovelRepository$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:SkipRepository.kt$SkipRepository$e: Exception</ID>
+    <ID>TopLevelPropertyNaming:BackdropFreeze.kt$/** * Matches NavTransitionFreeze's window: the same slide+fade tween(200) every NavHost * transition in MainActivity uses, plus frame-delivery slop. */ private const val BackdropEntryFreezeWindowNs = 300_000_000L</ID>
+    <ID>TopLevelPropertyNaming:BackdropFreeze.kt$private const val BackdropFreezeSafetyNs = 900_000_000L</ID>
+    <ID>TopLevelPropertyNaming:DrawBackdropModifier.kt$/** Defensive cap on a loop-bucket pool's size — see [DrawBackdropNode.drawBucketedLayer]. */ private const val LoopPoolMaxSize = 64</ID>
+    <ID>TopLevelPropertyNaming:DrawBackdropModifier.kt$/** How often a frozen glass surface checks whether its freeze has lifted. */ private const val ThawPollMs = 48L</ID>
+    <ID>TopLevelPropertyNaming:GlassPress.kt$/** The puck's pressed scale: the reference's 78/56 — a ~39% swell under the finger. */ private const val PressedScale = 78f / 56f</ID>
+    <ID>TopLevelPropertyNaming:GlassPress.kt$/** Travel (px) past which a press becomes a drag instead of a tap. */ private const val TapSlopPx = 12f</ID>
+    <ID>TopLevelPropertyNaming:Shaders.kt$/** Upper bound of glass surfaces [MultiRefractionShaderString] refracts in one pass. */ internal const val MultiRefractionMaxShapes = 8</ID>
+    <ID>TopLevelPropertyNaming:Shaders.kt$internal const val AmbientHighlightShaderString = """ // Compute these shared values once on the CPU instead of for every pixel. uniform float2 halfSize; uniform float minHalf; uniform float4 cornerRadii; uniform float2 lightDir; uniform float falloff; $RoundedRectSDF half4 main(float2 coord) { float2 centeredCoord = coord - halfSize; float radius = radiusAt(coord, cornerRadii); float gradRadius = min(radius * 1.5, minHalf); float2 grad = gradSdRoundedRect(centeredCoord, halfSize, gradRadius); float d = dot(grad, lightDir); float intensity = pow(abs(d), falloff); float t = step(0.0, d); return half4(t, t, t, 1.0) * intensity; }"""</ID>
+    <ID>TopLevelPropertyNaming:Shaders.kt$internal const val DefaultHighlightShaderString = """ // Compute these shared values once on the CPU instead of for every pixel. uniform float2 halfSize; uniform float minHalf; uniform float4 cornerRadii; layout(color) uniform half4 color; uniform float2 lightDir; uniform float falloff; $RoundedRectSDF half4 main(float2 coord) { float2 centeredCoord = coord - halfSize; float radius = radiusAt(coord, cornerRadii); float gradRadius = min(radius * 1.5, minHalf); float2 grad = gradSdRoundedRect(centeredCoord, halfSize, gradRadius); float d = dot(grad, lightDir); float intensity = pow(abs(d), falloff); return color * intensity; }"""</ID>
+    <ID>TopLevelPropertyNaming:Shaders.kt$internal const val RoundedRectRefractionShaderString = """ uniform shader content; // These values are computed once on the CPU instead of for every pixel. uniform float2 halfSize; uniform float minHalf; uniform float2 offset; uniform float4 cornerRadii; uniform float refractionHeight; uniform float refractionAmount; uniform float depthEffect; uniform int circleMapMode; $RoundedRectSDF float circleMap(float x) { if (circleMapMode == 1) { return x * x; } return 1.0 - sqrt(1.0 - x * x); } half4 main(float2 coord) { float2 centeredCoord = (coord + offset) - halfSize; float radius = radiusAt(coord, cornerRadii); float sd = sdRoundedRect(centeredCoord, halfSize, radius); if (-sd &gt;= refractionHeight) { return content.eval(coord); } sd = min(sd, 0.0); float d = circleMap(1.0 - -sd / refractionHeight) * refractionAmount; float gradRadius = min(radius * 1.5, minHalf); float2 gradBase = gradSdRoundedRect(centeredCoord, halfSize, gradRadius); float2 grad; if (depthEffect &gt; 0.5) { grad = normalize(gradBase + normalize(centeredCoord)); } else { grad = gradBase; } float2 refractedCoord = coord + d * grad; return content.eval(refractedCoord); }"""</ID>
+    <ID>TopLevelPropertyNaming:Shaders.kt$private const val RoundedRectSDF = """ float radiusAt(float2 coord, float4 radii) { if (coord.x &gt;= 0.0) { if (coord.y &lt;= 0.0) return radii.y; else return radii.z; } else { if (coord.y &lt;= 0.0) return radii.x; else return radii.w; } } float sdRoundedRect(float2 coord, float2 halfSize, float radius) { float2 cornerCoord = abs(coord) - (halfSize - float2(radius)); float outside = length(max(cornerCoord, 0.0)) - radius; float inside = min(max(cornerCoord.x, cornerCoord.y), 0.0); return outside + inside; } float2 gradSdRoundedRect(float2 coord, float2 halfSize, float radius) { float2 cornerCoord = abs(coord) - (halfSize - float2(radius)); if (cornerCoord.x &gt;= 0.0 || cornerCoord.y &gt;= 0.0) { return sign(coord) * normalize(max(cornerCoord, 0.0)); } else { float gradX = step(cornerCoord.y, cornerCoord.x); return sign(coord) * float2(gradX, 1.0 - gradX); } }"""</ID>
+    <ID>UnusedParameter:DetailScreen.kt$onPlayTrailer: (url: String, title: String, thumb: String) -&gt; Unit</ID>
+    <ID>UnusedParameter:HomeScreen.kt$onMangaContinue: (MangaHistoryEntity) -&gt; Unit</ID>
+    <ID>UnusedParameter:HomeScreen.kt$onSearch: () -&gt; Unit</ID>
+    <ID>UnusedParameter:HomeScreen.kt$onSettings: () -&gt; Unit</ID>
+    <ID>UnusedParameter:LibraryScreen.kt$onOpenManga: () -&gt; Unit = {}</ID>
+    <ID>UnusedParameter:MangaRepository.kt$MangaRepository$dataSaver: Boolean = false</ID>
+    <ID>UnusedParameter:MangaRepository.kt$MangaRepository$forceRefresh: Boolean = false</ID>
+    <ID>UnusedParameter:MangaRepository.kt$MangaRepository$order: MangaOrder</ID>
+    <ID>UnusedParameter:MangaRepository.kt$MangaRepository$status: MangaStatus? = null</ID>
+    <ID>UnusedParameter:MangaRepository.kt$MangaRepository$type: MangaType? = null</ID>
+    <ID>UnusedParameter:NovelHome.kt$onRefresh: () -&gt; Unit</ID>
+    <ID>UnusedParameter:ScheduleWidget.kt$res: Resources</ID>
+    <ID>UnusedParameter:TrailerDialog.kt$TrailerBridge$code: String?</ID>
+    <ID>UnusedParameter:WeeklyStatsWidget.kt$context: Context</ID>
+    <ID>UnusedPrivateMember:HomeScreen.kt$@Composable private fun AmbientBackdrop(url: String, modifier: Modifier = Modifier)</ID>
+    <ID>UnusedPrivateMember:HomeScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable private fun MangaContinueCard(entry: MangaHistoryEntity, onClick: () -&gt; Unit, onHide: () -&gt; Unit)</ID>
+    <ID>UnusedPrivateMember:MangaExplore.kt$MangaExploreViewModel$private fun stateSnapshotGeneration(): Int</ID>
+    <ID>UnusedPrivateMember:MangaHome.kt$MangaHomeViewModel$private suspend fun load(shelf: MutableStateFlow&lt;MangaShelf&gt;, order: MangaOrder)</ID>
+    <ID>UnusedPrivateMember:MangaReaderScreen.kt$MangaReaderViewModel$private fun translationErrorText(e: Throwable): UiText</ID>
+    <ID>UnusedPrivateProperty:AnimekompiSource.kt$AnimekompiSource$private val mature: suspend () -&gt; Boolean = { false }</ID>
+    <ID>UnusedPrivateProperty:KuramanimeSource.kt$KuramanimeSource$val rating = cleanText(ratingRe.find(body)?.groupValues?.get(1).orEmpty()).takeUnless { it == "?" }</ID>
+    <ID>UnusedPrivateProperty:QrTransfer.kt$QrFrames$private const val PREFIX_LAMA = "FUWA1:"</ID>
+    <ID>UnusedPrivateProperty:UpdateRepository.kt$UpdateRepository$private val settingsStore: SettingsStore</ID>
+    <ID>UseCheckOrError:KakaMangaSource.kt$KakaMangaSource$throw IllegalStateException("Manga not found")</ID>
+    <ID>UseCheckOrError:MangaParkSource.kt$MangaParkSource$throw IllegalStateException("Manga not found")</ID>
+    <ID>UseCheckOrError:RawkumaSource.kt$RawkumaSource$throw IllegalStateException("Manga not found")</ID>
+    <ID>VariableNaming:AnimekompiSource.kt$AnimekompiSource$// Blogger progressive mp4 formats: itag -&gt; playback height. private val BLOGGER_ITAG_HEIGHT = mapOf(17 to 144, 18 to 360, 22 to 720, 34 to 360, 35 to 480, 36 to 240, 37 to 1080, 43 to 360, 59 to 480, 78 to 480)</ID>
+  </CurrentIssues>
+</SmellBaseline>

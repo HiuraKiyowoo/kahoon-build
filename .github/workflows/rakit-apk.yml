@@ -103,6 +103,9 @@ jobs:
             echo "UPDATE_REPO=HiuraKiyowoo/kahoon-build"
           } >> "$GITHUB_ENV"
 
+      - name: Lint (ktlint + detekt)
+        run: ./gradlew :app:ktlintCheck :app:detekt --no-daemon --stacktrace
+
       - name: Rakit APK
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}

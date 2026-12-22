@@ -80,6 +80,9 @@ jobs:
             echo "VERSION_NAME=${BASE#v}-build.${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
           fi
 
+      - name: Lint (ktlint + detekt)
+        run: gradle :app:ktlintCheck :app:detekt --stacktrace
+
       - name: Build APK
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
