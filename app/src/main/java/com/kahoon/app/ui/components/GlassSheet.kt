@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
  * glass fill, rim and sheen come from [liquidGlass]; the drag handle sits inside that glass surface
  * instead of floating in the scrim above it.
  */
+@Suppress("FunctionNaming")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun KahoonGlassSheet(
