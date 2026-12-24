@@ -94,7 +94,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
@@ -127,6 +126,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -189,7 +189,9 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.SnackbarHostState
+import com.kahoon.app.ui.components.KahoonGlassSheet
 import com.kahoon.app.ui.components.KahoonSnackbarHost
+import com.kahoon.app.ui.components.liquidGlass
 import com.kahoon.app.data.Episode
 import com.kahoon.app.data.OpMark
 import com.kahoon.app.data.StreamSource
@@ -1021,16 +1023,17 @@ private fun VideoSurface(
         gestureLevel?.let { (icon, level) -> LevelIndicator(icon, level, Modifier.align(Alignment.Center)) }
         resizeHint?.let { ResizeHint(it, Modifier.align(Alignment.Center)) }
         if (boosting) {
-            Surface(
-                color = Color.Black.copy(alpha = 0.6f),
-                shape = RoundedCornerShape(50),
-                modifier = Modifier.align(Alignment.TopCenter).padding(top = 16.dp),
+            Row(
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 16.dp)
+                    .liquidGlass(RoundedCornerShape(50), dark = true)
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(Modifier.padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.FastForward, null, tint = Color.White, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("${boostedSpeed(baseSpeed, boostLevel)}x".replace(".0x", "x"), color = Color.White, style = MaterialTheme.typography.labelLarge)
-                }
+                Icon(Icons.Rounded.FastForward, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("${boostedSpeed(baseSpeed, boostLevel)}x".replace(".0x", "x"), color = Color.White, style = MaterialTheme.typography.labelLarge)
             }
         }
 
@@ -1083,22 +1086,18 @@ private fun VideoSurface(
             }
         }
         if (bookmarkHint && controlsVisible && !locked && !state.loading) {
-            Surface(
-                color = Color.Black.copy(alpha = 0.7f),
-                contentColor = Color.White,
-                shape = RoundedCornerShape(50),
-                modifier = Modifier
+            Row(
+                Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = if (fullscreen) 76.dp else 60.dp, start = 16.dp, end = 16.dp),
+                    .padding(top = if (fullscreen) 76.dp else 60.dp, start = 16.dp, end = 16.dp)
+                    .liquidGlass(RoundedCornerShape(50), dark = true)
+                    .clickable(onClick = onDismissBookmarkHint)
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    Modifier.clickable(onClick = onDismissBookmarkHint).padding(horizontal = 14.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.Rounded.BookmarkAdd, null, Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.watch_bookmark_hint), style = MaterialTheme.typography.labelMedium)
-                }
+                Icon(Icons.Rounded.BookmarkAdd, null, Modifier.size(16.dp), tint = Color.White)
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.watch_bookmark_hint), style = MaterialTheme.typography.labelMedium, color = Color.White)
             }
         }
 
@@ -1120,22 +1119,24 @@ private fun VideoSurface(
             }
         }
         undoSkipTo?.let { from ->
-            Surface(
-                color = Color.Black.copy(alpha = 0.7f),
-                contentColor = Color.White,
-                shape = RoundedCornerShape(50),
-                modifier = Modifier
+            Row(
+                Modifier
                     .align(Alignment.BottomStart)
-                    .padding(start = if (fullscreen) 32.dp else 12.dp, bottom = if (controlsVisible) 72.dp else 16.dp),
+                    .padding(start = if (fullscreen) 32.dp else 12.dp, bottom = if (controlsVisible) 72.dp else 16.dp)
+                    .liquidGlass(RoundedCornerShape(50), dark = true),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(Modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.watch_intro_skipped), style = MaterialTheme.typography.labelLarge)
-                    TextButton(onClick = {
-                        // Back to where the opening started; autoSkipHandledFor already stops a second skip.
-                        player.seekSafely(from, playback)
-                        undoSkipTo = null
-                    }) { Text(stringResource(R.string.watch_undo), color = MaterialTheme.colorScheme.primary) }
-                }
+                Text(
+                    stringResource(R.string.watch_intro_skipped),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Color.White,
+                    modifier = Modifier.padding(start = 16.dp),
+                )
+                TextButton(onClick = {
+                    // Back to where the opening started; autoSkipHandledFor already stops a second skip.
+                    player.seekSafely(from, playback)
+                    undoSkipTo = null
+                }) { Text(stringResource(R.string.watch_undo), color = MaterialTheme.colorScheme.primary) }
             }
         }
         if (skip != null && skipButtonVisible(controlsVisible, fullscreen, locked)) {
@@ -1144,10 +1145,13 @@ private fun VideoSurface(
                     player.seekSafely(skip.targetMs, playback)
                     if (controlsVisible) scheduleHide()
                 },
-                colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.Black.copy(alpha = 0.55f), contentColor = Color.White),
+                shape = RoundedCornerShape(50),
+                border = null,
+                colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.Transparent, contentColor = Color.White),
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(end = if (fullscreen) 32.dp else 12.dp, bottom = if (controlsVisible) 72.dp else 16.dp),
+                    .padding(end = if (fullscreen) 32.dp else 12.dp, bottom = if (controlsVisible) 72.dp else 16.dp)
+                    .liquidGlass(RoundedCornerShape(50), dark = true),
             ) {
                 Icon(Icons.Rounded.FastForward, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
@@ -1271,19 +1275,17 @@ private fun Controls(
             sleepRemaining?.let { remaining ->
                 val remainingText = formatDuration(remaining)
                 val countdownCd = stringResource(R.string.watch_sleep_countdown_cd, remainingText)
-                Surface(
-                    color = Color.White.copy(alpha = 0.15f),
-                    shape = RoundedCornerShape(50),
-                    modifier = Modifier.padding(end = 4.dp),
+                Row(
+                    Modifier
+                        .padding(end = 4.dp)
+                        .liquidGlass(RoundedCornerShape(50), dark = true)
+                        .semantics { contentDescription = countdownCd }
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(
-                        Modifier.semantics { contentDescription = countdownCd }.padding(horizontal = 10.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(Icons.Rounded.Bedtime, null, tint = Color.White, modifier = Modifier.size(14.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(remainingText, color = Color.White, style = MaterialTheme.typography.labelMedium)
-                    }
+                    Icon(Icons.Rounded.Bedtime, null, tint = Color.White, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(remainingText, color = Color.White, style = MaterialTheme.typography.labelMedium)
                 }
             }
             if (fullscreen) {
@@ -1304,25 +1306,25 @@ private fun Controls(
         ) {
             TransportButton(Icons.Rounded.SkipPrevious, stringResource(R.string.watch_prev_episode), enabled = state.previous != null, onClick = { onPrevious(); onInteract() })
             TransportButton(Icons.Rounded.FastRewind, stringResource(R.string.watch_rewind_10), onClick = { player.seekSafely(player.effectivePosition(playback) - 10_000, playback); onInteract() })
-            Surface(
-                shape = CircleShape,
-                color = Color.White.copy(alpha = 0.18f),
-                modifier = Modifier.size(64.dp).clip(CircleShape).clickable {
-                    if (player.isPlaying) player.pause() else {
-                        if (player.playbackState == Player.STATE_ENDED) player.seekTo(0)
-                        player.play()
-                    }
-                    onInteract()
-                },
+            Box(
+                modifier = Modifier
+                    .size(64.dp)
+                    .liquidGlass(CircleShape, dark = true)
+                    .clickable {
+                        if (player.isPlaying) player.pause() else {
+                            if (player.playbackState == Player.STATE_ENDED) player.seekTo(0)
+                            player.play()
+                        }
+                        onInteract()
+                    },
+                contentAlignment = Alignment.Center,
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        if (playback.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        stringResource(if (playback.isPlaying) R.string.watch_pause else R.string.watch_play),
-                        tint = Color.White,
-                        modifier = Modifier.size(38.dp),
-                    )
-                }
+                Icon(
+                    if (playback.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    stringResource(if (playback.isPlaying) R.string.watch_pause else R.string.watch_play),
+                    tint = Color.White,
+                    modifier = Modifier.size(38.dp),
+                )
             }
             TransportButton(Icons.Rounded.FastForward, stringResource(R.string.watch_forward_10), onClick = { player.seekSafely(player.effectivePosition(playback) + 10_000, playback); onInteract() })
             TransportButton(Icons.Rounded.SkipNext, stringResource(R.string.watch_next_episode), enabled = state.next != null, onClick = { onNext(); onInteract() })
@@ -1413,8 +1415,9 @@ private fun LockedLayer(showUnlock: Boolean, onTap: () -> Unit, onUnlock: () -> 
         if (showUnlock) {
             Button(
                 onClick = onUnlock,
-                colors = ButtonDefaults.buttonColors(containerColor = Color.Black.copy(alpha = 0.6f), contentColor = Color.White),
-                modifier = Modifier.align(Alignment.Center),
+                shape = RoundedCornerShape(50),
+                colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
+                modifier = Modifier.align(Alignment.Center).liquidGlass(RoundedCornerShape(50), dark = true),
             ) {
                 Icon(Icons.Rounded.LockOpen, null)
                 Spacer(Modifier.width(8.dp))
@@ -1426,7 +1429,11 @@ private fun LockedLayer(showUnlock: Boolean, onTap: () -> Unit, onUnlock: () -> 
 
 @Composable
 private fun TransportButton(icon: ImageVector, description: String, enabled: Boolean = true, onClick: () -> Unit) {
-    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(48.dp)) {
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.size(48.dp).alpha(if (enabled) 1f else 0.5f).liquidGlass(CircleShape, dark = true),
+    ) {
         Icon(icon, description, tint = if (enabled) Color.White else Color.White.copy(alpha = 0.3f), modifier = Modifier.size(30.dp))
     }
 }
@@ -1450,7 +1457,7 @@ private fun SeekBubble(forward: Boolean, seconds: Int, modifier: Modifier) {
 
 @Composable
 private fun ResizeHint(resize: VideoResize, modifier: Modifier) {
-    Surface(color = Color.Black.copy(alpha = 0.6f), shape = RoundedCornerShape(16.dp), modifier = modifier) {
+    Box(modifier.liquidGlass(RoundedCornerShape(16.dp), dark = true)) {
         Text(
             stringResource(if (resize == VideoResize.ZOOM) R.string.watch_fill else R.string.watch_fit),
             color = Color.White,
@@ -1462,18 +1469,19 @@ private fun ResizeHint(resize: VideoResize, modifier: Modifier) {
 
 @Composable
 private fun LevelIndicator(icon: ImageVector, level: Float, modifier: Modifier) {
-    Surface(color = Color.Black.copy(alpha = 0.6f), shape = RoundedCornerShape(16.dp), modifier = modifier) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, tint = Color.White)
-            Spacer(Modifier.width(12.dp))
-            LinearProgressIndicator(
-                progress = { level },
-                modifier = Modifier.width(120.dp).height(4.dp).clip(CircleShape),
-                color = Color.White,
-                trackColor = Color.White.copy(alpha = 0.25f),
-                drawStopIndicator = {},
-            )
-        }
+    Row(
+        modifier.liquidGlass(RoundedCornerShape(16.dp), dark = true).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = Color.White)
+        Spacer(Modifier.width(12.dp))
+        LinearProgressIndicator(
+            progress = { level },
+            modifier = Modifier.width(120.dp).height(4.dp).clip(CircleShape),
+            color = Color.White,
+            trackColor = Color.White.copy(alpha = 0.25f),
+            drawStopIndicator = {},
+        )
     }
 }
 
@@ -1499,33 +1507,37 @@ private fun EndOverlay(
         }
         if (remaining == 0) onNext()
     }
-    Column(
-        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.82f)).padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+    Box(
+        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.66f)).padding(24.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        if (next != null) {
-            Text(stringResource(R.string.watch_up_next), color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelLarge)
-            Text(stringResource(R.string.watch_episode_label, next.number), color = Color.White, style = MaterialTheme.typography.titleLarge)
-            Spacer(Modifier.height(16.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (remaining > 0) {
-                    OutlinedButton(onClick = { remaining = -1 }) { Text(stringResource(R.string.watch_cancel), color = Color.White) }
+        Column(
+            Modifier.widthIn(max = 380.dp).fillMaxWidth().liquidGlass(RoundedCornerShape(28.dp), dark = true).padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            if (next != null) {
+                Text(stringResource(R.string.watch_up_next), color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.watch_episode_label, next.number), color = Color.White, style = MaterialTheme.typography.titleLarge)
+                Spacer(Modifier.height(16.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (remaining > 0) {
+                        OutlinedButton(onClick = { remaining = -1 }) { Text(stringResource(R.string.watch_cancel), color = Color.White) }
+                    }
+                    Button(onClick = onNext) {
+                        Icon(Icons.Rounded.PlayArrow, null)
+                        Spacer(Modifier.width(4.dp))
+                        Text(if (remaining > 0) stringResource(R.string.watch_play_countdown, remaining) else stringResource(R.string.watch_play_now))
+                    }
                 }
-                Button(onClick = onNext) {
-                    Icon(Icons.Rounded.PlayArrow, null)
-                    Spacer(Modifier.width(4.dp))
-                    Text(if (remaining > 0) stringResource(R.string.watch_play_countdown, remaining) else stringResource(R.string.watch_play_now))
-                }
-            }
-        } else if (nextSeason != null) {
-            Surface(
-                onClick = { onOpenSeason(nextSeason.anime) },
-                color = Color.White.copy(alpha = 0.08f),
-                contentColor = Color.White,
-                shape = RoundedCornerShape(16.dp),
-            ) {
-                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            } else if (nextSeason != null) {
+                Row(
+                    Modifier
+                        .liquidGlass(RoundedCornerShape(16.dp), dark = true)
+                        .clickable { onOpenSeason(nextSeason.anime) }
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     AsyncImage(
                         model = nextSeason.anime.poster,
                         contentDescription = null,
@@ -1535,19 +1547,20 @@ private fun EndOverlay(
                     Spacer(Modifier.width(12.dp))
                     Text(
                         stringResource(R.string.watch_next_season, nextSeason.label.ifBlank { stringResource(R.string.watch_next_season_fallback) }, nextSeason.anime.title),
+                        color = Color.White,
                         style = MaterialTheme.typography.titleSmall,
                         maxLines = 3,
                         modifier = Modifier.widthIn(max = 260.dp),
                     )
                 }
+            } else {
+                Text(stringResource(R.string.watch_latest_reached), color = Color.White, style = MaterialTheme.typography.titleMedium)
             }
-        } else {
-            Text(stringResource(R.string.watch_latest_reached), color = Color.White, style = MaterialTheme.typography.titleMedium)
-        }
-        TextButton(onClick = onReplay) {
-            Icon(Icons.Rounded.Replay, null, tint = Color.White)
-            Spacer(Modifier.width(4.dp))
-            Text(stringResource(R.string.watch_replay), color = Color.White)
+            TextButton(onClick = onReplay) {
+                Icon(Icons.Rounded.Replay, null, tint = Color.White)
+                Spacer(Modifier.width(4.dp))
+                Text(stringResource(R.string.watch_replay), color = Color.White)
+            }
         }
     }
 }
@@ -1586,8 +1599,11 @@ private fun EpisodeInfo(
                     OutlinedButton(
                         onClick = onPrevious,
                         enabled = state.previous != null,
+                        shape = RoundedCornerShape(50),
+                        border = null,
+                        colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.Transparent),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).liquidGlass(RoundedCornerShape(50)),
                     ) {
                         Icon(Icons.Rounded.SkipPrevious, null, Modifier.size(20.dp))
                         Spacer(Modifier.width(6.dp))
@@ -1600,8 +1616,15 @@ private fun EpisodeInfo(
                     Button(
                         onClick = onNext,
                         enabled = state.next != null,
+                        shape = RoundedCornerShape(50),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color.Transparent,
+                            contentColor = MaterialTheme.colorScheme.primary,
+                        ),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .liquidGlass(RoundedCornerShape(50), tint = MaterialTheme.colorScheme.primary, tintStrength = 0.34f),
                     ) {
                         Text(
                             state.next?.let { stringResource(R.string.watch_ep_short, it.number) } ?: stringResource(R.string.watch_next),
@@ -1719,7 +1742,7 @@ private fun PlayerSettingsSheet(
     /** Null for a downloaded episode: its file can't be handed to another app. */
     onOpenExternal: (() -> Unit)?,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    KahoonGlassSheet(onDismissRequest = onDismiss) {
         LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
             if (onOpenExternal != null) {
                 item {

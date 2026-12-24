@@ -52,27 +52,39 @@ val supportsGlass: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.
  * The fill used to be so transparent (0.46 → 0.24 of surface) that the chips washed out into the
  * background; it now stays readable in both themes. Works on every API level: nothing here needs
  * RenderEffect, so it is not gated on [supportsGlass].
+ *
+ * [dark] swaps the theme surface for night glass: video/reader controls always float over media,
+ * even when the app itself is in the light theme, so their pills need a dark readable base.
  */
 @Composable
 fun Modifier.liquidGlass(
     shape: Shape = RectangleShape,
     tint: Color = Color.Transparent,
     tintStrength: Float = 0.10f,
+    dark: Boolean = false,
 ): Modifier {
     val surface = MaterialTheme.colorScheme.surface
-    val fill = Brush.verticalGradient(
-        0f to surface.copy(alpha = 0.82f),
-        0.55f to surface.copy(alpha = 0.70f),
-        1f to surface.copy(alpha = 0.62f),
-    )
+    val fill = if (dark) {
+        Brush.verticalGradient(
+            0f to Color.Black.copy(alpha = 0.62f),
+            0.55f to Color.Black.copy(alpha = 0.48f),
+            1f to Color.Black.copy(alpha = 0.56f),
+        )
+    } else {
+        Brush.verticalGradient(
+            0f to surface.copy(alpha = 0.82f),
+            0.55f to surface.copy(alpha = 0.70f),
+            1f to surface.copy(alpha = 0.62f),
+        )
+    }
     val rim = Brush.verticalGradient(
-        0f to Color.White.copy(alpha = 0.40f),
+        0f to Color.White.copy(alpha = if (dark) 0.46f else 0.40f),
         0.35f to Color.White.copy(alpha = 0.12f),
         1f to Color.White.copy(alpha = 0.02f),
     )
     val sheenHeight = with(androidx.compose.ui.platform.LocalDensity.current) { 22.dp.toPx() }
     val sheen = Brush.verticalGradient(
-        0f to Color.White.copy(alpha = 0.10f),
+        0f to Color.White.copy(alpha = if (dark) 0.14f else 0.10f),
         1f to Color.Transparent,
         startY = 0f,
         endY = sheenHeight,

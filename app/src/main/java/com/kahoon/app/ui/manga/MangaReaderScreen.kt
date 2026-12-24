@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -51,13 +52,11 @@ import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -138,7 +137,9 @@ import com.kahoon.app.data.manga.previousChapter
 import com.kahoon.app.data.manga.readerLanguage
 import com.kahoon.app.data.manga.withChapter
 import com.kahoon.app.ui.components.ErrorState
+import com.kahoon.app.ui.components.KahoonGlassSheet
 import com.kahoon.app.ui.components.SkeletonBox
+import com.kahoon.app.ui.components.liquidGlass
 import com.kahoon.app.util.UiText
 import com.kahoon.app.util.UiTextException
 import com.kahoon.app.util.friendlyText
@@ -736,8 +737,9 @@ fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
                     } else 0
                     Column(
                         Modifier.statusBarsPadding().padding(top = 58.dp)
-                            .fillMaxWidth(0.9f).clip(RoundedCornerShape(12.dp))
-                            .background(Color.Black.copy(alpha = 0.86f)).padding(horizontal = 14.dp, vertical = 10.dp),
+                            .fillMaxWidth(0.9f)
+                            .liquidGlass(RoundedCornerShape(18.dp), dark = true)
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Text(stringResource(R.string.manga_reader_translating_chapter), color = Color.White, style = MaterialTheme.typography.bodyMedium)
@@ -782,8 +784,9 @@ fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
                         Modifier.align(Alignment.Center)
                     }
                     Column(
-                        errorPosition.fillMaxWidth(if (partialFailure) 0.9f else 0.85f).clip(RoundedCornerShape(12.dp))
-                            .background(Color.Black.copy(alpha = 0.85f)).padding(16.dp),
+                        errorPosition.fillMaxWidth(if (partialFailure) 0.9f else 0.85f)
+                            .liquidGlass(RoundedCornerShape(18.dp), dark = true)
+                            .padding(16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Text(translation.error!!.text(), color = Color.White, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
@@ -797,7 +800,10 @@ fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
 
                 AnimatedVisibility(controls.visible, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.TopCenter)) {
                     Row(
-                        Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.75f)).statusBarsPadding().padding(4.dp),
+                        Modifier.fillMaxWidth()
+                            .liquidGlass(RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp), dark = true)
+                            .statusBarsPadding()
+                            .padding(4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         IconButton(onClick = { touch(); onBack() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.mine_back), tint = Color.White) }
@@ -832,7 +838,12 @@ fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
                 }
                 if (pickerOpen) ChapterPicker(readable, chapter.id, onPick = { pickerOpen = false; if (it != chapter.id) vm.open(it) }, onDismiss = { pickerOpen = false })
                 AnimatedVisibility(controls.visible, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.BottomCenter)) {
-                    Column(Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.75f)).navigationBarsPadding().padding(4.dp)) {
+                    Column(
+                        Modifier.fillMaxWidth()
+                            .liquidGlass(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp), dark = true)
+                            .navigationBarsPadding()
+                            .padding(4.dp),
+                    ) {
                         if (translationAvailable && !showingTranslated && !translation.running) {
                             TextButton(onClick = { vm.translateCurrentChapter() }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                                 Icon(Icons.Rounded.Translate, null, tint = Color.White, modifier = Modifier.size(18.dp))
@@ -882,12 +893,11 @@ fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ChapterPicker(chapters: List<MangaChapter>, currentId: String, onPick: (String) -> Unit, onDismiss: () -> Unit) {
     val at = chapters.indexOfFirst { it.id == currentId }.coerceAtLeast(0)
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = (at - 3).coerceAtLeast(0))
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    KahoonGlassSheet(onDismissRequest = onDismiss) {
         Text(stringResource(R.string.manga_reader_pick), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
         LazyColumn(state = listState, modifier = Modifier.navigationBarsPadding()) {
             items(chapters.distinctBy { it.id }, key = { it.id }) { c ->
@@ -982,7 +992,6 @@ private fun ReaderPage(url: String, index: Int, generation: Int, onFailed: () ->
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ReaderSettingsSheet(
     selected: ReaderMode, onSelect: (ReaderMode) -> Unit,
@@ -993,7 +1002,7 @@ private fun ReaderSettingsSheet(
     onTranslate: () -> Unit, onShowOriginal: () -> Unit, onTranslationPrefChange: (Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    KahoonGlassSheet(onDismissRequest = onDismiss) {
         Text(stringResource(R.string.ux_reader_mode), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(20.dp))
         ReaderMode.entries.forEach { mode ->
             val label = when (mode) {
@@ -1083,18 +1092,28 @@ private fun ReaderSettingsSheet(
 
 @Composable
 private fun EndCard(label: String, chapter: MangaChapter, next: MangaChapter?, onNext: () -> Unit) {
-    Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp, vertical = 40.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(stringResource(R.string.manga_reader_end, label), color = Color.White, style = MaterialTheme.typography.titleMedium)
-        Credit(chapter)
-        if (next != null) {
-            Button(onClick = onNext) { Text(stringResource(R.string.manga_reader_next)) }
-            Text(
-                stringResource(R.string.manga_reader_continue_hint),
-                color = Color.White.copy(alpha = 0.65f),
-                style = MaterialTheme.typography.bodySmall,
-                textAlign = TextAlign.Center,
-            )
+    Box(
+        Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp, vertical = 40.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            Modifier.widthIn(max = 360.dp).fillMaxWidth().liquidGlass(RoundedCornerShape(24.dp), dark = true).padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(stringResource(R.string.manga_reader_end, label), color = Color.White, style = MaterialTheme.typography.titleMedium)
+            Credit(chapter)
+            if (next != null) {
+                Button(onClick = onNext) { Text(stringResource(R.string.manga_reader_next)) }
+                Text(
+                    stringResource(R.string.manga_reader_continue_hint),
+                    color = Color.White.copy(alpha = 0.65f),
+                    style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.Center,
+                )
+            } else {
+                Text(stringResource(R.string.manga_reader_last), color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.bodyMedium)
+            }
         }
-        else Text(stringResource(R.string.manga_reader_last), color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.bodyMedium)
     }
 }

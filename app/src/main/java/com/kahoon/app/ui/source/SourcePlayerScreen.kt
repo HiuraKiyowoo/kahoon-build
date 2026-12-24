@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -55,7 +56,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -94,7 +94,9 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 import com.kahoon.app.R
+import com.kahoon.app.ui.components.KahoonGlassSheet
 import com.kahoon.app.ui.components.TagChip
+import com.kahoon.app.ui.components.liquidGlass
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -112,7 +114,11 @@ internal fun SourcePlayer(
         when {
             pakaiWeb && play.web != null -> {
                 WebPlayer(play.web)
-                TextButton(onClick = onBack, modifier = Modifier.align(Alignment.TopStart).padding(8.dp)) {
+                TextButton(
+                    onClick = onBack,
+                    colors = ButtonDefaults.textButtonColors(contentColor = Color.White),
+                    modifier = Modifier.align(Alignment.TopStart).padding(8.dp).liquidGlass(RoundedCornerShape(50), dark = true),
+                ) {
                     Text("‹ " + stringResource(R.string.watch_back), color = Color.White)
                 }
             }
@@ -411,12 +417,13 @@ private fun ExoPlayerBox(
                             tampilBuka = false
                             ganggu()
                         },
+                        shape = RoundedCornerShape(50),
                         colors =
                             ButtonDefaults.buttonColors(
-                                containerColor = Color.Black.copy(alpha = 0.6f),
+                                containerColor = Color.Transparent,
                                 contentColor = Color.White,
                             ),
-                        modifier = Modifier.align(Alignment.Center),
+                        modifier = Modifier.align(Alignment.Center).liquidGlass(RoundedCornerShape(50), dark = true),
                     ) {
                         Icon(Icons.Rounded.LockOpen, null)
                         Spacer(Modifier.width(8.dp))
@@ -509,8 +516,7 @@ private fun ExoPlayerBox(
                 Box(
                     Modifier
                         .size(64.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.18f))
+                        .liquidGlass(CircleShape, dark = true)
                         .clickable {
                             if (player.isPlaying) {
                                 player.pause()
@@ -563,8 +569,7 @@ private fun ExoPlayerBox(
                             color = Color.White,
                             modifier =
                                 Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .background(Color.White.copy(alpha = 0.18f))
+                                    .liquidGlass(RoundedCornerShape(50), dark = true)
                                     .clickable { menuBawah = true }
                                     .padding(horizontal = 10.dp, vertical = 4.dp),
                         )
@@ -576,8 +581,7 @@ private fun ExoPlayerBox(
                         color = Color.White,
                         modifier =
                             Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(Color.White.copy(alpha = 0.18f))
+                                .liquidGlass(RoundedCornerShape(50), dark = true)
                                 .clickable { menuBawah = true }
                                 .padding(horizontal = 10.dp, vertical = 4.dp),
                     )
@@ -622,10 +626,13 @@ private fun ExoPlayerBox(
 
         if (gagal) {
             Box(
-                Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.72f)),
+                Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.62f)).padding(24.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(
+                    Modifier.widthIn(max = 360.dp).fillMaxWidth().liquidGlass(RoundedCornerShape(24.dp), dark = true).padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
                     Text(stringResource(R.string.source_player_rejected), color = Color.White)
                     Spacer(Modifier.height(8.dp))
                     Button(onClick = onGagal) { Text(stringResource(R.string.source_player_use_web)) }
@@ -635,7 +642,7 @@ private fun ExoPlayerBox(
     }
 
     if (menuBawah) {
-        ModalBottomSheet(onDismissRequest = { menuBawah = false }) {
+        KahoonGlassSheet(onDismissRequest = { menuBawah = false }) {
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -694,7 +701,7 @@ private fun TransportButton(
     deskripsi: String,
     onClick: () -> Unit,
 ) {
-    IconButton(onClick = onClick) {
+    IconButton(onClick = onClick, modifier = Modifier.size(48.dp).liquidGlass(CircleShape, dark = true)) {
         Icon(icon, deskripsi, tint = Color.White, modifier = Modifier.size(30.dp))
     }
 }
@@ -739,8 +746,7 @@ private fun LevelIndikator(
 ) {
     Row(
         modifier
-            .clip(RoundedCornerShape(50))
-            .background(Color.Black.copy(alpha = 0.6f))
+            .liquidGlass(RoundedCornerShape(50), dark = true)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
