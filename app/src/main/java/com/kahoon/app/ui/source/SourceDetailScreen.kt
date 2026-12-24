@@ -92,6 +92,7 @@ import com.kahoon.app.ui.components.PosterRow
 import com.kahoon.app.ui.components.SectionHeader
 import com.kahoon.app.ui.components.SkeletonBox
 import com.kahoon.app.ui.components.liquidGlass
+import com.kahoon.app.ui.glass.rememberImageBackdrop
 import com.kahoon.app.ui.detail.posterTint
 import com.kahoon.app.ui.theme.AnimeTheme
 import com.kahoon.app.util.compactNumber
@@ -255,9 +256,10 @@ fun SourceDetailScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 val bentukAksi = RoundedCornerShape(14.dp)
-                                val permukaanKaca = Modifier.liquidGlass(bentukAksi)
+                                val backdropCta = rememberImageBackdrop(posterCta)
+                                val permukaanKaca = Modifier.liquidGlass(bentukAksi, backdrop = backdropCta)
                                 val isiCta = tint ?: MaterialTheme.colorScheme.primary
-                                val permukaanCta = Modifier.liquidGlass(bentukAksi, tint = isiCta, tintStrength = 0.34f)
+                                val permukaanCta = Modifier.liquidGlass(bentukAksi, tint = isiCta, tintStrength = 0.34f, backdrop = backdropCta)
                                 val warnaChip =
                                     IconButtonDefaults.filledTonalIconButtonColors(
                                         containerColor = Color.Transparent,

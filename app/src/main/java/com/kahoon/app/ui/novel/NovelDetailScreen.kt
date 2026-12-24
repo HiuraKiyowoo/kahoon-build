@@ -131,6 +131,7 @@ import com.kahoon.app.ui.glass.backdrop.Backdrop
 import com.kahoon.app.ui.glass.backdrop.backdrops.layerBackdrop
 import com.kahoon.app.ui.glass.backdrop.backdrops.rememberLayerBackdrop
 import com.kahoon.app.ui.glass.backdrop.isRenderEffectSupported
+import com.kahoon.app.ui.glass.rememberImageBackdrop
 import com.kahoon.app.ui.motion.navEnter
 import com.kahoon.app.ui.motion.rememberStaggerState
 import com.kahoon.app.ui.motion.staggerIn
@@ -416,6 +417,7 @@ private fun NovelDetailScreen(
                         item(key = "actions") {
                             ActionRow(
                                 tint = tint,
+                                backdrop = rememberImageBackdrop(novel.coverUrl),
                                 primaryChapter = primaryChapter,
                                 progressLabel = progressChapter?.title?.takeIf { it.isNotBlank() } ?: progress?.chapterLabel.orEmpty(),
                                 totalChapters = flat.size,
@@ -671,6 +673,7 @@ private fun Header(novel: Novel?, enrichment: NovelEnrichment?, tint: Color) {
 @Composable
 private fun ActionRow(
     tint: Color?,
+    backdrop: Backdrop?,
     primaryChapter: NovelChapterMeta?,
     progressLabel: String,
     totalChapters: Int,
@@ -686,10 +689,10 @@ private fun ActionRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val actionShape = RoundedCornerShape(14.dp)
-        val glassSurface = Modifier.liquidGlass(actionShape)
+        val glassSurface = Modifier.liquidGlass(actionShape, backdrop = backdrop)
         val ctaBase = tint ?: MaterialTheme.colorScheme.primary
         val ctaFill = if (tint != null) Color(lighten(ctaBase.toArgb(), 0.35)) else ctaBase
-        val ctaSurface = Modifier.liquidGlass(actionShape, tint = ctaFill, tintStrength = 0.34f)
+        val ctaSurface = Modifier.liquidGlass(actionShape, tint = ctaFill, tintStrength = 0.34f, backdrop = backdrop)
         val chipColors = IconButtonDefaults.filledTonalIconButtonColors(
             containerColor = Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,

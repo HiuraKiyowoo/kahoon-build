@@ -114,6 +114,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -193,8 +194,10 @@ import com.kahoon.app.ui.components.KahoonGlassSheet
 import com.kahoon.app.ui.components.KahoonSnackbarHost
 import com.kahoon.app.ui.components.liquidGlass
 import com.kahoon.app.ui.glass.VideoFrameBackdropLayer
+import com.kahoon.app.ui.glass.VideoFrameBackdropState
 import com.kahoon.app.ui.glass.backdrop.Backdrop
 import com.kahoon.app.ui.glass.rememberPlayerFrameBackdrop
+import com.kahoon.app.ui.glass.rememberVideoFrameCanvasBackdrop
 import com.kahoon.app.data.Episode
 import com.kahoon.app.data.OpMark
 import com.kahoon.app.data.StreamSource
@@ -580,6 +583,7 @@ fun PlayerRoute(
 
     // --- Layout ---------------------------------------------------------------------------
     var showSettings by remember { mutableStateOf(false) }
+    var frameBackdropState by remember { mutableStateOf<VideoFrameBackdropState?>(null) }
 
     val videoArea: @Composable (Modifier) -> Unit = { modifier ->
         VideoSurface(
@@ -624,9 +628,12 @@ fun PlayerRoute(
                     player.play()
                 }
             },
+            onFrameBackdrop = { frameBackdropState = it },
             modifier = modifier,
         )
     }
+
+    val episodeBackdrop = rememberVideoFrameCanvasBackdrop(frameBackdropState)
 
     val animeSeed by rememberAnimeSeed(state.anime?.let { it.cover.ifBlank { it.poster } })
     AnimeTheme(animeSeed) {
@@ -651,6 +658,7 @@ fun PlayerRoute(
                     bookmarks = bookmarks,
                     onSeekBookmark = seekToBookmark,
                     onDeleteBookmark = vm::deleteBookmark,
+                    backdrop = episodeBackdrop,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -670,6 +678,7 @@ fun PlayerRoute(
                     bookmarks = bookmarks,
                     onSeekBookmark = seekToBookmark,
                     onDeleteBookmark = vm::deleteBookmark,
+                    backdrop = episodeBackdrop,
                 )
             }
         }
@@ -825,6 +834,7 @@ private fun VideoSurface(
     bookmarkHint: Boolean,
     onDismissBookmarkHint: () -> Unit,
     onRetry: () -> Unit,
+    onFrameBackdrop: (VideoFrameBackdropState) -> Unit,
     modifier: Modifier,
 ) {
     val context = LocalContext.current
@@ -881,6 +891,7 @@ private fun VideoSurface(
         bookmarkHint || playback.ended || locked || (skip != null && skipButtonVisible(controlsVisible, fullscreen, locked))
     val frameBackdrop = rememberPlayerFrameBackdrop(playerView, glassActive)
     val glassBackdrop = frameBackdrop.backdrop.takeIf { frameBackdrop.hasFrame }
+    SideEffect { onFrameBackdrop(frameBackdrop) }
 
     Box(modifier.background(Color.Black)) {
         if (surfaceReady) AndroidView(
@@ -1599,6 +1610,7 @@ private fun EpisodeInfo(
     bookmarks: List<PlaybackBookmarkEntity>,
     onSeekBookmark: (Long) -> Unit,
     onDeleteBookmark: (Long) -> Unit,
+    backdrop: Backdrop?,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(
@@ -1624,7 +1636,7 @@ private fun EpisodeInfo(
                         border = null,
                         colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.Transparent),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                        modifier = Modifier.weight(1f).liquidGlass(RoundedCornerShape(50)),
+                        modifier = Modifier.weight(1f).liquidGlass(RoundedCornerShape(50), backdrop = backdrop),
                     ) {
                         Icon(Icons.Rounded.SkipPrevious, null, Modifier.size(20.dp))
                         Spacer(Modifier.width(6.dp))
@@ -1645,7 +1657,7 @@ private fun EpisodeInfo(
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                         modifier = Modifier
                             .weight(1f)
-                            .liquidGlass(RoundedCornerShape(50), tint = MaterialTheme.colorScheme.primary, tintStrength = 0.34f),
+                            .liquidGlass(RoundedCornerShape(50), tint = MaterialTheme.colorScheme.primary, tintStrength = 0.34f, backdrop = backdrop),
                     ) {
                         Text(
                             state.next?.let { stringResource(R.string.watch_ep_short, it.number) } ?: stringResource(R.string.watch_next),

@@ -36,6 +36,7 @@ import com.kahoon.app.ui.glass.backdrop.Backdrop
 import com.kahoon.app.ui.glass.backdrop.backdrops.layerBackdrop
 import com.kahoon.app.ui.glass.backdrop.backdrops.rememberLayerBackdrop
 import com.kahoon.app.ui.glass.backdrop.isRenderEffectSupported
+import com.kahoon.app.ui.glass.rememberImageBackdrop
 import androidx.palette.graphics.Palette
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -365,13 +366,14 @@ private fun DetailScreen(
                     // states. The CTA carries the poster accent at a light glass strength, so it is
                     // still the primary action without turning into a near-solid slab.
                     val actionShape = RoundedCornerShape(14.dp)
-                    val glassSurface = Modifier.liquidGlass(actionShape)
+                    val actionBackdrop = rememberImageBackdrop(anime?.backdrop.orEmpty().ifBlank { anime?.poster.orEmpty() })
+                    val glassSurface = Modifier.liquidGlass(actionShape, backdrop = actionBackdrop)
                     val ctaBase = tint ?: MaterialTheme.colorScheme.primary
                     val ctaFill = if (tint != null) Color(lighten(ctaBase.toArgb(), 0.35)) else ctaBase
                     // Mostly the frosted surface now, so white reads better than an onColor picked
                     // for the old near-solid fill.
                     val ctaContent = Color.White
-                    val ctaSurface = Modifier.liquidGlass(actionShape, tint = ctaFill, tintStrength = 0.34f)
+                    val ctaSurface = Modifier.liquidGlass(actionShape, tint = ctaFill, tintStrength = 0.34f, backdrop = actionBackdrop)
                     val chipColors = IconButtonDefaults.filledTonalIconButtonColors(
                         containerColor = Color.Transparent,
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
