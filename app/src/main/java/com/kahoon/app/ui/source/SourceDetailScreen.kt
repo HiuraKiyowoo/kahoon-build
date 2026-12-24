@@ -92,9 +92,10 @@ import com.kahoon.app.ui.components.PosterRow
 import com.kahoon.app.ui.components.SectionHeader
 import com.kahoon.app.ui.components.SkeletonBox
 import com.kahoon.app.ui.components.liquidGlass
-import com.kahoon.app.ui.glass.rememberImageBackdrop
+import com.kahoon.app.ui.glass.rememberNeutralGlassBackdrop
 import com.kahoon.app.ui.detail.posterTint
 import com.kahoon.app.ui.theme.AnimeTheme
+import com.kahoon.app.ui.theme.LocalKahoonDark
 import com.kahoon.app.util.compactNumber
 import com.kahoon.app.util.loadBitmap
 import com.kahoon.app.util.remainingLabel
@@ -256,12 +257,14 @@ fun SourceDetailScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 val bentukAksi = RoundedCornerShape(50)
-                                val backdropCta = rememberImageBackdrop(posterCta)
+                                val dark = LocalKahoonDark.current
+                                val backdropCta = rememberNeutralGlassBackdrop(dark)
                                 val permukaanKaca =
                                     Modifier.liquidGlass(
                                         shape = bentukAksi,
                                         tint = Color(0xFF121521),
                                         tintStrength = 0.26f,
+                                        dark = dark,
                                         backdrop = backdropCta,
                                         blur = 5.5.dp,
                                         lensHeight = 18.dp,

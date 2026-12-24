@@ -130,11 +130,12 @@ import com.kahoon.app.ui.glass.backdrop.Backdrop
 import com.kahoon.app.ui.glass.backdrop.backdrops.layerBackdrop
 import com.kahoon.app.ui.glass.backdrop.backdrops.rememberLayerBackdrop
 import com.kahoon.app.ui.glass.backdrop.isRenderEffectSupported
-import com.kahoon.app.ui.glass.rememberImageBackdrop
+import com.kahoon.app.ui.glass.rememberNeutralGlassBackdrop
 import com.kahoon.app.ui.motion.navEnter
 import com.kahoon.app.ui.motion.rememberStaggerState
 import com.kahoon.app.ui.motion.staggerIn
 import com.kahoon.app.ui.theme.AnimeTheme
+import com.kahoon.app.ui.theme.LocalKahoonDark
 import com.kahoon.app.util.UiText
 import com.kahoon.app.util.compactNumber
 import com.kahoon.app.util.kahoonViewModel
@@ -414,9 +415,11 @@ private fun NovelDetailScreen(
                         }
 
                         item(key = "actions") {
+                            val dark = LocalKahoonDark.current
                             ActionRow(
                                 tint = tint,
-                                backdrop = rememberImageBackdrop(novel.coverUrl),
+                                backdrop = rememberNeutralGlassBackdrop(dark),
+                                dark = dark,
                                 primaryChapter = primaryChapter,
                                 progressLabel = progressChapter?.title?.takeIf { it.isNotBlank() } ?: progress?.chapterLabel.orEmpty(),
                                 totalChapters = flat.size,
@@ -673,6 +676,7 @@ private fun Header(novel: Novel?, enrichment: NovelEnrichment?, tint: Color) {
 private fun ActionRow(
     tint: Color?,
     backdrop: Backdrop?,
+    dark: Boolean,
     primaryChapter: NovelChapterMeta?,
     progressLabel: String,
     totalChapters: Int,
@@ -692,6 +696,7 @@ private fun ActionRow(
             shape = actionShape,
             tint = Color(0xFF121521),
             tintStrength = 0.26f,
+            dark = dark,
             backdrop = backdrop,
             blur = 5.5.dp,
             lensHeight = 18.dp,

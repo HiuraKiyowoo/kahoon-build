@@ -157,7 +157,7 @@
     <ID>FunctionNaming:NetIndicators.kt$@Composable fun OfflinePill(state: NetState, reduceMotion: Boolean, modifier: Modifier = Modifier)</ID>
     <ID>FunctionNaming:NetIndicators.kt$@Composable fun RefreshHairline(visible: Boolean, modifier: Modifier = Modifier)</ID>
     <ID>FunctionNaming:NovelDetailScreen.kt$@Composable fun NovelDetailRoute( slug: String, onBack: () -&gt; Unit, onRead: (slug: String, chapterSlug: String) -&gt; Unit, )</ID>
-    <ID>FunctionNaming:NovelDetailScreen.kt$@Composable private fun ActionRow( tint: Color?, backdrop: Backdrop?, primaryChapter: NovelChapterMeta?, progressLabel: String, totalChapters: Int, chaptersLoading: Boolean, bookmarked: Boolean, inAnyList: Boolean, onRead: () -&gt; Unit, onToggleBookmark: () -&gt; Unit, onAddToList: () -&gt; Unit, )</ID>
+    <ID>FunctionNaming:NovelDetailScreen.kt$@Composable private fun ActionRow( tint: Color?, backdrop: Backdrop?, dark: Boolean, primaryChapter: NovelChapterMeta?, progressLabel: String, totalChapters: Int, chaptersLoading: Boolean, bookmarked: Boolean, inAnyList: Boolean, onRead: () -&gt; Unit, onToggleBookmark: () -&gt; Unit, onAddToList: () -&gt; Unit, )</ID>
     <ID>FunctionNaming:NovelDetailScreen.kt$@Composable private fun ArtGallery(arts: List&lt;NovelArt&gt;, onOpen: (NovelArt) -&gt; Unit)</ID>
     <ID>FunctionNaming:NovelDetailScreen.kt$@Composable private fun ChapterSkeleton()</ID>
     <ID>FunctionNaming:NovelDetailScreen.kt$@Composable private fun GenrePill(text: String)</ID>

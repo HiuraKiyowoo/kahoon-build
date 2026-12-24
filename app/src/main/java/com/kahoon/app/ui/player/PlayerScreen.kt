@@ -1642,6 +1642,7 @@ private fun EpisodeInfo(
                                 RoundedCornerShape(50),
                                 tint = Color(0xFF121521),
                                 tintStrength = 0.26f,
+                                dark = true,
                                 backdrop = backdrop,
                                 blur = 5.5.dp,
                                 lensHeight = 18.dp,

@@ -36,7 +36,7 @@ import com.kahoon.app.ui.glass.backdrop.Backdrop
 import com.kahoon.app.ui.glass.backdrop.backdrops.layerBackdrop
 import com.kahoon.app.ui.glass.backdrop.backdrops.rememberLayerBackdrop
 import com.kahoon.app.ui.glass.backdrop.isRenderEffectSupported
-import com.kahoon.app.ui.glass.rememberImageBackdrop
+import com.kahoon.app.ui.glass.rememberNeutralGlassBackdrop
 import androidx.palette.graphics.Palette
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -110,6 +110,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.kahoon.app.ui.theme.AnimeTheme
+import com.kahoon.app.ui.theme.LocalKahoonDark
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.kahoon.app.util.statusLabel
@@ -368,11 +369,13 @@ private fun DetailScreen(
                     // are glass. A glass fill on the CTA washed the accent out and made it read as
                     // a secondary control.
                     val actionShape = RoundedCornerShape(50)
-                    val actionBackdrop = rememberImageBackdrop(anime?.backdrop.orEmpty().ifBlank { anime?.poster.orEmpty() })
+                    val dark = LocalKahoonDark.current
+                    val actionBackdrop = rememberNeutralGlassBackdrop(dark)
                     val glassSurface = Modifier.liquidGlass(
                         shape = actionShape,
                         tint = Color(0xFF121521),
                         tintStrength = 0.26f,
+                        dark = dark,
                         backdrop = actionBackdrop,
                         blur = 5.5.dp,
                         lensHeight = 18.dp,
