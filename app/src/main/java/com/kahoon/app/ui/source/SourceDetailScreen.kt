@@ -255,11 +255,19 @@ fun SourceDetailScreen(
                                     .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                val bentukAksi = RoundedCornerShape(14.dp)
+                                val bentukAksi = RoundedCornerShape(50)
                                 val backdropCta = rememberImageBackdrop(posterCta)
-                                val permukaanKaca = Modifier.liquidGlass(bentukAksi, backdrop = backdropCta)
+                                val permukaanKaca =
+                                    Modifier.liquidGlass(
+                                        shape = bentukAksi,
+                                        tint = Color(0xFF121521),
+                                        tintStrength = 0.26f,
+                                        backdrop = backdropCta,
+                                        blur = 5.5.dp,
+                                        lensHeight = 18.dp,
+                                        lensAmount = 20.dp,
+                                    )
                                 val isiCta = tint ?: MaterialTheme.colorScheme.primary
-                                val permukaanCta = Modifier.liquidGlass(bentukAksi, tint = isiCta, tintStrength = 0.34f, backdrop = backdropCta)
                                 val warnaChip =
                                     IconButtonDefaults.filledTonalIconButtonColors(
                                         containerColor = Color.Transparent,
@@ -272,12 +280,12 @@ fun SourceDetailScreen(
                                     contentPadding = PaddingValues(horizontal = 16.dp),
                                     colors =
                                         ButtonDefaults.buttonColors(
-                                            containerColor = Color.Transparent,
+                                            containerColor = isiCta,
                                             contentColor = Color.White,
-                                            disabledContainerColor = Color.Transparent,
+                                            disabledContainerColor = isiCta.copy(alpha = 0.45f),
                                             disabledContentColor = Color.White.copy(alpha = 0.6f),
                                         ),
-                                    modifier = Modifier.weight(1f).heightIn(min = 52.dp).then(permukaanCta),
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                                 ) {
                                     Icon(Icons.Rounded.PlayArrow, null)
                                     Spacer(Modifier.width(10.dp))
@@ -309,7 +317,7 @@ fun SourceDetailScreen(
                                 // Koleksi: sama seperti tombol "tambah ke daftar" di detail Anime.
                                 FilledTonalIconButton(
                                     onClick = { dialogKoleksi = true },
-                                    modifier = Modifier.size(52.dp).then(permukaanKaca),
+                                    modifier = Modifier.size(48.dp).then(permukaanKaca),
                                     shape = bentukAksi,
                                     colors = warnaChip,
                                 ) {

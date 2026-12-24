@@ -122,7 +122,6 @@ import com.kahoon.app.ui.components.SkeletonBox
 import com.kahoon.app.ui.components.fadeToBackground
 import com.kahoon.app.ui.components.liquidGlass
 import com.kahoon.app.ui.components.readableWidth
-import com.kahoon.app.ui.detail.lighten
 import com.kahoon.app.ui.detail.posterTint
 import com.kahoon.app.ui.detail.washAlpha
 import com.kahoon.app.ui.glass.GlassSpec
@@ -688,11 +687,17 @@ private fun ActionRow(
         Modifier.navEnter().fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val actionShape = RoundedCornerShape(14.dp)
-        val glassSurface = Modifier.liquidGlass(actionShape, backdrop = backdrop)
-        val ctaBase = tint ?: MaterialTheme.colorScheme.primary
-        val ctaFill = if (tint != null) Color(lighten(ctaBase.toArgb(), 0.35)) else ctaBase
-        val ctaSurface = Modifier.liquidGlass(actionShape, tint = ctaFill, tintStrength = 0.34f, backdrop = backdrop)
+        val actionShape = RoundedCornerShape(50)
+        val glassSurface = Modifier.liquidGlass(
+            shape = actionShape,
+            tint = Color(0xFF121521),
+            tintStrength = 0.26f,
+            backdrop = backdrop,
+            blur = 5.5.dp,
+            lensHeight = 18.dp,
+            lensAmount = 20.dp,
+        )
+        val ctaFill = tint ?: MaterialTheme.colorScheme.primary
         val chipColors = IconButtonDefaults.filledTonalIconButtonColors(
             containerColor = Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -703,12 +708,12 @@ private fun ActionRow(
             shape = actionShape,
             contentPadding = PaddingValues(horizontal = 16.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = Color.Transparent,
+                containerColor = ctaFill,
                 contentColor = Color.White,
-                disabledContainerColor = Color.Transparent,
+                disabledContainerColor = ctaFill.copy(alpha = 0.45f),
                 disabledContentColor = Color.White.copy(alpha = 0.60f),
             ),
-            modifier = Modifier.weight(1f).heightIn(min = 52.dp).then(ctaSurface),
+            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
         ) {
             Icon(Icons.AutoMirrored.Rounded.MenuBook, null)
             Spacer(Modifier.width(10.dp))
@@ -740,7 +745,7 @@ private fun ActionRow(
         Spacer(Modifier.width(12.dp))
         FilledTonalIconButton(
             onClick = onToggleBookmark,
-            modifier = Modifier.size(52.dp).then(glassSurface),
+            modifier = Modifier.size(48.dp).then(glassSurface),
             shape = actionShape,
             colors = chipColors,
         ) {
@@ -753,7 +758,7 @@ private fun ActionRow(
         Spacer(Modifier.width(8.dp))
         FilledTonalIconButton(
             onClick = onAddToList,
-            modifier = Modifier.size(52.dp).then(glassSurface),
+            modifier = Modifier.size(48.dp).then(glassSurface),
             shape = actionShape,
             colors = chipColors,
         ) {

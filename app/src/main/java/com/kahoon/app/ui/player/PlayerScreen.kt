@@ -1636,7 +1636,17 @@ private fun EpisodeInfo(
                         border = null,
                         colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.Transparent),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                        modifier = Modifier.weight(1f).liquidGlass(RoundedCornerShape(50), backdrop = backdrop),
+                        modifier = Modifier
+                            .weight(1f)
+                            .liquidGlass(
+                                RoundedCornerShape(50),
+                                tint = Color(0xFF121521),
+                                tintStrength = 0.26f,
+                                backdrop = backdrop,
+                                blur = 5.5.dp,
+                                lensHeight = 18.dp,
+                                lensAmount = 20.dp,
+                            ),
                     ) {
                         Icon(Icons.Rounded.SkipPrevious, null, Modifier.size(20.dp))
                         Spacer(Modifier.width(6.dp))
@@ -1651,13 +1661,12 @@ private fun EpisodeInfo(
                         enabled = state.next != null,
                         shape = RoundedCornerShape(50),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = Color.Transparent,
-                            contentColor = MaterialTheme.colorScheme.primary,
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                            disabledContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
                         ),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .liquidGlass(RoundedCornerShape(50), tint = MaterialTheme.colorScheme.primary, tintStrength = 0.34f, backdrop = backdrop),
+                        modifier = Modifier.weight(1f),
                     ) {
                         Text(
                             state.next?.let { stringResource(R.string.watch_ep_short, it.number) } ?: stringResource(R.string.watch_next),

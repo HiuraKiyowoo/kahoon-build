@@ -363,17 +363,23 @@ private fun DetailScreen(
                     val target: Episode? = resume?.let { Episode(it.episodeId, it.episodeNumber, it.episodeTitle, it.episodeThumbnail) }
                         ?: state.firstEpisode
                     // The three secondary chips stay neutral frosted: they read as tools, not
-                    // states. The CTA carries the poster accent at a light glass strength, so it is
-                    // still the primary action without turning into a near-solid slab.
-                    val actionShape = RoundedCornerShape(14.dp)
+                    // states. The CTA keeps the poster accent as a solid stadium pill.
+                    // Primary action stays a solid accent stadium pill; only the round tool chips
+                    // are glass. A glass fill on the CTA washed the accent out and made it read as
+                    // a secondary control.
+                    val actionShape = RoundedCornerShape(50)
                     val actionBackdrop = rememberImageBackdrop(anime?.backdrop.orEmpty().ifBlank { anime?.poster.orEmpty() })
-                    val glassSurface = Modifier.liquidGlass(actionShape, backdrop = actionBackdrop)
-                    val ctaBase = tint ?: MaterialTheme.colorScheme.primary
-                    val ctaFill = if (tint != null) Color(lighten(ctaBase.toArgb(), 0.35)) else ctaBase
-                    // Mostly the frosted surface now, so white reads better than an onColor picked
-                    // for the old near-solid fill.
+                    val glassSurface = Modifier.liquidGlass(
+                        shape = actionShape,
+                        tint = Color(0xFF121521),
+                        tintStrength = 0.26f,
+                        backdrop = actionBackdrop,
+                        blur = 5.5.dp,
+                        lensHeight = 18.dp,
+                        lensAmount = 20.dp,
+                    )
+                    val ctaFill = tint ?: MaterialTheme.colorScheme.primary
                     val ctaContent = Color.White
-                    val ctaSurface = Modifier.liquidGlass(actionShape, tint = ctaFill, tintStrength = 0.34f, backdrop = actionBackdrop)
                     val chipColors = IconButtonDefaults.filledTonalIconButtonColors(
                         containerColor = Color.Transparent,
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -389,13 +395,13 @@ private fun DetailScreen(
                         shape = actionShape,
                         contentPadding = PaddingValues(horizontal = 16.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = Color.Transparent,
+                            containerColor = ctaFill,
                             contentColor = ctaContent,
-                            disabledContainerColor = Color.Transparent,
+                            disabledContainerColor = ctaFill.copy(alpha = 0.45f),
                             disabledContentColor = ctaContent.copy(alpha = 0.60f),
                         ),
                         // min, not fixed: two lines of text at 200% font must not be clipped.
-                        modifier = Modifier.weight(1f).heightIn(min = 52.dp).then(ctaSurface),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                     ) {
                         Icon(Icons.Rounded.PlayArrow, null)
                         Spacer(Modifier.width(10.dp))
@@ -420,7 +426,7 @@ private fun DetailScreen(
                     FilledTonalIconButton(
                         onClick = { collectionDialog = true },
                         modifier = Modifier
-                            .size(52.dp)
+                            .size(48.dp)
                             .then(glassSurface),
                         shape = actionShape,
                         colors = chipColors,
@@ -434,7 +440,7 @@ private fun DetailScreen(
                     Spacer(Modifier.width(8.dp))
                     FilledTonalIconButton(
                         onClick = { notificationDialog = true },
-                        modifier = Modifier.size(52.dp).then(glassSurface),
+                        modifier = Modifier.size(48.dp).then(glassSurface),
                         shape = actionShape,
                         colors = chipColors,
                     ) {
@@ -443,7 +449,7 @@ private fun DetailScreen(
                     Spacer(Modifier.width(8.dp))
                     FilledTonalIconButton(
                         onClick = { addToListDialog = true },
-                        modifier = Modifier.size(52.dp).then(glassSurface),
+                        modifier = Modifier.size(48.dp).then(glassSurface),
                         shape = actionShape,
                         colors = chipColors,
                     ) {
