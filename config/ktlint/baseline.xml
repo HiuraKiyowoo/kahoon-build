@@ -5620,16 +5620,16 @@
         <error line="84" column="36" source="standard:multiline-expression-wrapping" />
     </file>
     <file name="src/main/java/com/kahoon/app/ui/glass/VideoFrameBackdrop.kt">
-        <error line="47" column="52" source="standard:class-signature" />
-        <error line="47" column="88" source="standard:class-signature" />
-        <error line="73" column="33" source="standard:function-signature" />
-        <error line="73" column="58" source="standard:function-signature" />
-        <error line="73" column="73" source="standard:function-signature" />
-        <error line="104" column="18" source="standard:multiline-expression-wrapping" />
-        <error line="112" column="18" source="standard:multiline-expression-wrapping" />
-        <error line="140" column="29" source="standard:function-signature" />
-        <error line="140" column="61" source="standard:function-signature" />
-        <error line="140" column="90" source="standard:function-signature" />
+        <error line="46" column="52" source="standard:class-signature" />
+        <error line="46" column="88" source="standard:class-signature" />
+        <error line="72" column="33" source="standard:function-signature" />
+        <error line="72" column="58" source="standard:function-signature" />
+        <error line="72" column="73" source="standard:function-signature" />
+        <error line="103" column="18" source="standard:multiline-expression-wrapping" />
+        <error line="111" column="18" source="standard:multiline-expression-wrapping" />
+        <error line="139" column="29" source="standard:function-signature" />
+        <error line="139" column="61" source="standard:function-signature" />
+        <error line="139" column="90" source="standard:function-signature" />
     </file>
     <file name="src/main/java/com/kahoon/app/ui/glass/backdrop/Backdrop.kt">
         <error line="18" column="1" source="standard:no-empty-first-line-in-class-body" />

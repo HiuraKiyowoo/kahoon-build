@@ -34,7 +34,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
-import kotlin.math.roundToInt
 
 private const val VIDEO_FRAME_REFRESH_MS = 450L
 
@@ -145,8 +144,8 @@ fun VideoFrameBackdropLayer(state: VideoFrameBackdropState, modifier: Modifier =
                 val bitmap = state.bitmap ?: return@drawBehind
                 if (version < 0 || bitmap.isRecycled) return@drawBehind
                 val rect = state.surfaceRect
-                val dstOffset = IntOffset(rect.left.roundToInt(), rect.top.roundToInt())
-                val dstSize = IntSize(rect.width().roundToInt(), rect.height().roundToInt())
+                val dstOffset = IntOffset(rect.left, rect.top)
+                val dstSize = IntSize(rect.width(), rect.height())
                 if (dstSize.width <= 0 || dstSize.height <= 0) return@drawBehind
                 drawImage(
                     image = bitmap.asImageBitmap(),
