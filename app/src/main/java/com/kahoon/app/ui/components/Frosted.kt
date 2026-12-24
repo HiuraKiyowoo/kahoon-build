@@ -13,13 +13,28 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.kahoon.app.ui.glass.GlassSpec
+import com.kahoon.app.ui.glass.backdrop.Backdrop
+import com.kahoon.app.ui.glass.backdrop.drawBackdrop
+import com.kahoon.app.ui.glass.backdrop.effects.blur
+import com.kahoon.app.ui.glass.backdrop.effects.colorControls
+import com.kahoon.app.ui.glass.backdrop.effects.lens
+import com.kahoon.app.ui.glass.backdrop.highlight.Highlight
+import com.kahoon.app.ui.glass.backdrop.highlight.HighlightStyle
+import com.kahoon.app.ui.glass.backdrop.isRenderEffectSupported
+import com.kahoon.app.ui.glass.backdrop.shadow.Shadow
+import com.kahoon.app.ui.glass.outerDarkRim
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 
@@ -55,6 +70,11 @@ val supportsGlass: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.
  *
  * [dark] swaps the theme surface for night glass: video/reader controls always float over media,
  * even when the app itself is in the light theme, so their pills need a dark readable base.
+ *
+ * When [backdrop] is available on Android 12+, this becomes the same real glass as the nav bar and
+ * detail back button: backdrop blur, saturation lift, lens refraction, directional rim and shadow.
+ * [blur], [lensHeight] and [lensAmount] let small chips stay subtle instead of turning into a
+ * fish-eye. Without a backdrop (legacy API or flat surfaces) the gradient fallback is kept.
  */
 @Composable
 fun Modifier.liquidGlass(
@@ -62,8 +82,51 @@ fun Modifier.liquidGlass(
     tint: Color = Color.Transparent,
     tintStrength: Float = 0.10f,
     dark: Boolean = false,
+    backdrop: Backdrop? = null,
+    blur: Dp = GlassSpec.SmallBlur,
+    lensHeight: Dp = GlassSpec.SmallLensHeight,
+    lensAmount: Dp = GlassSpec.SmallLensAmount,
 ): Modifier {
     val surface = MaterialTheme.colorScheme.surface
+    if (backdrop != null && isRenderEffectSupported()) {
+        val sample = this
+            .drawBackdrop(
+                backdrop = backdrop,
+                shape = { shape },
+                effects = {
+                    colorControls(saturation = GlassSpec.Saturation)
+                    blur(blur.toPx())
+                    lens(lensHeight.toPx(), lensAmount.toPx())
+                },
+                highlight = {
+                    Highlight(
+                        width = GlassSpec.BarRimWidth,
+                        style = HighlightStyle.Default(
+                            color = Color.White.copy(alpha = if (dark) 0.42f else GlassSpec.BarRimAlpha),
+                            angle = GlassSpec.BarRimAngle,
+                        ),
+                    )
+                },
+                shadow = { Shadow.Default },
+                onDrawSurface = {
+                    if (dark) {
+                        drawGlassShape(GlassSpec.BarShadeDark, shape)
+                    } else {
+                        drawGlassShape(Color.White.copy(alpha = GlassSpec.BarBaseLiftLight), shape)
+                    }
+                    if (tint.alpha > 0f) {
+                        drawGlassShape(tint.copy(alpha = tintStrength.coerceIn(0f, 1f)), shape)
+                    }
+                },
+            )
+            .outerDarkRim(
+                shape = shape,
+                width = GlassSpec.OuterRimWidth,
+                alpha = if (dark) GlassSpec.OuterRimAlphaDark else GlassSpec.OuterRimAlphaLight,
+                angle = GlassSpec.OuterRimAngle,
+            )
+        return sample
+    }
     val fill = if (dark) {
         Brush.verticalGradient(
             0f to Color.Black.copy(alpha = 0.62f),
@@ -100,6 +163,22 @@ fun Modifier.liquidGlass(
             val hair = 1.dp.toPx()
             drawLine(rim, Offset(0f, hair / 2f), Offset(size.width, hair / 2f), hair)
             drawRect(rim, style = Stroke(width = hair), alpha = 0.5f)
-            drawRect(sheen, size = androidx.compose.ui.geometry.Size(size.width, sheenHeight))
+            drawRect(sheen, size = Size(size.width, sheenHeight))
         }
+}
+
+private fun DrawScope.drawGlassShape(brush: Brush, shape: Shape) {
+    when (val outline = shape.createOutline(size, layoutDirection, this)) {
+        is Outline.Generic -> drawPath(outline.path, brush)
+        is Outline.Rounded -> drawPath(Path().apply { addRoundRect(outline.roundRect) }, brush)
+        else -> drawRect(brush)
+    }
+}
+
+private fun DrawScope.drawGlassShape(color: Color, shape: Shape) {
+    when (val outline = shape.createOutline(size, layoutDirection, this)) {
+        is Outline.Generic -> drawPath(outline.path, color)
+        is Outline.Rounded -> drawPath(Path().apply { addRoundRect(outline.roundRect) }, color)
+        else -> drawRect(color)
+    }
 }

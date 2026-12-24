@@ -140,6 +140,10 @@ import com.kahoon.app.ui.components.ErrorState
 import com.kahoon.app.ui.components.KahoonGlassSheet
 import com.kahoon.app.ui.components.SkeletonBox
 import com.kahoon.app.ui.components.liquidGlass
+import com.kahoon.app.ui.glass.GlassSpec
+import com.kahoon.app.ui.glass.backdrop.backdrops.layerBackdrop
+import com.kahoon.app.ui.glass.backdrop.backdrops.rememberLayerBackdrop
+import com.kahoon.app.ui.glass.backdrop.isRenderEffectSupported
 import com.kahoon.app.util.UiText
 import com.kahoon.app.util.UiTextException
 import com.kahoon.app.util.friendlyText
@@ -481,6 +485,9 @@ fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
     var controls by remember { mutableStateOf(ReaderControlsState(visible = true, lastInteractionMs = System.currentTimeMillis())) }
     var pickerOpen by rememberSaveable { mutableStateOf(false) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
+    val readerBackdrop = rememberLayerBackdrop()
+    val glassEnabled = isRenderEffectSupported()
+    val glassActive = controls.visible || translation.error != null || (translation.running && translation.done == 0)
     val scope = rememberCoroutineScope()
     val showControlsLabel = stringResource(R.string.manga_reader_show_controls)
     fun touch() { controls = controls.touched(System.currentTimeMillis()) }
@@ -632,6 +639,7 @@ fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
                 var zoom by remember { mutableStateOf(ZoomState()) }
                 Box(
                     Modifier.fillMaxSize()
+                        .then(if (glassEnabled && glassActive) Modifier.layerBackdrop(readerBackdrop) else Modifier)
                         .graphicsLayer {
                             scaleX = zoom.scale
                             scaleY = zoom.scale
@@ -738,7 +746,7 @@ fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
                     Column(
                         Modifier.statusBarsPadding().padding(top = 58.dp)
                             .fillMaxWidth(0.9f)
-                            .liquidGlass(RoundedCornerShape(18.dp), dark = true)
+                            .liquidGlass(RoundedCornerShape(18.dp), dark = true, backdrop = readerBackdrop)
                             .padding(horizontal = 14.dp, vertical = 10.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
@@ -785,7 +793,7 @@ fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
                     }
                     Column(
                         errorPosition.fillMaxWidth(if (partialFailure) 0.9f else 0.85f)
-                            .liquidGlass(RoundedCornerShape(18.dp), dark = true)
+                            .liquidGlass(RoundedCornerShape(18.dp), dark = true, backdrop = readerBackdrop)
                             .padding(16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
@@ -801,7 +809,14 @@ fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
                 AnimatedVisibility(controls.visible, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.TopCenter)) {
                     Row(
                         Modifier.fillMaxWidth()
-                            .liquidGlass(RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp), dark = true)
+                            .liquidGlass(
+                                RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp),
+                                dark = true,
+                                backdrop = readerBackdrop,
+                                blur = GlassSpec.BarBlur,
+                                lensHeight = GlassSpec.BarLensHeight,
+                                lensAmount = GlassSpec.BarLensAmount,
+                            )
                             .statusBarsPadding()
                             .padding(4.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -840,7 +855,14 @@ fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
                 AnimatedVisibility(controls.visible, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.BottomCenter)) {
                     Column(
                         Modifier.fillMaxWidth()
-                            .liquidGlass(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp), dark = true)
+                            .liquidGlass(
+                                RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                                dark = true,
+                                backdrop = readerBackdrop,
+                                blur = GlassSpec.BarBlur,
+                                lensHeight = GlassSpec.BarLensHeight,
+                                lensAmount = GlassSpec.BarLensAmount,
+                            )
                             .navigationBarsPadding()
                             .padding(4.dp),
                     ) {

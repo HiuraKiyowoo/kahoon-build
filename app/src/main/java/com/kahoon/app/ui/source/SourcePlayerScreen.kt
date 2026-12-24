@@ -97,6 +97,9 @@ import com.kahoon.app.R
 import com.kahoon.app.ui.components.KahoonGlassSheet
 import com.kahoon.app.ui.components.TagChip
 import com.kahoon.app.ui.components.liquidGlass
+import com.kahoon.app.ui.glass.VideoFrameBackdropLayer
+import com.kahoon.app.ui.glass.backdrop.Backdrop
+import com.kahoon.app.ui.glass.rememberPlayerFrameBackdrop
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -306,6 +309,11 @@ private fun ExoPlayerBox(
         }
     }
 
+    var playerView by remember { mutableStateOf<PlayerView?>(null) }
+    val glassActive = tampil || terkunci || seekFeedback != null || gestureLevel != null
+    val frameBackdrop = rememberPlayerFrameBackdrop(playerView, glassActive)
+    val glassBackdrop = frameBackdrop.backdrop.takeIf { frameBackdrop.hasFrame }
+
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         AndroidView(
             factory = { v ->
@@ -316,8 +324,10 @@ private fun ExoPlayerBox(
                     setShutterBackgroundColor(android.graphics.Color.BLACK)
                 }
             },
+            update = { playerView = it },
             modifier = Modifier.fillMaxSize(),
         )
+        VideoFrameBackdropLayer(frameBackdrop, Modifier.fillMaxSize())
 
         // Lapisan gestur: ketuk = kontrol, ketuk dua kali = ±10 dtk, tahan = 2x,
         // geser vertikal (layar penuh) = kecerahan di kiri, suara di kanan.
@@ -398,7 +408,7 @@ private fun ExoPlayerBox(
             SeekBubbleSource(maju, detik, Modifier.align(if (maju) Alignment.CenterEnd else Alignment.CenterStart))
         }
         gestureLevel?.let { (ikon, level) ->
-            LevelIndikator(ikon, level, Modifier.align(Alignment.Center).padding(top = 84.dp))
+            LevelIndikator(ikon, level, Modifier.align(Alignment.Center).padding(top = 84.dp), glassBackdrop)
         }
         if (buffering && !gagal) {
             CircularProgressIndicator(Modifier.align(Alignment.Center), color = Color.White)
@@ -423,7 +433,7 @@ private fun ExoPlayerBox(
                                 containerColor = Color.Transparent,
                                 contentColor = Color.White,
                             ),
-                        modifier = Modifier.align(Alignment.Center).liquidGlass(RoundedCornerShape(50), dark = true),
+                        modifier = Modifier.align(Alignment.Center).liquidGlass(RoundedCornerShape(50), dark = true, backdrop = glassBackdrop),
                     ) {
                         Icon(Icons.Rounded.LockOpen, null)
                         Spacer(Modifier.width(8.dp))
@@ -504,19 +514,19 @@ private fun ExoPlayerBox(
                 horizontalArrangement = Arrangement.spacedBy(if (penuh) 36.dp else 16.dp),
             ) {
                 play.prevId?.let { id ->
-                    TransportButton(Icons.Rounded.SkipPrevious, "Episode sebelumnya") {
+                    TransportButton(Icons.Rounded.SkipPrevious, "Episode sebelumnya", backdrop = glassBackdrop) {
                         onPindah(id)
                         ganggu()
                     }
                 }
-                TransportButton(Icons.Rounded.FastRewind, "Mundur 10 detik") {
+                TransportButton(Icons.Rounded.FastRewind, "Mundur 10 detik", backdrop = glassBackdrop) {
                     player.seekTo((player.currentPosition - 10_000).coerceAtLeast(0))
                     ganggu()
                 }
                 Box(
                     Modifier
                         .size(64.dp)
-                        .liquidGlass(CircleShape, dark = true)
+                        .liquidGlass(CircleShape, dark = true, backdrop = glassBackdrop)
                         .clickable {
                             if (player.isPlaying) {
                                 player.pause()
@@ -535,12 +545,12 @@ private fun ExoPlayerBox(
                         modifier = Modifier.size(38.dp),
                     )
                 }
-                TransportButton(Icons.Rounded.FastForward, "Maju 10 detik") {
+                TransportButton(Icons.Rounded.FastForward, "Maju 10 detik", backdrop = glassBackdrop) {
                     player.seekTo(player.currentPosition + 10_000)
                     ganggu()
                 }
                 play.nextId?.let { id ->
-                    TransportButton(Icons.Rounded.SkipNext, "Episode berikutnya") {
+                    TransportButton(Icons.Rounded.SkipNext, "Episode berikutnya", backdrop = glassBackdrop) {
                         onPindah(id)
                         ganggu()
                     }
@@ -569,7 +579,7 @@ private fun ExoPlayerBox(
                             color = Color.White,
                             modifier =
                                 Modifier
-                                    .liquidGlass(RoundedCornerShape(50), dark = true)
+                                    .liquidGlass(RoundedCornerShape(50), dark = true, backdrop = glassBackdrop)
                                     .clickable { menuBawah = true }
                                     .padding(horizontal = 10.dp, vertical = 4.dp),
                         )
@@ -581,7 +591,7 @@ private fun ExoPlayerBox(
                         color = Color.White,
                         modifier =
                             Modifier
-                                .liquidGlass(RoundedCornerShape(50), dark = true)
+                                .liquidGlass(RoundedCornerShape(50), dark = true, backdrop = glassBackdrop)
                                 .clickable { menuBawah = true }
                                 .padding(horizontal = 10.dp, vertical = 4.dp),
                     )
@@ -630,7 +640,7 @@ private fun ExoPlayerBox(
                 contentAlignment = Alignment.Center,
             ) {
                 Column(
-                    Modifier.widthIn(max = 360.dp).fillMaxWidth().liquidGlass(RoundedCornerShape(24.dp), dark = true).padding(24.dp),
+                    Modifier.widthIn(max = 360.dp).fillMaxWidth().liquidGlass(RoundedCornerShape(24.dp), dark = true, backdrop = glassBackdrop).padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(stringResource(R.string.source_player_rejected), color = Color.White)
@@ -699,9 +709,10 @@ private fun ExoPlayerBox(
 private fun TransportButton(
     icon: ImageVector,
     deskripsi: String,
+    backdrop: Backdrop? = null,
     onClick: () -> Unit,
 ) {
-    IconButton(onClick = onClick, modifier = Modifier.size(48.dp).liquidGlass(CircleShape, dark = true)) {
+    IconButton(onClick = onClick, modifier = Modifier.size(48.dp).liquidGlass(CircleShape, dark = true, backdrop = backdrop)) {
         Icon(icon, deskripsi, tint = Color.White, modifier = Modifier.size(30.dp))
     }
 }
@@ -743,10 +754,11 @@ private fun LevelIndikator(
     icon: ImageVector,
     level: Float,
     modifier: Modifier,
+    backdrop: Backdrop?,
 ) {
     Row(
         modifier
-            .liquidGlass(RoundedCornerShape(50), dark = true)
+            .liquidGlass(RoundedCornerShape(50), dark = true, backdrop = backdrop)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

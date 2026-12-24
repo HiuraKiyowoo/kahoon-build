@@ -192,6 +192,9 @@ import androidx.compose.material3.SnackbarHostState
 import com.kahoon.app.ui.components.KahoonGlassSheet
 import com.kahoon.app.ui.components.KahoonSnackbarHost
 import com.kahoon.app.ui.components.liquidGlass
+import com.kahoon.app.ui.glass.VideoFrameBackdropLayer
+import com.kahoon.app.ui.glass.backdrop.Backdrop
+import com.kahoon.app.ui.glass.rememberPlayerFrameBackdrop
 import com.kahoon.app.data.Episode
 import com.kahoon.app.data.OpMark
 import com.kahoon.app.data.StreamSource
@@ -870,6 +873,14 @@ private fun VideoSurface(
     val navTransitionRunning = LocalNavScope.current?.transition?.isRunning == true
     var surfaceReady by remember { mutableStateOf(!navTransitionRunning) }
     LaunchedEffect(navTransitionRunning) { if (!navTransitionRunning) surfaceReady = true }
+    var playerView by remember { mutableStateOf<PlayerView?>(null) }
+    val skip = if (!state.loading && playback.error == null && !playback.ended) {
+        skipActionAt(playback.position, playback.duration, opMark, jumpAhead = settings.jumpAheadButton, segments = segments)
+    } else null
+    val glassActive = controlsVisible || undoSkipTo != null || resizeHint != null || gestureLevel != null || boosting ||
+        bookmarkHint || playback.ended || locked || (skip != null && skipButtonVisible(controlsVisible, fullscreen, locked))
+    val frameBackdrop = rememberPlayerFrameBackdrop(playerView, glassActive)
+    val glassBackdrop = frameBackdrop.backdrop.takeIf { frameBackdrop.hasFrame }
 
     Box(modifier.background(Color.Black)) {
         if (surfaceReady) AndroidView(
@@ -882,6 +893,7 @@ private fun VideoSurface(
                 }
             },
             update = {
+                playerView = it
                 it.resizeMode = if (resize == VideoResize.ZOOM) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT
             },
             modifier = Modifier.fillMaxSize(),
@@ -906,6 +918,7 @@ private fun VideoSurface(
         }
 
         if (inPip) return@Box
+        VideoFrameBackdropLayer(frameBackdrop, Modifier.fillMaxSize())
 
         // Gesture layer: tap toggles controls, double-tap seeks, hold plays at 2x, vertical drags adjust brightness/volume.
         Box(
@@ -1020,14 +1033,14 @@ private fun VideoSurface(
         seekFeedback?.let { (forward, secs) ->
             SeekBubble(forward, secs, Modifier.align(if (forward) Alignment.CenterEnd else Alignment.CenterStart))
         }
-        gestureLevel?.let { (icon, level) -> LevelIndicator(icon, level, Modifier.align(Alignment.Center)) }
-        resizeHint?.let { ResizeHint(it, Modifier.align(Alignment.Center)) }
+        gestureLevel?.let { (icon, level) -> LevelIndicator(icon, level, Modifier.align(Alignment.Center), glassBackdrop) }
+        resizeHint?.let { ResizeHint(it, Modifier.align(Alignment.Center), glassBackdrop) }
         if (boosting) {
             Row(
                 Modifier
                     .align(Alignment.TopCenter)
                     .padding(top = 16.dp)
-                    .liquidGlass(RoundedCornerShape(50), dark = true)
+                    .liquidGlass(RoundedCornerShape(50), dark = true, backdrop = glassBackdrop)
                     .padding(horizontal = 14.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -1062,6 +1075,7 @@ private fun VideoSurface(
                 sleepAtMs = sleepAtMs,
                 fullscreen = fullscreen,
                 pipSupported = pipSupported,
+                backdrop = glassBackdrop,
                 onLock = {
                     locked = true
                     showUnlock = false
@@ -1090,7 +1104,7 @@ private fun VideoSurface(
                 Modifier
                     .align(Alignment.TopCenter)
                     .padding(top = if (fullscreen) 76.dp else 60.dp, start = 16.dp, end = 16.dp)
-                    .liquidGlass(RoundedCornerShape(50), dark = true)
+                    .liquidGlass(RoundedCornerShape(50), dark = true, backdrop = glassBackdrop)
                     .clickable(onClick = onDismissBookmarkHint)
                     .padding(horizontal = 14.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1101,9 +1115,6 @@ private fun VideoSurface(
             }
         }
 
-        val skip = if (!state.loading && playback.error == null && !playback.ended) {
-            skipActionAt(playback.position, playback.duration, opMark, jumpAhead = settings.jumpAheadButton, segments = segments)
-        } else null
         val autoTarget = (skip as? SkipAction.SkipOp)?.targetMs ?: (skip as? SkipSegmentAction)?.takeIf { it.kind == SegmentKind.OP }?.targetMs
         LaunchedEffect(autoTarget, state.episode.id) {
             if (skip != null && shouldAutoSkip(settings.autoSkipOp, skip, state.episode.id, autoSkipHandledFor)) {
@@ -1123,7 +1134,7 @@ private fun VideoSurface(
                 Modifier
                     .align(Alignment.BottomStart)
                     .padding(start = if (fullscreen) 32.dp else 12.dp, bottom = if (controlsVisible) 72.dp else 16.dp)
-                    .liquidGlass(RoundedCornerShape(50), dark = true),
+                    .liquidGlass(RoundedCornerShape(50), dark = true, backdrop = glassBackdrop),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -1151,7 +1162,7 @@ private fun VideoSurface(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(end = if (fullscreen) 32.dp else 12.dp, bottom = if (controlsVisible) 72.dp else 16.dp)
-                    .liquidGlass(RoundedCornerShape(50), dark = true),
+                    .liquidGlass(RoundedCornerShape(50), dark = true, backdrop = glassBackdrop),
             ) {
                 Icon(Icons.Rounded.FastForward, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
@@ -1188,6 +1199,7 @@ private fun VideoSurface(
                     player.seekTo(0)
                     player.play()
                 },
+                backdrop = glassBackdrop,
             )
         }
 
@@ -1202,6 +1214,7 @@ private fun VideoSurface(
                     controlsVisible = true
                     scheduleHide()
                 },
+                backdrop = glassBackdrop,
             )
         }
     }
@@ -1218,6 +1231,7 @@ private fun Controls(
     sleepAtMs: Long?,
     fullscreen: Boolean,
     pipSupported: Boolean,
+    backdrop: Backdrop?,
     onLock: () -> Unit,
     onBack: () -> Unit,
     onToggleFullscreen: () -> Unit,
@@ -1278,7 +1292,7 @@ private fun Controls(
                 Row(
                     Modifier
                         .padding(end = 4.dp)
-                        .liquidGlass(RoundedCornerShape(50), dark = true)
+                        .liquidGlass(RoundedCornerShape(50), dark = true, backdrop = backdrop)
                         .semantics { contentDescription = countdownCd }
                         .padding(horizontal = 10.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1304,12 +1318,12 @@ private fun Controls(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(if (fullscreen) 36.dp else 20.dp),
         ) {
-            TransportButton(Icons.Rounded.SkipPrevious, stringResource(R.string.watch_prev_episode), enabled = state.previous != null, onClick = { onPrevious(); onInteract() })
-            TransportButton(Icons.Rounded.FastRewind, stringResource(R.string.watch_rewind_10), onClick = { player.seekSafely(player.effectivePosition(playback) - 10_000, playback); onInteract() })
+            TransportButton(Icons.Rounded.SkipPrevious, stringResource(R.string.watch_prev_episode), enabled = state.previous != null, backdrop = backdrop, onClick = { onPrevious(); onInteract() })
+            TransportButton(Icons.Rounded.FastRewind, stringResource(R.string.watch_rewind_10), backdrop = backdrop, onClick = { player.seekSafely(player.effectivePosition(playback) - 10_000, playback); onInteract() })
             Box(
                 modifier = Modifier
                     .size(64.dp)
-                    .liquidGlass(CircleShape, dark = true)
+                    .liquidGlass(CircleShape, dark = true, backdrop = backdrop)
                     .clickable {
                         if (player.isPlaying) player.pause() else {
                             if (player.playbackState == Player.STATE_ENDED) player.seekTo(0)
@@ -1326,8 +1340,8 @@ private fun Controls(
                     modifier = Modifier.size(38.dp),
                 )
             }
-            TransportButton(Icons.Rounded.FastForward, stringResource(R.string.watch_forward_10), onClick = { player.seekSafely(player.effectivePosition(playback) + 10_000, playback); onInteract() })
-            TransportButton(Icons.Rounded.SkipNext, stringResource(R.string.watch_next_episode), enabled = state.next != null, onClick = { onNext(); onInteract() })
+            TransportButton(Icons.Rounded.FastForward, stringResource(R.string.watch_forward_10), backdrop = backdrop, onClick = { player.seekSafely(player.effectivePosition(playback) + 10_000, playback); onInteract() })
+            TransportButton(Icons.Rounded.SkipNext, stringResource(R.string.watch_next_episode), enabled = state.next != null, backdrop = backdrop, onClick = { onNext(); onInteract() })
         }
 
         // Bottom: time + seek bar
@@ -1404,7 +1418,7 @@ private fun Controls(
 
 /** While locked, touches only reveal the unlock button; seeking, gestures and back are ignored. */
 @Composable
-private fun LockedLayer(showUnlock: Boolean, onTap: () -> Unit, onUnlock: () -> Unit) {
+private fun LockedLayer(showUnlock: Boolean, onTap: () -> Unit, onUnlock: () -> Unit, backdrop: Backdrop?) {
     LaunchedEffect(showUnlock) {
         if (showUnlock) {
             delay(3_000)
@@ -1417,7 +1431,7 @@ private fun LockedLayer(showUnlock: Boolean, onTap: () -> Unit, onUnlock: () -> 
                 onClick = onUnlock,
                 shape = RoundedCornerShape(50),
                 colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
-                modifier = Modifier.align(Alignment.Center).liquidGlass(RoundedCornerShape(50), dark = true),
+                modifier = Modifier.align(Alignment.Center).liquidGlass(RoundedCornerShape(50), dark = true, backdrop = backdrop),
             ) {
                 Icon(Icons.Rounded.LockOpen, null)
                 Spacer(Modifier.width(8.dp))
@@ -1428,11 +1442,11 @@ private fun LockedLayer(showUnlock: Boolean, onTap: () -> Unit, onUnlock: () -> 
 }
 
 @Composable
-private fun TransportButton(icon: ImageVector, description: String, enabled: Boolean = true, onClick: () -> Unit) {
+private fun TransportButton(icon: ImageVector, description: String, enabled: Boolean = true, backdrop: Backdrop? = null, onClick: () -> Unit) {
     IconButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.size(48.dp).alpha(if (enabled) 1f else 0.5f).liquidGlass(CircleShape, dark = true),
+        modifier = Modifier.size(48.dp).alpha(if (enabled) 1f else 0.5f).liquidGlass(CircleShape, dark = true, backdrop = backdrop),
     ) {
         Icon(icon, description, tint = if (enabled) Color.White else Color.White.copy(alpha = 0.3f), modifier = Modifier.size(30.dp))
     }
@@ -1456,8 +1470,8 @@ private fun SeekBubble(forward: Boolean, seconds: Int, modifier: Modifier) {
 }
 
 @Composable
-private fun ResizeHint(resize: VideoResize, modifier: Modifier) {
-    Box(modifier.liquidGlass(RoundedCornerShape(16.dp), dark = true)) {
+private fun ResizeHint(resize: VideoResize, modifier: Modifier, backdrop: Backdrop?) {
+    Box(modifier.liquidGlass(RoundedCornerShape(16.dp), dark = true, backdrop = backdrop)) {
         Text(
             stringResource(if (resize == VideoResize.ZOOM) R.string.watch_fill else R.string.watch_fit),
             color = Color.White,
@@ -1468,9 +1482,9 @@ private fun ResizeHint(resize: VideoResize, modifier: Modifier) {
 }
 
 @Composable
-private fun LevelIndicator(icon: ImageVector, level: Float, modifier: Modifier) {
+private fun LevelIndicator(icon: ImageVector, level: Float, modifier: Modifier, backdrop: Backdrop?) {
     Row(
-        modifier.liquidGlass(RoundedCornerShape(16.dp), dark = true).padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier.liquidGlass(RoundedCornerShape(16.dp), dark = true, backdrop = backdrop).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, null, tint = Color.White)
@@ -1493,6 +1507,7 @@ private fun EndOverlay(
     autoPlay: Boolean,
     onNext: () -> Unit,
     onReplay: () -> Unit,
+    backdrop: Backdrop?,
 ) {
     var remaining by remember(next?.id) { mutableIntStateOf(if (autoPlay && next != null) 6 else -1) }
     LaunchedEffect(next?.id, autoPlay) {
@@ -1512,7 +1527,13 @@ private fun EndOverlay(
         contentAlignment = Alignment.Center,
     ) {
         Column(
-            Modifier.widthIn(max = 380.dp).fillMaxWidth().liquidGlass(RoundedCornerShape(28.dp), dark = true).padding(24.dp),
+            Modifier.widthIn(max = 380.dp).fillMaxWidth().liquidGlass(
+                RoundedCornerShape(28.dp),
+                dark = true,
+                backdrop = backdrop,
+                lensHeight = 18.dp,
+                lensAmount = 22.dp,
+            ).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
@@ -1533,7 +1554,7 @@ private fun EndOverlay(
             } else if (nextSeason != null) {
                 Row(
                     Modifier
-                        .liquidGlass(RoundedCornerShape(16.dp), dark = true)
+                        .liquidGlass(RoundedCornerShape(16.dp), dark = true, backdrop = backdrop)
                         .clickable { onOpenSeason(nextSeason.anime) }
                         .padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
