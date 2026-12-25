@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.annotation.StringRes
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.rounded.Check
@@ -32,6 +33,7 @@ import com.kahoon.app.data.backup.BackupWorker
 import com.kahoon.app.data.backup.BackupRepository
 import com.kahoon.app.data.backup.BackupOutcome
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Backup
@@ -43,6 +45,12 @@ import android.net.Uri
 import android.content.Intent
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import com.kahoon.app.ui.components.CoachMarks
+import com.kahoon.app.ui.components.CoachStep
+import com.kahoon.app.ui.components.CoachTargets
+import com.kahoon.app.ui.components.LocalCoachTargets
+import com.kahoon.app.ui.components.coachTarget
+import com.kahoon.app.ui.components.rememberTour
 import com.kahoon.app.ui.components.readableWidth
 import com.kahoon.app.ui.components.frostedStyle
 import dev.chrisbanes.haze.hazeSource
@@ -120,6 +128,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -298,7 +307,31 @@ fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onQrSend: (
         )
     }
 
+    val tourTargets = remember { CoachTargets() }
+    val settingsTour = rememberTour("settings")
+    val tourSteps = listOf(
+        CoachStep("settings-theme", stringResource(R.string.tour_settings_theme_title), stringResource(R.string.tour_settings_theme_text)),
+        CoachStep("settings-quality", stringResource(R.string.tour_settings_quality_title), stringResource(R.string.tour_settings_quality_text)),
+        CoachStep("settings-autoplay", stringResource(R.string.tour_settings_autoplay_title), stringResource(R.string.tour_settings_autoplay_text)),
+        CoachStep("settings-notify", stringResource(R.string.tour_settings_notify_title), stringResource(R.string.tour_settings_notify_text)),
+        CoachStep("settings-backup", stringResource(R.string.tour_settings_backup_title), stringResource(R.string.tour_settings_backup_text)),
+    )
+    Box(Modifier.fillMaxSize()) {
+    CompositionLocalProvider(LocalCoachTargets provides tourTargets) {
     val hazeState = remember { HazeState() }
+    val tourListState = rememberLazyListState()
+    // Item indices of the five tour targets, mirroring the LazyColumn order below (including conditional items).
+    val dynamicItem = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) 1 else 0
+    val blockedItem = if (notifyAccess != NotificationAccess.GRANTED) 1 else 0
+    val debugItems = if (BuildConfig.DEBUG) 6 else 0
+    val tourIndex = mapOf(
+        "settings-theme" to 1,
+        "settings-quality" to 8 + dynamicItem,
+        "settings-autoplay" to 11 + dynamicItem,
+        "settings-notify" to 19 + dynamicItem + blockedItem,
+        "settings-backup" to 31 + dynamicItem + blockedItem + debugItems,
+    )
+    val stepScrollPx = with(LocalDensity.current) { 96.dp.roundToPx() }
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
@@ -315,11 +348,12 @@ fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onQrSend: (
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxHeight().readableWidth().hazeSource(hazeState),
+            state = tourListState,
             contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = 32.dp),
         ) {
             item { Group(stringResource(R.string.mine_group_display)) }
             item {
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).coachTarget("settings-theme")) {
                     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         Icon(Icons.Rounded.DarkMode, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = 16.dp, start = 8.dp))
                         Text(stringResource(R.string.mine_theme), style = MaterialTheme.typography.bodyLarge)
@@ -423,6 +457,7 @@ fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onQrSend: (
                     listOf("auto", "data_saver", "best", "manual"),
                     s.qualityMode,
                     { mode -> qualityLabels[mode] ?: qualityLabels.getValue("auto") },
+                    modifier = Modifier.coachTarget("settings-quality"),
                 ) { vm.update { setQualityMode(it) } }
             }
             item {
@@ -442,7 +477,13 @@ fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onQrSend: (
                 }
             }
             item {
-                SwitchRow(Icons.Rounded.SkipNext, stringResource(R.string.mine_autoplay), stringResource(R.string.mine_autoplay_desc), s.autoPlayNext) {
+                SwitchRow(
+                    Icons.Rounded.SkipNext,
+                    stringResource(R.string.mine_autoplay),
+                    stringResource(R.string.mine_autoplay_desc),
+                    s.autoPlayNext,
+                    modifier = Modifier.coachTarget("settings-autoplay"),
+                ) {
                     vm.update { setAutoPlayNext(it) }
                 }
             }
@@ -519,6 +560,7 @@ fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onQrSend: (
                     stringResource(R.string.mine_notify_new),
                     stringResource(R.string.mine_notify_new_desc),
                     s.notifyNewEpisodes,
+                    modifier = Modifier.coachTarget("settings-notify"),
                 ) { enabled ->
                     if (enabled) enableNotifications { vm.update { setNotifyNewEpisodes(true) } }
                     else vm.update { setNotifyNewEpisodes(false) }
@@ -642,9 +684,13 @@ fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onQrSend: (
             item { Group(stringResource(R.string.mine_group_backup)) }
             backupPrefs?.let { b ->
                 item {
-                    ActionRow(Icons.Rounded.Folder, stringResource(R.string.mine_backup_folder), b.treeUri?.let { folderName(res, Uri.parse(it)) } ?: stringResource(R.string.mine_backup_folder_none)) {
-                        pickFolder.launch(null)
-                    }
+                    ActionRow(
+                        Icons.Rounded.Folder,
+                        stringResource(R.string.mine_backup_folder),
+                        b.treeUri?.let { folderName(res, Uri.parse(it)) } ?: stringResource(R.string.mine_backup_folder_none),
+                        onClick = { pickFolder.launch(null) },
+                        modifier = Modifier.coachTarget("settings-backup"),
+                    )
                 }
                 if (b.treeUri != null) {
                     item {
@@ -719,6 +765,20 @@ fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onQrSend: (
             }
         }
     }
+    if (settingsTour.pending) {
+        CoachMarks(
+            steps = tourSteps,
+            targets = tourTargets,
+            onDone = { settingsTour.dismiss() },
+            onStep = { step ->
+                tourIndex[step.target]?.let { index ->
+                    scope.launch { tourListState.animateScrollToItem(index, -stepScrollPx) }
+                }
+            },
+        )
+    }
+    }
+    }
 
     confirm?.let { (title, action) ->
         AlertDialog(
@@ -741,7 +801,14 @@ private fun Group(title: String) {
 }
 
 @Composable
-private fun SwitchRow(icon: ImageVector, title: String, subtitle: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun SwitchRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String?,
+    checked: Boolean,
+    modifier: Modifier = Modifier,
+    onChange: (Boolean) -> Unit,
+) {
     ListItem(
         headlineContent = { Text(title) },
         supportingContent = if (subtitle != null) {
@@ -751,7 +818,7 @@ private fun SwitchRow(icon: ImageVector, title: String, subtitle: String?, check
         // The row is the one control (TalkBack reads it once); the Switch just shows the state.
         trailingContent = { Switch(checked = checked, onCheckedChange = null) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onChange).padding(horizontal = 8.dp),
+        modifier = modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onChange).padding(horizontal = 8.dp),
     )
 }
 
@@ -786,7 +853,7 @@ private fun NotificationBlockedCard(title: String, subtitle: String, action: Str
 }
 
 @Composable
-private fun ActionRow(icon: ImageVector, title: String, subtitle: String?, onClick: (() -> Unit)?) {
+private fun ActionRow(icon: ImageVector, title: String, subtitle: String?, onClick: (() -> Unit)?, modifier: Modifier = Modifier) {
     ListItem(
         headlineContent = { Text(title) },
         supportingContent = if (subtitle != null) {
@@ -794,7 +861,7 @@ private fun ActionRow(icon: ImageVector, title: String, subtitle: String?, onCli
         } else null,
         leadingContent = { Icon(icon, null) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = (if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(horizontal = 8.dp),
+        modifier = modifier.then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(horizontal = 8.dp),
     )
 }
 
@@ -806,9 +873,10 @@ private fun <T> ChoiceRow(
     options: List<T>,
     selected: T,
     label: (T) -> String,
+    modifier: Modifier = Modifier,
     onSelect: (T) -> Unit,
 ) {
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+    Column(modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp, end = 16.dp))
             Text(title, style = MaterialTheme.typography.bodyLarge)

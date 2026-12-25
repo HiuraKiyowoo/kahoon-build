@@ -119,6 +119,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -193,8 +194,14 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.SnackbarHostState
+import com.kahoon.app.ui.components.CoachMarks
+import com.kahoon.app.ui.components.CoachStep
+import com.kahoon.app.ui.components.CoachTargets
 import com.kahoon.app.ui.components.KahoonGlassSheet
 import com.kahoon.app.ui.components.KahoonSnackbarHost
+import com.kahoon.app.ui.components.LocalCoachTargets
+import com.kahoon.app.ui.components.coachTarget
+import com.kahoon.app.ui.components.rememberTour
 import com.kahoon.app.ui.components.liquidGlass
 import com.kahoon.app.ui.glass.VideoFrameBackdropLayer
 import com.kahoon.app.ui.glass.VideoFrameBackdropState
@@ -637,14 +644,35 @@ fun PlayerRoute(
                 }
             },
             onFrameBackdrop = { frameBackdropState = it },
+            keepControlsVisible = playerTour.pending && !fullscreen && !inPip,
             modifier = modifier,
         )
     }
 
     val episodeBackdrop = rememberVideoFrameCanvasBackdrop(frameBackdropState)
 
+    val tourTargets = remember { CoachTargets() }
+    val playerTour = rememberTour("player")
+    val landscapeHint = rememberTour("landscape_hint")
+    val tourSteps = buildList {
+        add(CoachStep("player-settings", stringResource(R.string.tour_player_settings_title), stringResource(R.string.tour_player_settings_text)))
+        add(CoachStep("player-next", stringResource(R.string.tour_player_next_title), stringResource(R.string.tour_player_next_text)))
+        if (state.sources.size > 1) {
+            add(CoachStep("player-quality", stringResource(R.string.tour_player_quality_title), stringResource(R.string.tour_player_quality_text)))
+        }
+        add(CoachStep("player-fullscreen", stringResource(R.string.tour_player_fullscreen_title), stringResource(R.string.tour_player_fullscreen_text)))
+    }
+    val landscapeSteps = listOf(
+        CoachStep(
+            "landscape-edge",
+            stringResource(R.string.tour_landscape_title),
+            stringResource(R.string.tour_landscape_text),
+        ),
+    )
+
     val animeSeed by rememberAnimeSeed(state.anime?.let { it.cover.ifBlank { it.poster } })
     AnimeTheme(animeSeed) {
+    CompositionLocalProvider(LocalCoachTargets provides tourTargets) {
     Box(Modifier.fillMaxSize()) {
         // Two-pane on landscape tablets at expanded width: video left, episode/info panel right.
         val twoPane = useTwoPanePlayer(windowWidthDp, windowHeightDp) && !fullscreen && !inPip
@@ -657,7 +685,11 @@ fun PlayerRoute(
                 if (landscape && state.nearby.isNotEmpty()) {
                     EpisodeDrawerEdge(
                         onOpen = { episodeDrawer = true },
-                        modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(28.dp),
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .fillMaxHeight()
+                            .width(28.dp)
+                            .coachTarget("landscape-edge"),
                     )
                     if (episodeDrawer) {
                         Box(
@@ -716,6 +748,13 @@ fun PlayerRoute(
                     onDeleteBookmark = vm::deleteBookmark,
                 )
             }
+        }
+        // First-run spotlight over the player controls; landscape gets its own one-time edge hint.
+        if (playerTour.pending && !fullscreen && !inPip) {
+            CoachMarks(steps = tourSteps, targets = tourTargets, onDone = { playerTour.dismiss() })
+        }
+        if (fullscreen && landscape && state.nearby.isNotEmpty() && landscapeHint.pending && !episodeDrawer) {
+            CoachMarks(steps = landscapeSteps, targets = tourTargets, onDone = { landscapeHint.dismiss() })
         }
         // One snackbar host for both layouts so messages (download started/failed) are visible fullscreen too.
         KahoonSnackbarHost(
@@ -830,6 +869,7 @@ fun PlayerRoute(
         )
     }
     }
+    }
 }
 
 @OptIn(UnstableApi::class)
@@ -870,6 +910,8 @@ private fun VideoSurface(
     onDismissBookmarkHint: () -> Unit,
     onRetry: () -> Unit,
     onFrameBackdrop: (VideoFrameBackdropState) -> Unit,
+    /** Keeps the controls on screen while the first-run tour points at them. */
+    keepControlsVisible: Boolean = false,
     modifier: Modifier,
 ) {
     val context = LocalContext.current
@@ -898,11 +940,19 @@ private fun VideoSurface(
     LaunchedEffect(fullscreen) { if (!fullscreen) locked = false }
     BackHandler(enabled = locked) { showUnlock = true }
 
+    val keepControls = rememberUpdatedState(keepControlsVisible)
     fun scheduleHide() {
         hideJob?.cancel()
+        if (keepControls.value) return
         hideJob = scope.launch {
             delay(3_500)
-            if (player.isPlaying) controlsVisible = false
+            if (player.isPlaying && !keepControls.value) controlsVisible = false
+        }
+    }
+    LaunchedEffect(keepControlsVisible) {
+        if (keepControlsVisible) {
+            hideJob?.cancel()
+            controlsVisible = true
         }
     }
     // Controls come up on their own only when playback stops (paused, ended); while it buffers, the spinner alone shows.
@@ -1355,7 +1405,13 @@ private fun Controls(
                 IconWithTooltip("Picture-in-Picture", Icons.Rounded.PictureInPictureAlt, onEnterPip, tint = Color.White)
             }
             IconWithTooltip(stringResource(R.string.watch_bookmark_add), Icons.Rounded.BookmarkAdd, { onBookmark(); onInteract() }, tint = Color.White)
-            IconWithTooltip(stringResource(R.string.watch_video_settings), Icons.Rounded.Settings, { onOpenSettings(); onInteract() }, tint = Color.White)
+            IconWithTooltip(
+                stringResource(R.string.watch_video_settings),
+                Icons.Rounded.Settings,
+                { onOpenSettings(); onInteract() },
+                modifier = Modifier.coachTarget("player-settings"),
+                tint = Color.White,
+            )
         }
 
         // Center transport
@@ -1387,7 +1443,14 @@ private fun Controls(
                 )
             }
             TransportButton(Icons.Rounded.FastForward, stringResource(R.string.watch_forward_10), backdrop = backdrop, onClick = { player.seekSafely(player.effectivePosition(playback) + 10_000, playback); onInteract() })
-            TransportButton(Icons.Rounded.SkipNext, stringResource(R.string.watch_next_episode), enabled = state.next != null, backdrop = backdrop, onClick = { onNext(); onInteract() })
+            TransportButton(
+                Icons.Rounded.SkipNext,
+                stringResource(R.string.watch_next_episode),
+                enabled = state.next != null,
+                backdrop = backdrop,
+                modifier = Modifier.coachTarget("player-next"),
+                onClick = { onNext(); onInteract() },
+            )
         }
 
         // Bottom: time + seek bar
@@ -1412,6 +1475,7 @@ private fun Controls(
                     stringResource(if (fullscreen) R.string.watch_exit_fullscreen else R.string.watch_fullscreen),
                     if (fullscreen) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen,
                     onToggleFullscreen,
+                    modifier = Modifier.coachTarget("player-fullscreen"),
                     tint = Color.White,
                 )
             }
@@ -1488,11 +1552,22 @@ private fun LockedLayer(showUnlock: Boolean, onTap: () -> Unit, onUnlock: () -> 
 }
 
 @Composable
-private fun TransportButton(icon: ImageVector, description: String, enabled: Boolean = true, backdrop: Backdrop? = null, onClick: () -> Unit) {
+private fun TransportButton(
+    icon: ImageVector,
+    description: String,
+    enabled: Boolean = true,
+    backdrop: Backdrop? = null,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
     IconButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.size(48.dp).alpha(if (enabled) 1f else 0.5f).liquidGlass(CircleShape, dark = true, backdrop = backdrop),
+        modifier = Modifier
+            .size(48.dp)
+            .alpha(if (enabled) 1f else 0.5f)
+            .liquidGlass(CircleShape, dark = true, backdrop = backdrop)
+            .then(modifier),
     ) {
         Icon(icon, description, tint = if (enabled) Color.White else Color.White.copy(alpha = 0.3f), modifier = Modifier.size(30.dp))
     }
@@ -1734,28 +1809,54 @@ private fun EpisodeInfo(
                     style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
                 )
-                // Vertical stack: the horizontal chip row clipped long server names off-screen.
-                Column(
-                    Modifier.padding(horizontal = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                // One segmented pill row like the reference player: options share the same track,
+                // the active resolution sits in a solid primary capsule inside it.
+                Row(
+                    Modifier
+                        .padding(horizontal = 20.dp)
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(50))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f))
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(50))
+                        .padding(4.dp)
+                        .coachTarget("player-quality"),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     state.sources.forEach { s ->
-                        FilterChip(
-                            selected = s.url == state.source?.url,
-                            onClick = { onSelectSource(s) },
-                            label = {
-                                Text(
-                                    if (s.url == state.recommended?.url) "${s.label()} · ${stringResource(R.string.ux_source_recommended)}"
-                                    else s.label(),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                        val selected = s.url == state.source?.url
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .height(40.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
+                                .clickable { onSelectSource(s) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (selected) {
+                                Box(
+                                    Modifier
+                                        .align(Alignment.CenterStart)
+                                        .padding(start = 5.dp)
+                                        .size(18.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            Brush.radialGradient(
+                                                listOf(Color.White.copy(alpha = 0.60f), Color(0x664C8DFF), Color.Transparent),
+                                            ),
+                                        ),
                                 )
-                            },
-                            leadingIcon = if (s.url == state.source?.url) {
-                                { Icon(Icons.Rounded.Check, null, Modifier.size(16.dp)) }
-                            } else null,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                            }
+                            Text(
+                                s.label(),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 8.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -1767,34 +1868,56 @@ private fun EpisodeInfo(
                     style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.padding(start = 20.dp, top = 24.dp, bottom = 8.dp),
                 )
-                val rowState = rememberLazyListState()
-                LaunchedEffect(state.episode.id, state.nearby.size) {
-                    val i = state.nearby.indexOfFirst { it.id == state.episode.id }
-                    if (i >= 0) rowState.scrollToItem((i - 1).coerceAtLeast(0))
-                }
-                LazyRow(state = rowState, contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(state.nearby, key = { it.id }) { ep ->
-                        val current = ep.id == state.episode.id
-                        // Animekompi episodes carry no still of their own; the anime's artwork
-                        // keeps the strip from showing empty boxes.
-                        val shown = ep.thumbnail.ifBlank { state.anime?.let { a -> a.cover.ifBlank { a.poster } }.orEmpty() }
-                        Column(
-                            Modifier.width(150.dp).clip(MaterialTheme.shapes.small).clickable(enabled = !current) { onPlay(ep) },
-                        ) {
-                            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.small)) {
-                                NetImage(shown, Modifier.fillMaxSize(), stringResource(R.string.watch_episode_label, ep.number))
-                                if (current) {
-                                    Box(
-                                        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
-                                        contentAlignment = Alignment.Center,
-                                    ) { Text(stringResource(R.string.watch_now_playing), color = Color.White, fontWeight = FontWeight.Bold) }
-                                }
+            }
+            items(state.nearby, key = { it.id }) { ep ->
+                val current = ep.id == state.episode.id
+                // Animekompi episodes carry no still of their own; the anime's artwork
+                // keeps the list from showing empty boxes.
+                val shown = ep.thumbnail.ifBlank { state.anime?.let { a -> a.cover.ifBlank { a.poster } }.orEmpty() }
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable(enabled = !current) { onPlay(ep) }
+                        .background(if (current) MaterialTheme.colorScheme.surfaceContainerLow else Color.Transparent)
+                        .padding(horizontal = 20.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.width(124.dp).height(70.dp).clip(RoundedCornerShape(10.dp))) {
+                        NetImage(shown, Modifier.fillMaxSize(), stringResource(R.string.watch_episode_label, ep.number))
+                        if (current) {
+                            Box(
+                                Modifier
+                                    .align(Alignment.TopStart)
+                                    .padding(6.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(MaterialTheme.colorScheme.primary)
+                                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                            ) {
+                                Text(
+                                    stringResource(R.string.watch_now_playing),
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    style = MaterialTheme.typography.labelSmall,
+                                )
                             }
+                        }
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            stringResource(R.string.watch_episode_label, ep.number),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (ep.title.isNotBlank() && ep.title != "Episode ${ep.number}") {
+                            Text(ep.title, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        if (ep.releaseDate.isNotBlank()) {
                             Text(
-                                stringResource(R.string.watch_episode_label, ep.number),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(top = 6.dp),
+                                ep.releaseDate,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
@@ -1823,7 +1946,17 @@ private fun EpisodeDrawerEdge(
                 onDragCancel = { dragged = 0f },
             )
         },
-    )
+        contentAlignment = Alignment.CenterEnd,
+    ) {
+        // Permanent affordance: a slim handle that says "there is more at this edge".
+        Box(
+            Modifier
+                .padding(end = 5.dp)
+                .width(3.dp)
+                .height(34.dp)
+                .background(Color.White.copy(alpha = 0.42f), RoundedCornerShape(50)),
+        )
+    }
 }
 
 /** Landscape fullscreen episode picker docked to the right edge; swipe right or tap close to hide. */

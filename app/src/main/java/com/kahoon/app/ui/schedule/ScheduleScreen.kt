@@ -4,6 +4,12 @@ import com.kahoon.app.R
 import com.kahoon.app.data.manga.titleKey
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import com.kahoon.app.ui.components.CoachMarks
+import com.kahoon.app.ui.components.CoachStep
+import com.kahoon.app.ui.components.CoachTargets
+import com.kahoon.app.ui.components.LocalCoachTargets
+import com.kahoon.app.ui.components.coachTarget
+import com.kahoon.app.ui.components.rememberTour
 import com.kahoon.app.ui.components.LocalNavBarPadding
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -37,6 +43,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.text.font.FontWeight
 import java.util.Calendar
@@ -154,6 +161,15 @@ fun ScheduleRoute(onAnimeClick: OpenAnime) {
         Day.entries.getOrNull(pager.currentPage)?.let(vm::ensureLoaded) ?: Day.entries.forEach { vm.ensureLoaded(it) }
     }
 
+    val tourTargets = remember { CoachTargets() }
+    val scheduleTour = rememberTour("schedule")
+    val tourSteps = listOf(
+        CoachStep("schedule-mine", stringResource(R.string.tour_schedule_mine_title), stringResource(R.string.tour_schedule_mine_text)),
+        CoachStep("schedule-days", stringResource(R.string.tour_schedule_days_title), stringResource(R.string.tour_schedule_days_text)),
+        CoachStep("schedule-list", stringResource(R.string.tour_schedule_list_title), stringResource(R.string.tour_schedule_list_text)),
+    )
+    Box(Modifier.fillMaxSize()) {
+    CompositionLocalProvider(LocalCoachTargets provides tourTargets) {
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Text(
             stringResource(R.string.browse_schedule_title),
@@ -170,9 +186,13 @@ fun ScheduleRoute(onAnimeClick: OpenAnime) {
             stringResource(R.string.ux_schedule_mine),
             onClick = { mineOnly = !mineOnly },
             selected = mineOnly,
-            modifier = Modifier.padding(start = 20.dp, bottom = 8.dp),
+            modifier = Modifier.padding(start = 20.dp, bottom = 8.dp).coachTarget("schedule-mine"),
         )
-        PrimaryScrollableTabRow(selectedTabIndex = pager.currentPage, edgePadding = 12.dp) {
+        PrimaryScrollableTabRow(
+            selectedTabIndex = pager.currentPage,
+            edgePadding = 12.dp,
+            modifier = Modifier.coachTarget("schedule-days"),
+        ) {
             Day.entries.forEachIndexed { i, day ->
                 Tab(
                     selected = pager.currentPage == i,
@@ -194,7 +214,7 @@ fun ScheduleRoute(onAnimeClick: OpenAnime) {
                 text = { Text(stringResource(R.string.browse_schedule_season_tab)) },
             )
         }
-        HorizontalPager(pager, Modifier.fillMaxSize()) { page ->
+        HorizontalPager(pager, Modifier.fillMaxSize().coachTarget("schedule-list")) { page ->
             val day = Day.entries.getOrNull(page) ?: run {
                 SeasonPage(
                     state = seasonTabState(days.values),
@@ -237,6 +257,9 @@ fun ScheduleRoute(onAnimeClick: OpenAnime) {
                 }
             }
         }
+    }
+        if (scheduleTour.pending) CoachMarks(steps = tourSteps, targets = tourTargets, onDone = { scheduleTour.dismiss() })
+    }
     }
 }
 

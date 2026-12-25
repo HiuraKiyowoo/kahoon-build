@@ -9,6 +9,12 @@ import com.kahoon.app.ui.profile.ProfileViewModel
 import androidx.compose.ui.res.pluralStringResource
 import com.kahoon.app.R
 import androidx.compose.ui.platform.LocalContext
+import com.kahoon.app.ui.components.CoachMarks
+import com.kahoon.app.ui.components.CoachStep
+import com.kahoon.app.ui.components.CoachTargets
+import com.kahoon.app.ui.components.LocalCoachTargets
+import com.kahoon.app.ui.components.coachTarget
+import com.kahoon.app.ui.components.rememberTour
 import com.kahoon.app.ui.components.IconWithTooltip
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.customActions
@@ -76,6 +82,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -303,6 +310,16 @@ fun LibraryRoute(
     LaunchedEffect(pager.currentPage, collectionTab) { vm.clearSelection() }
     BackHandler(enabled = selecting) { vm.clearSelection() }
 
+    val tourTargets = remember { CoachTargets() }
+    val profileTour = rememberTour("profile")
+    val tourSteps = listOf(
+        CoachStep("profile-banner", stringResource(R.string.tour_profile_banner_title), stringResource(R.string.tour_profile_banner_text)),
+        CoachStep("profile-actions", stringResource(R.string.tour_profile_actions_title), stringResource(R.string.tour_profile_actions_text)),
+        CoachStep("profile-tabs", stringResource(R.string.tour_profile_tabs_title), stringResource(R.string.tour_profile_tabs_text)),
+        CoachStep("profile-history", stringResource(R.string.tour_profile_history_title), stringResource(R.string.tour_profile_history_text)),
+    )
+    Box(Modifier.fillMaxSize()) {
+    CompositionLocalProvider(LocalCoachTargets provides tourTargets) {
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (selecting) {
@@ -329,8 +346,10 @@ fun LibraryRoute(
                 if (pager.currentPage == 0 && collectionTab == TAB_HISTORY && !history.isNullOrEmpty()) {
                     IconButton(onClick = { confirmClear = true }) { Icon(Icons.Rounded.DeleteSweep, stringResource(R.string.mine_clear_history)) }
                 }
-                IconWithTooltip(stringResource(R.string.mine_qr_transfer), Icons.Rounded.QrCode2, { transferChooser = true })
-                IconWithTooltip(stringResource(R.string.mine_settings), Icons.Rounded.Settings, onSettings)
+                Row(Modifier.coachTarget("profile-actions"), verticalAlignment = Alignment.CenterVertically) {
+                    IconWithTooltip(stringResource(R.string.mine_qr_transfer), Icons.Rounded.QrCode2, { transferChooser = true })
+                    IconWithTooltip(stringResource(R.string.mine_settings), Icons.Rounded.Settings, onSettings)
+                }
             }
         }
         ProfileBanner(
@@ -339,15 +358,17 @@ fun LibraryRoute(
             favoriteCount = favorites?.size ?: 0,
             downloadCount = downloads?.size ?: 0,
             onOpenProfile = onOpenProfile,
-            modifier = Modifier.padding(bottom = 10.dp),
+            modifier = Modifier.padding(bottom = 10.dp).coachTarget("profile-banner"),
         )
         week?.takeIf { !selecting }?.let { WeekCard(it, onStats) }
-        SegmentedTabs(
-            listOf(R.string.mine_tab_collection to favorites?.size, R.string.mine_tab_downloads to downloads?.size)
-                .map { (label, count) -> stringResource(label).let { if (count != null && count > 0) stringResource(R.string.mine_tab_with_count, it, count) else it } },
-            selected = pager.currentPage,
-            onSelect = { scope.launch { pager.animateScrollToPage(it) } },
-        )
+        Box(Modifier.coachTarget("profile-tabs")) {
+            SegmentedTabs(
+                listOf(R.string.mine_tab_collection to favorites?.size, R.string.mine_tab_downloads to downloads?.size)
+                    .map { (label, count) -> stringResource(label).let { if (count != null && count > 0) stringResource(R.string.mine_tab_with_count, it, count) else it } },
+                selected = pager.currentPage,
+                onSelect = { scope.launch { pager.animateScrollToPage(it) } },
+            )
+        }
         HorizontalPager(pager, Modifier.fillMaxSize(), verticalAlignment = Alignment.Top) { page ->
             when (page) {
                 0 -> Column(Modifier.fillMaxSize()) {
@@ -366,7 +387,7 @@ fun LibraryRoute(
                             modifier = Modifier.padding(start = 16.dp, end = 8.dp),
                         )
                     }
-                    Box(Modifier.weight(1f)) {
+                    Box(Modifier.weight(1f).coachTarget("profile-history")) {
                         when {
                             collectionTab == TAB_HISTORY -> HistoryList(history, onResume, onAnimeClick, onRemove = { vm.removeHistory(it) }, selection, vm::toggleSelect)
                             collectionTab == TAB_ALL -> FavoriteGrid(
@@ -389,6 +410,11 @@ fun LibraryRoute(
                 }
             }
         }
+    }
+    }
+    if (profileTour.pending && !selecting) {
+        CoachMarks(steps = tourSteps, targets = tourTargets, onDone = { profileTour.dismiss() })
+    }
     }
 
     if (confirmDeleteSelected) {

@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Coach marks (variant D): shared chrome -->
+    <string name="tour_step_label">STEP %1$02d / %2$02d</string>
+    <string name="tour_skip">Lewati</string>
+    <string name="tour_next">LANJUT →</string>
+    <string name="tour_done">SELESAI ✓</string>
+
+    <!-- Beranda -->
+    <string name="tour_home_hero_title">Beranda</string>
+    <string name="tour_home_hero_text">Poster populer tampil di sini. Geser untuk lihat judul lain, ketuk untuk buka detail.</string>
+    <string name="tour_home_quick_title">Lanjut &amp; Jadwal</string>
+    <string name="tour_home_quick_text">Kartu kiri melanjutkan episode terakhir. Kartu kanan membuka rilisan hari ini.</string>
+    <string name="tour_home_hot_title">Sedang Hangat</string>
+    <string name="tour_home_hot_text">Judul yang paling ramai dibahas, diurutkan per judul. Ketuk untuk buka detail.</string>
+
+    <!-- Detail anime -->
+    <string name="tour_detail_play_title">Tonton / Lanjut</string>
+    <string name="tour_detail_play_text">Mulai dari episode pertama, atau lanjut dari episode terakhir yang kamu tonton.</string>
+    <string name="tour_detail_collection_title">Koleksi</string>
+    <string name="tour_detail_collection_text">Simpan judul ini ke koleksi dan atur status tontonnya.</string>
+    <string name="tour_detail_notify_title">Notifikasi</string>
+    <string name="tour_detail_notify_text">Nyalakan pengingat supaya tidak ketinggalan episode baru.</string>
+    <string name="tour_detail_list_title">Tambah ke Daftar</string>
+    <string name="tour_detail_list_text">Masukkan judul ini ke daftar tonton pribadimu.</string>
+
+    <!-- Pemutar -->
+    <string name="tour_player_settings_title">Pengaturan Player</string>
+    <string name="tour_player_settings_text">Atur kualitas, kecepatan, dan tampilan video dari sini.</string>
+    <string name="tour_player_next_title">Episode Berikutnya</string>
+    <string name="tour_player_next_text">Lanjut ke episode berikutnya tanpa kembali ke daftar.</string>
+    <string name="tour_player_quality_title">Kualitas Video</string>
+    <string name="tour_player_quality_text">Ganti resolusi kapan saja; yang aktif ditandai kapsul biru.</string>
+    <string name="tour_player_fullscreen_title">Layar Penuh</string>
+    <string name="tour_player_fullscreen_text">Putar video penuh layar, atau keluar lagi kapan saja.</string>
+    <string name="tour_landscape_title">Daftar Episode di Layar Penuh</string>
+    <string name="tour_landscape_text">Geser dari tepi kanan layar, atau tarik pil biru, untuk membuka daftar episode tanpa keluar fullscreen.</string>
+
+    <!-- Jelajah -->
+    <string name="tour_explore_search_title">Cari Semua</string>
+    <string name="tour_explore_search_text">Satu kolom untuk anime, manga, dan novel. Hasil muncul saat kamu mengetik.</string>
+    <string name="tour_explore_filter_title">Filter &amp; Urutan</string>
+    <string name="tour_explore_filter_text">Saring genre atau tipe konten, lalu ganti urutan hasil.</string>
+    <string name="tour_explore_random_title">Acak</string>
+    <string name="tour_explore_random_text">Bingung mau nonton apa? Ketuk Acak untuk dapat satu judul pilihan.</string>
+
+    <!-- Jadwal -->
+    <string name="tour_schedule_mine_title">Jadwal Saya</string>
+    <string name="tour_schedule_mine_text">Nyalakan untuk hanya melihat rilisan judul yang kamu ikuti.</string>
+    <string name="tour_schedule_days_title">Pilih Hari</string>
+    <string name="tour_schedule_days_text">Geser tab hari, atau buka Musim Ini untuk daftar satu musim penuh.</string>
+    <string name="tour_schedule_list_title">Daftar Rilis</string>
+    <string name="tour_schedule_list_text">Ketuk judul untuk buka detail, tarik ke bawah untuk memuat ulang.</string>
+
+    <!-- Profil / Koleksi -->
+    <string name="tour_profile_banner_title">Profil &amp; Statistik</string>
+    <string name="tour_profile_banner_text">Ringkasan aktivitasmu: riwayat, koleksi, dan unduhan.</string>
+    <string name="tour_profile_actions_title">Transfer &amp; Pengaturan</string>
+    <string name="tour_profile_actions_text">QR untuk pindah data antar perangkat, dan ikon gir untuk pengaturan app.</string>
+    <string name="tour_profile_tabs_title">Koleksi / Unduhan</string>
+    <string name="tour_profile_tabs_text">Dua ruang utama: koleksi tersimpan dan episode yang sudah diunduh.</string>
+    <string name="tour_profile_history_title">Lanjut Menonton</string>
+    <string name="tour_profile_history_text">Ketuk riwayat untuk lanjut dari posisi terakhir. Tahan untuk pilih banyak.</string>
+
+    <!-- Pengaturan -->
+    <string name="tour_settings_theme_title">Tema</string>
+    <string name="tour_settings_theme_text">Pilih Terang, Gelap, atau ikut sistem.</string>
+    <string name="tour_settings_quality_title">Mode Kualitas</string>
+    <string name="tour_settings_quality_text">Otomatis, hemat data, terbaik, atau manual — dipakai saat memutar video.</string>
+    <string name="tour_settings_autoplay_title">Putar Otomatis</string>
+    <string name="tour_settings_autoplay_text">Lanjut ke episode berikutnya tanpa perlu diketuk.</string>
+    <string name="tour_settings_notify_title">Notifikasi Episode Baru</string>
+    <string name="tour_settings_notify_text">Nyalakan pengingat supaya tidak ketinggalan rilis episode baru.</string>
+    <string name="tour_settings_backup_title">Cadangan</string>
+    <string name="tour_settings_backup_text">Pilih folder backup, lalu cadangkan koleksi dan riwayat. Bisa dipulihkan di perangkat lain.</string>
+</resources>

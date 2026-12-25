@@ -1,5 +1,11 @@
 package com.kahoon.app.ui.explore
 
+import com.kahoon.app.ui.components.CoachMarks
+import com.kahoon.app.ui.components.CoachStep
+import com.kahoon.app.ui.components.CoachTargets
+import com.kahoon.app.ui.components.LocalCoachTargets
+import com.kahoon.app.ui.components.coachTarget
+import com.kahoon.app.ui.components.rememberTour
 import com.kahoon.app.ui.components.GenreSheet
 import com.kahoon.app.ui.components.GenreChip
 import com.kahoon.app.R
@@ -66,6 +72,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -237,7 +244,15 @@ private fun ExploreScreen(
     }
     val headerDp = with(LocalDensity.current) { headerPx.toDp() }
 
+    val tourTargets = remember { CoachTargets() }
+    val exploreTour = rememberTour("explore")
+    val tourSteps = listOf(
+        CoachStep("explore-search", stringResource(R.string.tour_explore_search_title), stringResource(R.string.tour_explore_search_text)),
+        CoachStep("explore-filter", stringResource(R.string.tour_explore_filter_title), stringResource(R.string.tour_explore_filter_text)),
+        CoachStep("explore-random", stringResource(R.string.tour_explore_random_title), stringResource(R.string.tour_explore_random_text)),
+    )
     Box(Modifier.fillMaxSize().statusBarsPadding().clipToBounds().nestedScroll(collapse)) {
+        CompositionLocalProvider(LocalCoachTargets provides tourTargets) {
         if (showRecent) {
             RecentSearches(
                 recent,
@@ -309,13 +324,14 @@ private fun ExploreScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
+                .coachTarget("explore-search")
                 .focusRequester(focusRequester)
                 .onFocusChanged { searchFocused = it.isFocused },
         )
 
         if (!showRecent) {
             Spacer(Modifier.height(12.dp))
-            FilterBar(state.filters, matureContent, vm)
+            Box(Modifier.coachTarget("explore-filter")) { FilterBar(state.filters, matureContent, vm) }
             ResultsHeader(
                 state.filters, vm,
                 onRandom = state.results
@@ -361,6 +377,10 @@ private fun ExploreScreen(
         }
     }
     putarSumber?.let { p -> SourcePlayer(p, onBack = { putarSumber = null }) }
+        if (exploreTour.pending && !showRecent && sumberSlug == null && !sumberJelajah && putarSumber == null) {
+            CoachMarks(steps = tourSteps, targets = tourTargets, onDone = { exploreTour.dismiss() })
+        }
+    }
     }
 }
 
@@ -471,7 +491,7 @@ private fun ResultsHeader(filters: ExploreFilters, vm: ExploreViewModel, onRando
                 labelColor = MaterialTheme.colorScheme.onSecondaryContainer,
                 leadingIconContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
             ),
-            modifier = Modifier.padding(end = 8.dp).semantics { contentDescription = randomCd },
+            modifier = Modifier.padding(end = 8.dp).coachTarget("explore-random").semantics { contentDescription = randomCd },
         )
         Box {
             FilledTonalButton(

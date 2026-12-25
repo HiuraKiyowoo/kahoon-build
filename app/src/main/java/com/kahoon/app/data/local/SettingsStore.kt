@@ -170,6 +170,17 @@ class SettingsStore(private val context: Context) {
     val bookmarkHintShown: Flow<Boolean> = context.dataStore.data.map { it[Keys.bookmarkHintShown] ?: false }
     suspend fun dismissBookmarkHint() = context.dataStore.edit { it[Keys.bookmarkHintShown] = true }
 
+    /**
+     * First-run coach marks, one flag per surface (`tour_home`, `tour_detail`, ...).
+     * Kept out of backups so a fresh install on a new phone still introduces the UI.
+     */
+    fun tourShown(name: String): Flow<Boolean> = context.dataStore.data.map {
+        it[booleanPreferencesKey("tour_$name")] ?: false
+    }
+    suspend fun dismissTour(name: String) = context.dataStore.edit {
+        it[booleanPreferencesKey("tour_$name")] = true
+    }
+
     /** Every user preference as typed strings, minus install bookkeeping (see isBackedUpSetting). */
     suspend fun exportSettings(): List<SettingEntry> =
         context.dataStore.data.first().asMap().mapNotNull { (key, value) ->

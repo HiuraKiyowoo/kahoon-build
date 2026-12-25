@@ -2,6 +2,12 @@ package com.kahoon.app.ui.detail
 
 import android.content.Intent
 import androidx.core.net.toUri
+import com.kahoon.app.ui.components.CoachMarks
+import com.kahoon.app.ui.components.CoachStep
+import com.kahoon.app.ui.components.CoachTargets
+import com.kahoon.app.ui.components.LocalCoachTargets
+import com.kahoon.app.ui.components.coachTarget
+import com.kahoon.app.ui.components.rememberTour
 import com.kahoon.app.ui.components.rememberDownloadGate
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -100,6 +106,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.RadioButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -221,7 +228,16 @@ fun DetailRoute(
     LaunchedEffect(state.mangaLookup) {
         (state.mangaLookup as? MangaLookup.Found)?.let { vm.mangaOpened(); onOpenManga(it.mangaId) }
     }
+    val tourTargets = remember { CoachTargets() }
+    val detailTour = rememberTour("detail")
+    val tourSteps = listOf(
+        CoachStep("detail-play", stringResource(R.string.tour_detail_play_title), stringResource(R.string.tour_detail_play_text)),
+        CoachStep("detail-collection", stringResource(R.string.tour_detail_collection_title), stringResource(R.string.tour_detail_collection_text)),
+        CoachStep("detail-notify", stringResource(R.string.tour_detail_notify_title), stringResource(R.string.tour_detail_notify_text)),
+        CoachStep("detail-list", stringResource(R.string.tour_detail_list_title), stringResource(R.string.tour_detail_list_text)),
+    )
     Box(Modifier.fillMaxSize()) {
+        CompositionLocalProvider(LocalCoachTargets provides tourTargets) {
         DetailScreen(
             state,
             vm.displayed(state),
@@ -239,6 +255,10 @@ fun DetailRoute(
             onAnimeClick,
             onGenre,
         )
+        }
+        if (detailTour.pending) {
+            CoachMarks(steps = tourSteps, targets = tourTargets, onDone = { detailTour.dismiss() })
+        }
         KahoonSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
         state.vaSheet?.let { sheet ->
             VoiceActorBottomSheet(sheet, onDismiss = vm::closeVoiceActor, onPick = vm::openVoiceActorAnime)
@@ -404,7 +424,7 @@ private fun DetailScreen(
                             disabledContentColor = ctaContent.copy(alpha = 0.60f),
                         ),
                         // min, not fixed: two lines of text at 200% font must not be clipped.
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).coachTarget("detail-play"),
                     ) {
                         Icon(Icons.Rounded.PlayArrow, null)
                         Spacer(Modifier.width(10.dp))
@@ -430,7 +450,8 @@ private fun DetailScreen(
                         onClick = { collectionDialog = true },
                         modifier = Modifier
                             .size(48.dp)
-                            .then(glassSurface),
+                            .then(glassSurface)
+                            .coachTarget("detail-collection"),
                         shape = actionShape,
                         colors = chipColors,
                     ) {
@@ -443,7 +464,7 @@ private fun DetailScreen(
                     Spacer(Modifier.width(8.dp))
                     FilledTonalIconButton(
                         onClick = { notificationDialog = true },
-                        modifier = Modifier.size(48.dp).then(glassSurface),
+                        modifier = Modifier.size(48.dp).then(glassSurface).coachTarget("detail-notify"),
                         shape = actionShape,
                         colors = chipColors,
                     ) {
@@ -452,7 +473,7 @@ private fun DetailScreen(
                     Spacer(Modifier.width(8.dp))
                     FilledTonalIconButton(
                         onClick = { addToListDialog = true },
-                        modifier = Modifier.size(48.dp).then(glassSurface),
+                        modifier = Modifier.size(48.dp).then(glassSurface).coachTarget("detail-list"),
                         shape = actionShape,
                         colors = chipColors,
                     ) {

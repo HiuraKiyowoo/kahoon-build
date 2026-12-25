@@ -1,6 +1,12 @@
 package com.kahoon.app.ui.home
 
 import com.kahoon.app.R
+import com.kahoon.app.ui.components.CoachMarks
+import com.kahoon.app.ui.components.CoachStep
+import com.kahoon.app.ui.components.CoachTargets
+import com.kahoon.app.ui.components.LocalCoachTargets
+import com.kahoon.app.ui.components.coachTarget
+import com.kahoon.app.ui.components.rememberTour
 import com.kahoon.app.ui.components.ListCardShape
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -93,6 +99,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -245,7 +252,15 @@ fun HomeRoute(
         onRestored = { vm.dismissRestorePrompt() },
         onMessage = { message -> scope.launch { snackbar.showSnackbar(message) } },
     )
+    val tourTargets = remember { CoachTargets() }
+    val homeTour = rememberTour("home")
+    val tourSteps = listOf(
+        CoachStep("home-hero", stringResource(R.string.tour_home_hero_title), stringResource(R.string.tour_home_hero_text)),
+        CoachStep("home-quick", stringResource(R.string.tour_home_quick_title), stringResource(R.string.tour_home_quick_text)),
+        CoachStep("home-hot", stringResource(R.string.tour_home_hot_title), stringResource(R.string.tour_home_hot_text)),
+    )
     Box(Modifier.fillMaxSize()) {
+        CompositionLocalProvider(LocalCoachTargets provides tourTargets) {
         val paket = if (mature) packs.firstOrNull() else null
         val kategori = when {
             category == "novel" -> "novel"
@@ -355,6 +370,10 @@ fun HomeRoute(
             snackbar,
             Modifier.align(Alignment.BottomCenter).padding(bottom = LocalNavBarPadding.current),
         )
+        if (homeTour.pending && category == "anime") {
+            CoachMarks(steps = tourSteps, targets = tourTargets, onDone = { homeTour.dismiss() })
+        }
+        }
     }
 }
 
@@ -432,7 +451,7 @@ private fun HomeScreen(
                             shape = RoundedCornerShape(0.dp),
                         )
                     } else if (state.hero.isNotEmpty()) {
-                        HeroPager(state.hero, favoriteIds, onToggleFavorite) { onAnimeClick(it, "home-hero") }
+                        HeroPager(state.hero, favoriteIds, onToggleFavorite, modifier = Modifier.coachTarget("home-hero")) { onAnimeClick(it, "home-hero") }
                     } else {
                         Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars).height(72.dp))
                     }
@@ -447,6 +466,7 @@ private fun HomeScreen(
             if (quickContinue != null || quickFallback != null || feed.today.isNotEmpty()) {
                 item(key = "quickSummary") {
                     QuickSummaryRow(
+                        modifier = Modifier.coachTarget("home-quick"),
                         entry = quickContinue?.entry,
                         fallback = quickFallback,
                         today = feed.today,
@@ -522,7 +542,7 @@ private fun HomeScreen(
                         stringResource(R.string.browse_home_hot),
                         subtitle = stringResource(R.string.browse_home_hot_subtitle),
                     ) {
-                        TicketRow(feed.hot) { onAnimeClick(it, "home-hot") }
+                        TicketRow(feed.hot, modifier = Modifier.coachTarget("home-hot")) { onAnimeClick(it, "home-hot") }
                     }
                 }
             }
@@ -824,6 +844,7 @@ private fun UpdateSheet(info: UpdateRepository.UpdateInfo, install: HomeViewMode
  */
 @Composable
 private fun QuickSummaryRow(
+    modifier: Modifier = Modifier,
     entry: WatchHistoryEntity?,
     fallback: Anime?,
     today: List<Anime>,
@@ -844,7 +865,7 @@ private fun QuickSummaryRow(
     val leftTitle = entry?.animeTitle ?: fallback?.title ?: res.getString(R.string.browse_quick_start_title)
 
     Row(
-        Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp),
+        modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         QuickSummaryCard(
@@ -982,10 +1003,11 @@ private fun QuickProgressFooter(progress: Float, timeText: String) {
  * reference's Skor needs a rating field Kahoon's API does not have).
  */
 @Composable
-fun TicketRow(items: List<Anime>, onClick: (Anime) -> Unit) {
+fun TicketRow(items: List<Anime>, onClick: (Anime) -> Unit, modifier: Modifier = Modifier) {
     val screenW = LocalConfiguration.current.screenWidthDp
     val width = (screenW - 52).coerceIn(266, 322).dp
     LazyRow(
+        modifier = modifier,
         contentPadding = PaddingValues(horizontal = 20.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -1466,7 +1488,13 @@ private fun AmbientBackdrop(url: String, modifier: Modifier = Modifier) {
  * Auto-advances every 6s; the dots double as the position indicator.
  */
 @Composable
-fun HeroPager(items: List<Anime>, favoriteIds: Set<String>, onToggleFavorite: (Anime) -> Unit, onOpen: (Anime) -> Unit) {
+fun HeroPager(
+    items: List<Anime>,
+    favoriteIds: Set<String>,
+    onToggleFavorite: (Anime) -> Unit,
+    onOpen: (Anime) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val pager = rememberPagerState { items.size }
     LaunchedEffect(pager, items.size) {
         while (items.size > 1) {
@@ -1476,7 +1504,7 @@ fun HeroPager(items: List<Anime>, favoriteIds: Set<String>, onToggleFavorite: (A
     }
     val screenHeight = LocalConfiguration.current.screenHeightDp
     val height = heroBleedHeightDp(LocalDensity.current.fontScale, screenHeight).dp
-    Box(Modifier.fillMaxWidth().height(height)) {
+    Box(modifier.fillMaxWidth().height(height)) {
         HorizontalPager(
             state = pager,
             modifier = Modifier.fillMaxSize(),
