@@ -27,6 +27,9 @@ permissions:
 
 jobs:
   rakit:
+    # Hanya repo publik yang merakit & menerbitkan APK; repo privat jadi cermin source saja
+    # supaya tidak memakai menit Actions berbayar.
+    if: github.repository == 'HiuraKiyowoo/kahoon-build'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

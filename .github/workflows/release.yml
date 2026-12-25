@@ -41,6 +41,8 @@ permissions:
 
 jobs:
   release:
+    # Repo privat hanya cermin source: jangan pakai menit Actions berbayar.
+    if: github.repository == 'HiuraKiyowoo/kahoon-build'
     name: Build & Publish Release
     runs-on: ubuntu-latest
     steps:

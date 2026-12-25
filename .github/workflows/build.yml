@@ -28,6 +28,8 @@ permissions:
 
 jobs:
   build:
+    # Repo privat hanya cermin source: jangan pakai menit Actions berbayar.
+    if: github.repository == 'HiuraKiyowoo/kahoon-build'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -132,8 +134,9 @@ jobs:
           path: dist/*
 
   smoke:
+    # Repo privat hanya cermin source: jangan pakai menit Actions berbayar.
+    if: github.repository == 'HiuraKiyowoo/kahoon-build' && ((github.event_name == 'workflow_dispatch' && (inputs.smoke || inputs.qa)) || (github.event_name == 'push' && github.ref == 'refs/heads/qa-smoke'))
     needs: build
-    if: (github.event_name == 'workflow_dispatch' && (inputs.smoke || inputs.qa)) || (github.event_name == 'push' && github.ref == 'refs/heads/qa-smoke')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -168,7 +171,7 @@ jobs:
           path: screenshots/
 
   translate:
-    if: github.event_name == 'workflow_dispatch' && inputs.translate
+    if: github.repository == 'HiuraKiyowoo/kahoon-build' && (github.event_name == 'workflow_dispatch' && inputs.translate)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -215,7 +218,7 @@ jobs:
             translation-evidence/
 
   profile:
-    if: github.event_name == 'workflow_dispatch' && inputs.profile
+    if: github.repository == 'HiuraKiyowoo/kahoon-build' && (github.event_name == 'workflow_dispatch' && inputs.profile)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
