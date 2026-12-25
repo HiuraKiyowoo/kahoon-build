@@ -10,9 +10,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateBottomPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -183,12 +187,19 @@ fun CoachMarks(
     val gap = with(density) { 10.dp.roundToPx() }
     val margin = with(density) { 10.dp.roundToPx() }
     val cardWidth = with(density) { 246.dp.roundToPx() }
+    // The floating nav bar sits on top of the page, so both the cut-out and the card stop above it.
+    val reservedBottom =
+        maxOf(
+            LocalNavBarPadding.current,
+            WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
+        )
+    val reservedPx = with(density) { reservedBottom.roundToPx() }
     val hole =
         Rect(
             anchor.left - origin.x - pad,
             anchor.top - origin.y - pad,
             anchor.right - origin.x + pad,
-            anchor.bottom - origin.y + pad,
+            (anchor.bottom - origin.y + pad).coerceAtMost((boxSize.height - reservedPx).coerceAtLeast(margin + pad)),
         )
 
     Box(
@@ -207,10 +218,15 @@ fun CoachMarks(
         var x = hole.center.x - cardWidth / 2f
         val maxX = (boxSize.width - cardWidth - margin).coerceAtLeast(margin)
         x = x.coerceIn(margin.toFloat(), maxX.toFloat())
+        val usableBottom = (boxSize.height - reservedPx).coerceAtLeast(margin)
         var y = hole.bottom + gap
-        val fitsBelow = y + cardHeight <= boxSize.height - margin
+        val fitsBelow = y + cardHeight <= usableBottom - margin
         if (step.above || !fitsBelow) y = hole.top - gap - cardHeight
-        y = y.coerceIn(margin.toFloat(), (boxSize.height - cardHeight - margin).coerceAtLeast(margin).toFloat())
+        y =
+            y.coerceIn(
+                margin.toFloat(),
+                (usableBottom - cardHeight - margin).coerceAtLeast(margin).toFloat(),
+            )
 
         CoachCard(
             step = step,
