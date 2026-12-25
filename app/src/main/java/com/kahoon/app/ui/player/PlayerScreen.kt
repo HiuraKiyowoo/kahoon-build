@@ -33,6 +33,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -132,6 +133,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import com.kahoon.app.ui.theme.AnimeTheme
+import com.kahoon.app.ui.theme.LocalKahoonDark
 import com.kahoon.app.ui.theme.rememberAnimeSeed
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -196,6 +198,7 @@ import com.kahoon.app.ui.components.liquidGlass
 import com.kahoon.app.ui.glass.VideoFrameBackdropLayer
 import com.kahoon.app.ui.glass.VideoFrameBackdropState
 import com.kahoon.app.ui.glass.backdrop.Backdrop
+import com.kahoon.app.ui.glass.rememberNeutralGlassBackdrop
 import com.kahoon.app.ui.glass.rememberPlayerFrameBackdrop
 import com.kahoon.app.ui.glass.rememberVideoFrameCanvasBackdrop
 import com.kahoon.app.data.Episode
@@ -583,6 +586,10 @@ fun PlayerRoute(
 
     // --- Layout ---------------------------------------------------------------------------
     var showSettings by remember { mutableStateOf(false) }
+    var episodeDrawer by remember { mutableStateOf(false) }
+    LaunchedEffect(fullscreen, landscape) {
+        if (!fullscreen || !landscape) episodeDrawer = false
+    }
     var frameBackdropState by remember { mutableStateOf<VideoFrameBackdropState?>(null) }
 
     val videoArea: @Composable (Modifier) -> Unit = { modifier ->
@@ -641,7 +648,36 @@ fun PlayerRoute(
         // Two-pane on landscape tablets at expanded width: video left, episode/info panel right.
         val twoPane = useTwoPanePlayer(windowWidthDp, windowHeightDp) && !fullscreen && !inPip
         when {
-            fullscreen || inPip -> videoArea(Modifier.fillMaxSize().background(Color.Black))
+            inPip -> videoArea(Modifier.fillMaxSize().background(Color.Black))
+            fullscreen -> Box(Modifier.fillMaxSize().background(Color.Black)) {
+                videoArea(Modifier.fillMaxSize())
+                // Swiping in from the right edge in landscape reveals the episode list without
+                // leaving fullscreen, so switching episodes keeps the video in place.
+                if (landscape && state.nearby.isNotEmpty()) {
+                    EpisodeDrawerEdge(
+                        onOpen = { episodeDrawer = true },
+                        modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(28.dp),
+                    )
+                    if (episodeDrawer) {
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .background(Color.Black.copy(alpha = 0.35f))
+                                .clickable { episodeDrawer = false },
+                        )
+                        EpisodeDrawer(
+                            state = state,
+                            backdrop = episodeBackdrop,
+                            onPlay = { ep ->
+                                episodeDrawer = false
+                                vm.play(ep)
+                            },
+                            onDismiss = { episodeDrawer = false },
+                            modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(300.dp),
+                        )
+                    }
+                }
+            }
             twoPane -> Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                 Box(Modifier.weight(1.6f).fillMaxHeight().background(Color.Black).statusBarsPadding()) {
                     videoArea(Modifier.fillMaxSize())
@@ -658,7 +694,6 @@ fun PlayerRoute(
                     bookmarks = bookmarks,
                     onSeekBookmark = seekToBookmark,
                     onDeleteBookmark = vm::deleteBookmark,
-                    backdrop = episodeBackdrop,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -678,7 +713,6 @@ fun PlayerRoute(
                     bookmarks = bookmarks,
                     onSeekBookmark = seekToBookmark,
                     onDeleteBookmark = vm::deleteBookmark,
-                    backdrop = episodeBackdrop,
                 )
             }
         }
@@ -1610,9 +1644,11 @@ private fun EpisodeInfo(
     bookmarks: List<PlaybackBookmarkEntity>,
     onSeekBookmark: (Long) -> Unit,
     onDeleteBookmark: (Long) -> Unit,
-    backdrop: Backdrop?,
     modifier: Modifier = Modifier,
 ) {
+    val dark = LocalKahoonDark.current
+    val actionBackdrop = rememberNeutralGlassBackdrop(dark)
+    val chipTint = if (dark) Color(0xFF121521) else Color.White
     LazyColumn(
         contentPadding = PaddingValues(bottom = 24.dp),
         modifier = modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars),
@@ -1640,10 +1676,10 @@ private fun EpisodeInfo(
                             .weight(1f)
                             .liquidGlass(
                                 RoundedCornerShape(50),
-                                tint = Color(0xFF121521),
+                                tint = chipTint,
                                 tintStrength = 0.26f,
-                                dark = true,
-                                backdrop = backdrop,
+                                dark = dark,
+                                backdrop = actionBackdrop,
                                 blur = 5.5.dp,
                                 lensHeight = 18.dp,
                                 lensAmount = 20.dp,
@@ -1692,9 +1728,17 @@ private fun EpisodeInfo(
         }
         if (state.sources.size > 1) {
             item {
-                Text(stringResource(R.string.watch_quality), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 20.dp, bottom = 8.dp))
-                LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(state.sources, key = { it.url }) { s ->
+                Text(
+                    stringResource(R.string.watch_quality),
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
+                )
+                // Vertical stack: the horizontal chip row clipped long server names off-screen.
+                Column(
+                    Modifier.padding(horizontal = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    state.sources.forEach { s ->
                         FilterChip(
                             selected = s.url == state.source?.url,
                             onClick = { onSelectSource(s) },
@@ -1702,11 +1746,14 @@ private fun EpisodeInfo(
                                 Text(
                                     if (s.url == state.recommended?.url) "${s.label()} · ${stringResource(R.string.ux_source_recommended)}"
                                     else s.label(),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             },
                             leadingIcon = if (s.url == state.source?.url) {
                                 { Icon(Icons.Rounded.Check, null, Modifier.size(16.dp)) }
                             } else null,
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
                 }
@@ -1750,6 +1797,101 @@ private fun EpisodeInfo(
                             )
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+/** Invisible right-edge strip that opens the landscape episode drawer on a leftward swipe. */
+@Composable
+private fun EpisodeDrawerEdge(
+    onOpen: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier.pointerInput(onOpen) {
+            var dragged = 0f
+            detectHorizontalDragGestures(
+                onDragStart = { dragged = 0f },
+                onHorizontalDrag = { _, delta -> dragged += delta },
+                onDragEnd = {
+                    if (dragged < -56.dp.toPx()) onOpen()
+                    dragged = 0f
+                },
+                onDragCancel = { dragged = 0f },
+            )
+        },
+    )
+}
+
+/** Landscape fullscreen episode picker docked to the right edge; swipe right or tap close to hide. */
+@Composable
+private fun EpisodeDrawer(
+    state: PlayerUiState,
+    backdrop: Backdrop?,
+    onPlay: (Episode) -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp)
+    Column(
+        modifier
+            .liquidGlass(shape, dark = true, backdrop = backdrop)
+            .pointerInput(onDismiss) {
+                var dragged = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = { dragged = 0f },
+                    onHorizontalDrag = { _, delta -> dragged += delta },
+                    onDragEnd = {
+                        if (dragged > 56.dp.toPx()) onDismiss()
+                        dragged = 0f
+                    },
+                    onDragCancel = { dragged = 0f },
+                )
+            },
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                stringResource(R.string.watch_episodes_title),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(onClick = onDismiss) {
+                Icon(Icons.Rounded.Close, stringResource(R.string.watch_cancel))
+            }
+        }
+        LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
+            items(state.nearby, key = { it.id }) { ep ->
+                val current = ep.id == state.episode.id
+                val shown = ep.thumbnail.ifBlank { state.anime?.let { a -> a.cover.ifBlank { a.poster } }.orEmpty() }
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable(enabled = !current) { onPlay(ep) }
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.width(96.dp).aspectRatio(16f / 9f).clip(MaterialTheme.shapes.small)) {
+                        NetImage(shown, Modifier.fillMaxSize(), stringResource(R.string.watch_episode_label, ep.number))
+                        if (current) {
+                            Box(
+                                Modifier.fillMaxSize().background(MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
+                                contentAlignment = Alignment.Center,
+                            ) { Text(stringResource(R.string.watch_now_playing), color = Color.White, fontWeight = FontWeight.Bold) }
+                        }
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        stringResource(R.string.watch_episode_label, ep.number),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         }

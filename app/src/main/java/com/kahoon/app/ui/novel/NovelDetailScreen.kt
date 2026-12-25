@@ -694,7 +694,7 @@ private fun ActionRow(
         val actionShape = RoundedCornerShape(50)
         val glassSurface = Modifier.liquidGlass(
             shape = actionShape,
-            tint = Color(0xFF121521),
+            tint = if (dark) Color(0xFF121521) else Color.White,
             tintStrength = 0.26f,
             dark = dark,
             backdrop = backdrop,

@@ -373,7 +373,7 @@ private fun DetailScreen(
                     val actionBackdrop = rememberNeutralGlassBackdrop(dark)
                     val glassSurface = Modifier.liquidGlass(
                         shape = actionShape,
-                        tint = Color(0xFF121521),
+                        tint = if (dark) Color(0xFF121521) else Color.White,
                         tintStrength = 0.26f,
                         dark = dark,
                         backdrop = actionBackdrop,
@@ -1216,13 +1216,15 @@ private fun DetailTopBar(solid: Boolean, title: String, onBack: () -> Unit, back
 @Composable
 private fun GlassBackButton(backdrop: Backdrop, onBack: () -> Unit) {
     val noRipple = remember { MutableInteractionSource() }
+    // White glass in the light theme swallowed a white arrow; pick the icon ink from the scheme.
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     GlassSurface(
         backdrop = backdrop,
         shape = CircleShape,
         blur = GlassSpec.SmallBlur,
         lensHeight = GlassSpec.SmallLensHeight,
         lensAmount = GlassSpec.SmallLensAmount,
-        lift = 0.18f,
+        lift = if (dark) 0.18f else 0.52f,
         modifier = Modifier.size(44.dp),
     ) {
         Box(
@@ -1232,7 +1234,11 @@ private fun GlassBackButton(backdrop: Backdrop, onBack: () -> Unit) {
                 .clickable(interactionSource = noRipple, indication = null, onClick = onBack),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.watch_back), tint = Color.White)
+            Icon(
+                Icons.AutoMirrored.Rounded.ArrowBack,
+                stringResource(R.string.watch_back),
+                tint = if (dark) Color.White else Color(0xFF14171C),
+            )
         }
     }
 }

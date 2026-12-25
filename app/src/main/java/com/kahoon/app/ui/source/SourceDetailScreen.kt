@@ -262,7 +262,7 @@ fun SourceDetailScreen(
                                 val permukaanKaca =
                                     Modifier.liquidGlass(
                                         shape = bentukAksi,
-                                        tint = Color(0xFF121521),
+                                        tint = if (dark) Color(0xFF121521) else Color.White,
                                         tintStrength = 0.26f,
                                         dark = dark,
                                         backdrop = backdropCta,
