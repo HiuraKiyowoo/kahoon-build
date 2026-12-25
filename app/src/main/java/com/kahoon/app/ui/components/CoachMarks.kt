@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.calculateBottomPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -199,7 +198,9 @@ fun CoachMarks(
             anchor.left - origin.x - pad,
             anchor.top - origin.y - pad,
             anchor.right - origin.x + pad,
-            (anchor.bottom - origin.y + pad).coerceAtMost((boxSize.height - reservedPx).coerceAtLeast(margin + pad)),
+            (anchor.bottom - origin.y + pad).coerceAtMost(
+                (boxSize.height - reservedPx).toFloat().coerceAtLeast(margin + pad),
+            ),
         )
 
     Box(
