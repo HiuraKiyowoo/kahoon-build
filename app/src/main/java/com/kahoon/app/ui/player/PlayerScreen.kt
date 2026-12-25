@@ -28,6 +28,7 @@ import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -600,6 +601,25 @@ fun PlayerRoute(
     }
     var frameBackdropState by remember { mutableStateOf<VideoFrameBackdropState?>(null) }
 
+    val tourTargets = remember { CoachTargets() }
+    val playerTour = rememberTour("player")
+    val landscapeHint = rememberTour("landscape_hint")
+    val tourSteps = buildList {
+        add(CoachStep("player-settings", stringResource(R.string.tour_player_settings_title), stringResource(R.string.tour_player_settings_text)))
+        add(CoachStep("player-next", stringResource(R.string.tour_player_next_title), stringResource(R.string.tour_player_next_text)))
+        if (state.sources.size > 1) {
+            add(CoachStep("player-quality", stringResource(R.string.tour_player_quality_title), stringResource(R.string.tour_player_quality_text)))
+        }
+        add(CoachStep("player-fullscreen", stringResource(R.string.tour_player_fullscreen_title), stringResource(R.string.tour_player_fullscreen_text)))
+    }
+    val landscapeSteps = listOf(
+        CoachStep(
+            "landscape-edge",
+            stringResource(R.string.tour_landscape_title),
+            stringResource(R.string.tour_landscape_text),
+        ),
+    )
+
     val videoArea: @Composable (Modifier) -> Unit = { modifier ->
         VideoSurface(
             player = player,
@@ -650,25 +670,6 @@ fun PlayerRoute(
     }
 
     val episodeBackdrop = rememberVideoFrameCanvasBackdrop(frameBackdropState)
-
-    val tourTargets = remember { CoachTargets() }
-    val playerTour = rememberTour("player")
-    val landscapeHint = rememberTour("landscape_hint")
-    val tourSteps = buildList {
-        add(CoachStep("player-settings", stringResource(R.string.tour_player_settings_title), stringResource(R.string.tour_player_settings_text)))
-        add(CoachStep("player-next", stringResource(R.string.tour_player_next_title), stringResource(R.string.tour_player_next_text)))
-        if (state.sources.size > 1) {
-            add(CoachStep("player-quality", stringResource(R.string.tour_player_quality_title), stringResource(R.string.tour_player_quality_text)))
-        }
-        add(CoachStep("player-fullscreen", stringResource(R.string.tour_player_fullscreen_title), stringResource(R.string.tour_player_fullscreen_text)))
-    }
-    val landscapeSteps = listOf(
-        CoachStep(
-            "landscape-edge",
-            stringResource(R.string.tour_landscape_title),
-            stringResource(R.string.tour_landscape_text),
-        ),
-    )
 
     val animeSeed by rememberAnimeSeed(state.anime?.let { it.cover.ifBlank { it.poster } })
     AnimeTheme(animeSeed) {

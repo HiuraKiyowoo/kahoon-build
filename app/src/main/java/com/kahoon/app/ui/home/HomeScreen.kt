@@ -451,7 +451,7 @@ private fun HomeScreen(
                             shape = RoundedCornerShape(0.dp),
                         )
                     } else if (state.hero.isNotEmpty()) {
-                        HeroPager(state.hero, favoriteIds, onToggleFavorite, modifier = Modifier.coachTarget("home-hero")) { onAnimeClick(it, "home-hero") }
+                        HeroPager(state.hero, favoriteIds, onToggleFavorite, Modifier.coachTarget("home-hero")) { onAnimeClick(it, "home-hero") }
                     } else {
                         Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars).height(72.dp))
                     }
@@ -542,7 +542,7 @@ private fun HomeScreen(
                         stringResource(R.string.browse_home_hot),
                         subtitle = stringResource(R.string.browse_home_hot_subtitle),
                     ) {
-                        TicketRow(feed.hot, modifier = Modifier.coachTarget("home-hot")) { onAnimeClick(it, "home-hot") }
+                        TicketRow(feed.hot, Modifier.coachTarget("home-hot")) { onAnimeClick(it, "home-hot") }
                     }
                 }
             }
@@ -1003,7 +1003,7 @@ private fun QuickProgressFooter(progress: Float, timeText: String) {
  * reference's Skor needs a rating field Kahoon's API does not have).
  */
 @Composable
-fun TicketRow(items: List<Anime>, onClick: (Anime) -> Unit, modifier: Modifier = Modifier) {
+fun TicketRow(items: List<Anime>, modifier: Modifier = Modifier, onClick: (Anime) -> Unit) {
     val screenW = LocalConfiguration.current.screenWidthDp
     val width = (screenW - 52).coerceIn(266, 322).dp
     LazyRow(
@@ -1492,8 +1492,8 @@ fun HeroPager(
     items: List<Anime>,
     favoriteIds: Set<String>,
     onToggleFavorite: (Anime) -> Unit,
-    onOpen: (Anime) -> Unit,
     modifier: Modifier = Modifier,
+    onOpen: (Anime) -> Unit,
 ) {
     val pager = rememberPagerState { items.size }
     LaunchedEffect(pager, items.size) {

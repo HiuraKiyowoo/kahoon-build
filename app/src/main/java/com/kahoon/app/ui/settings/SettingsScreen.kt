@@ -688,8 +688,8 @@ fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onQrSend: (
                         Icons.Rounded.Folder,
                         stringResource(R.string.mine_backup_folder),
                         b.treeUri?.let { folderName(res, Uri.parse(it)) } ?: stringResource(R.string.mine_backup_folder_none),
-                        onClick = { pickFolder.launch(null) },
                         modifier = Modifier.coachTarget("settings-backup"),
+                        onClick = { pickFolder.launch(null) },
                     )
                 }
                 if (b.treeUri != null) {
@@ -705,9 +705,9 @@ fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onQrSend: (
                         scope.launch { say(backupMessage(res, vm.backup.backupNow())) }
                     }
                 }
-                item { ActionRow(Icons.Rounded.Restore, stringResource(R.string.mine_restore_file), stringResource(R.string.mine_restore_file_desc), restore) }
-                item { ActionRow(Icons.Rounded.QrCode2, stringResource(R.string.mine_qr_send), stringResource(R.string.mine_qr_send_desc), onQrSend) }
-                item { ActionRow(Icons.Rounded.QrCodeScanner, stringResource(R.string.mine_qr_receive), stringResource(R.string.mine_qr_receive_desc), onQrReceive) }
+                item { ActionRow(Icons.Rounded.Restore, stringResource(R.string.mine_restore_file), stringResource(R.string.mine_restore_file_desc), onClick = restore) }
+                item { ActionRow(Icons.Rounded.QrCode2, stringResource(R.string.mine_qr_send), stringResource(R.string.mine_qr_send_desc), onClick = onQrSend) }
+                item { ActionRow(Icons.Rounded.QrCodeScanner, stringResource(R.string.mine_qr_receive), stringResource(R.string.mine_qr_receive_desc), onClick = onQrReceive) }
             }
 
             item { Group(stringResource(R.string.mine_group_data)) }
@@ -853,7 +853,7 @@ private fun NotificationBlockedCard(title: String, subtitle: String, action: Str
 }
 
 @Composable
-private fun ActionRow(icon: ImageVector, title: String, subtitle: String?, onClick: (() -> Unit)?, modifier: Modifier = Modifier) {
+private fun ActionRow(icon: ImageVector, title: String, subtitle: String?, modifier: Modifier = Modifier, onClick: (() -> Unit)?) {
     ListItem(
         headlineContent = { Text(title) },
         supportingContent = if (subtitle != null) {

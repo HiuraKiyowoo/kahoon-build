@@ -88,11 +88,11 @@
     <ID>FunctionNaming:GenreSheet.kt$@Composable fun GenreChip(selectedCount: Int, onClick: () -&gt; Unit)</ID>
     <ID>FunctionNaming:GenreSheet.kt$@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class) @Composable fun GenreSheet(genres: List&lt;Pair&lt;String, String&gt;&gt;, selected: Set&lt;String&gt;, onToggle: (String) -&gt; Unit, onClear: () -&gt; Unit, onDismiss: () -&gt; Unit)</ID>
     <ID>FunctionNaming:GlassSurface.kt$@Composable internal fun GlassSurface( backdrop: Backdrop, shape: Shape, modifier: Modifier = Modifier, blur: Dp = GlassSpec.BarBlur, lensHeight: Dp = GlassSpec.BarLensHeight, lensAmount: Dp = GlassSpec.BarLensAmount, lift: Float = GlassSpec.BarBaseLiftDark, rimAlpha: Float = GlassSpec.BarRimAlpha, outerRimAlpha: Float = GlassSpec.OuterRimAlphaDark, /** Replaces the flat white lift when set: lets the bar paint a dark vertical shade instead. */ shade: Brush? = null, content: @Composable BoxScope.() -&gt; Unit, )</ID>
-    <ID>FunctionNaming:HomeScreen.kt$@Composable fun HeroPager( items: List&lt;Anime&gt;, favoriteIds: Set&lt;String&gt;, onToggleFavorite: (Anime) -&gt; Unit, onOpen: (Anime) -&gt; Unit, modifier: Modifier = Modifier, )</ID>
+    <ID>FunctionNaming:HomeScreen.kt$@Composable fun HeroPager( items: List&lt;Anime&gt;, favoriteIds: Set&lt;String&gt;, onToggleFavorite: (Anime) -&gt; Unit, modifier: Modifier = Modifier, onOpen: (Anime) -&gt; Unit, )</ID>
     <ID>FunctionNaming:HomeScreen.kt$@Composable fun HomeRoute( onAnimeClick: OpenAnime, onContinue: (WatchHistoryEntity) -&gt; Unit, onMangaContinue: (MangaHistoryEntity) -&gt; Unit, onSearch: () -&gt; Unit, onSettings: () -&gt; Unit, onSchedule: () -&gt; Unit, onExplore: (genre: String?) -&gt; Unit, onNovelClick: (slug: String) -&gt; Unit, onNovelRead: (slug: String, chapterSlug: String) -&gt; Unit, onKomikClick: (mangaId: String) -&gt; Unit, onKomikRead: (mangaId: String, chapterId: String) -&gt; Unit, )</ID>
     <ID>FunctionNaming:HomeScreen.kt$@Composable fun HomeTopBar( solid: Boolean, syncing: Boolean, onSearch: () -&gt; Unit, onSettings: () -&gt; Unit, /** True when a full-bleed hero sits behind the bar, so its glyphs must be light on the artwork. */ overImage: Boolean = false, /** Label kategori beranda di kanan atas (mis. "Anime"/"Novel"); null menyembunyikan switch. */ categoryLabel: String? = null, onCategoryClick: () -&gt; Unit = {}, )</ID>
     <ID>FunctionNaming:HomeScreen.kt$@Composable fun PopularChart(items: List&lt;Anime&gt;, onClick: (Anime) -&gt; Unit, origin: String)</ID>
-    <ID>FunctionNaming:HomeScreen.kt$@Composable fun TicketRow(items: List&lt;Anime&gt;, onClick: (Anime) -&gt; Unit, modifier: Modifier = Modifier)</ID>
+    <ID>FunctionNaming:HomeScreen.kt$@Composable fun TicketRow(items: List&lt;Anime&gt;, modifier: Modifier = Modifier, onClick: (Anime) -&gt; Unit)</ID>
     <ID>FunctionNaming:HomeScreen.kt$@Composable fun Wordmark(onDark: Boolean = false)</ID>
     <ID>FunctionNaming:HomeScreen.kt$@Composable internal fun StudioSpotlight( items: List&lt;Anime&gt;, onClick: (Anime) -&gt; Unit, badge: ((Anime) -&gt; String)? = null, actionLabel: String? = null, )</ID>
     <ID>FunctionNaming:HomeScreen.kt$@Composable private fun AmbientBackdrop(url: String, modifier: Modifier = Modifier)</ID>
@@ -214,7 +214,7 @@
     <ID>FunctionNaming:ScheduleWidget.kt$@Composable private fun LoadingState(message: String)</ID>
     <ID>FunctionNaming:ScheduleWidget.kt$@Composable private fun ScheduleRow(context: Context, anime: Anime, res: Resources, compact: Boolean)</ID>
     <ID>FunctionNaming:ScheduleWidget.kt$@Composable private fun WidgetBody(context: Context, day: Day, state: ScheduleState)</ID>
-    <ID>FunctionNaming:SettingsScreen.kt$@Composable private fun ActionRow(icon: ImageVector, title: String, subtitle: String?, onClick: (() -&gt; Unit)?, modifier: Modifier = Modifier)</ID>
+    <ID>FunctionNaming:SettingsScreen.kt$@Composable private fun ActionRow(icon: ImageVector, title: String, subtitle: String?, modifier: Modifier = Modifier, onClick: (() -&gt; Unit)?)</ID>
     <ID>FunctionNaming:SettingsScreen.kt$@Composable private fun Group(title: String)</ID>
     <ID>FunctionNaming:SettingsScreen.kt$@Composable private fun NotificationBlockedCard(title: String, subtitle: String, action: String, onAction: () -&gt; Unit)</ID>
     <ID>FunctionNaming:SettingsScreen.kt$@Composable private fun SwitchRow( icon: ImageVector, title: String, subtitle: String?, checked: Boolean, modifier: Modifier = Modifier, onChange: (Boolean) -&gt; Unit, )</ID>
