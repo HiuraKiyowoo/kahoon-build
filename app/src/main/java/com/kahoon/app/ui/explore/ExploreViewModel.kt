@@ -1,7 +1,6 @@
 package com.kahoon.app.ui.explore
 
 import com.kahoon.app.R
-import com.kahoon.app.data.manga.titleKey
 import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -72,7 +71,6 @@ data class ExploreUiState(
     /** Universal search: novel hits from the kahoon-ln-api catalog. */
     val novelResults: List<com.kahoon.app.data.novel.Novel> = emptyList(),
     val novelLoading: Boolean = false,
-    val kuramanimeLoading: Boolean = false,
     val animekompiLoading: Boolean = false,
 )
 
@@ -96,17 +94,13 @@ class ExploreViewModel(
     val matureContent: StateFlow<Boolean> =
         settingsStore.matureContent.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
-    private val raw = mutableListOf<Anime>()
-    private val seen = HashSet<String>()
+    private val feed = ExploreFeed()
     private var nextPage = 0
     private var loadJob: Job? = null
     private var debounceJob: Job? = null
     private var mangaJob: Job? = null
     private var novelJob: Job? = null
-    private var kuramanimeJob: Job? = null
-    private var kuramanimeRaw = emptyList<Anime>()
     private var animekompiJob: Job? = null
-    private var animekompiRaw = emptyList<Anime>()
 
     init {
         reload()
@@ -166,16 +160,12 @@ class ExploreViewModel(
 
     fun reload() {
         loadJob?.cancel()
-        raw.clear()
-        seen.clear()
+        feed.clear()
         nextPage = 0
-        kuramanimeRaw = emptyList()
-        animekompiRaw = emptyList()
         _state.update { it.copy(results = emptyList(), loading = true, endReached = false, error = null) }
         loadMore()
         searchManga(_state.value.filters.query)
         searchNovel(_state.value.filters.query)
-        searchKuramanime(_state.value.filters.query)
         searchAnimekompi(_state.value.filters.query)
     }
 
@@ -255,32 +245,10 @@ class ExploreViewModel(
     }
 
 
-    private fun searchKuramanime(query: String) {
-        kuramanimeJob?.cancel()
-        val q = query.trim()
-        kuramanimeJob = viewModelScope.launch {
-            _state.update { it.copy(kuramanimeLoading = true) }
-            val result = try {
-                if (q.length >= 2) {
-                    repo.kuramanimeSearch(q)
-                } else {
-                    coroutineScope {
-                        (1..3).map { page -> async { repo.kuramanimeBrowse("popular", page).getOrDefault(emptyList()) } }
-                            .awaitAll().flatten().let { Result.success(it) }
-                    }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Result.failure(e)
-            }
-            kuramanimeRaw = result.getOrDefault(emptyList()).take(if (q.length >= 2) 50 else 60)
-            _state.update { it.copy(kuramanimeLoading = false) }
-            refilter(fillPage = false)
-        }
-    }
-
-    /** Animekompi as an additive anime source: search when typing, popular browse when query is empty. */
+    /**
+     * Animekompi as an additive anime source: search when typing, popular browse when query is empty.
+     * Its cards carry portrait covers that match Detail, unlike Kuramanime's landscape list banners.
+     */
     private fun searchAnimekompi(query: String) {
         animekompiJob?.cancel()
         val q = query.trim()
@@ -300,7 +268,7 @@ class ExploreViewModel(
             } catch (e: Exception) {
                 Result.failure(e)
             }
-            animekompiRaw = result.getOrDefault(emptyList()).take(if (q.length >= 2) 50 else 60)
+            feed.append(result.getOrDefault(emptyList()).take(if (q.length >= 2) 50 else 60))
             _state.update { it.copy(animekompiLoading = false) }
             refilter(fillPage = false)
         }
@@ -315,12 +283,16 @@ class ExploreViewModel(
             // Genre/status filtering can be client-side, so keep fetching until enough new matches show up.
             repeat(MAX_PAGES_PER_BATCH) {
                 val f = _state.value.filters
-                val page = repo.explore(nextPage, f.sort, f.query, f.type.apiType, f.genres.sorted().firstOrNull()).getOrElse { e ->
+                val page = try {
+                    repo.explore(nextPage, f.sort, f.query, f.type.apiType, f.genres.sorted().firstOrNull()).getOrThrow()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
                     _state.update { it.copy(loading = false, loadingMore = false, error = e.friendlyText()) }
                     return@launch
                 }
                 nextPage++
-                page.forEach { if (seen.add(it.id)) raw += it }
+                feed.append(page)
                 val end = page.size < AnimeApiService.EXPLORE_PAGE_SIZE
                 if (end) _state.update { it.copy(endReached = true) }
                 val matches = refilter(fillPage = false)
@@ -335,7 +307,7 @@ class ExploreViewModel(
 
     private fun refilter(fillPage: Boolean): Int {
         val f = _state.value.filters
-        val filtered = raw.filter { a ->
+        val filtered = feed.list.filter { a ->
             matchesGenres(a, f.genres) &&
                 when (f.status) {
                     StatusFilter.ALL -> true
@@ -345,32 +317,9 @@ class ExploreViewModel(
                 // Server-filtered pages already match; keyword searches are type-filtered here.
                 f.type.matches(a.type)
         }
-        val krFiltered = kuramanimeRaw.filter { a ->
-            // For explicit searches, trust the source's keyword match; for browse, apply local filters.
-            (f.query.trim().length >= 2 || matchesGenres(a, f.genres)) &&
-                when (f.status) {
-                    StatusFilter.ALL -> true
-                    StatusFilter.ONGOING -> a.isOngoing
-                    StatusFilter.FINISHED -> !a.isOngoing && !a.isUpcoming
-                } &&
-                f.type.matches(a.type)
-        }
-        val akFiltered = animekompiRaw.filter { a ->
-            (f.query.trim().length >= 2 || matchesGenres(a, f.genres)) &&
-                when (f.status) {
-                    StatusFilter.ALL -> true
-                    StatusFilter.ONGOING -> a.isOngoing
-                    StatusFilter.FINISHED -> !a.isOngoing && !a.isUpcoming
-                } &&
-                f.type.matches(a.type)
-        }
-        // Kuramanime + Animekompi items merged in (deduped) so all sources appear as one list.
-        val merged = (filtered + krFiltered + akFiltered)
-            .distinctBy { it.id }
-            .distinctBy { titleKey(it.title).ifEmpty { it.title.trim().lowercase() } }
-            // "Terbaru" has no server support: each page arrives in popular order, so sort the whole list by release
-            // date here or the order would shuffle as pages load. Stable, so ties keep the server's ranking.
-            .let { list -> if (f.sort == SortOrder.LATEST) list.sortedByDescending { it.airedStart } else list }
+        // "Terbaru" has no server support: each page arrives in popular order, so sort the whole list by release
+        // date here. Stable, so ties keep the server's ranking.
+        val merged = if (f.sort == SortOrder.LATEST) filtered.sortedByDescending { it.airedStart } else filtered
         _state.update { it.copy(results = merged) }
         if (fillPage) {
             if (merged.size < MIN_BATCH && !_state.value.endReached) loadMore()

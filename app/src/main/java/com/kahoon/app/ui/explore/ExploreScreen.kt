@@ -593,7 +593,7 @@ private fun ResultsGrid(
     val mangaItems = if (showKomik) state.mangaResults else emptyList()
     val novelItems = if (showNovel) state.novelResults else emptyList()
     val visibleLoading =
-        (showAnime && (state.loading || state.kuramanimeLoading || state.animekompiLoading)) ||
+        (showAnime && (state.loading || state.animekompiLoading)) ||
             (showKomik && state.mangaLoading) ||
             (showNovel && state.novelLoading) ||
             (showAnime && hentaiMemuat)

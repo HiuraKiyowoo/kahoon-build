@@ -1,6 +1,7 @@
 package com.kahoon.app
 
 import com.kahoon.app.data.Anime
+import com.kahoon.app.ui.explore.ExploreFeed
 import com.kahoon.app.ui.explore.headerOffsetAfterScroll
 import com.kahoon.app.ui.explore.matchesGenres
 import com.kahoon.app.ui.explore.pickRandom
@@ -30,6 +31,18 @@ class ExploreLogicTest {
         val list = listOf(anime("a"), anime("b"), anime("c"))
         val seed = (0..100).first { Random(it).nextInt(list.size) == 1 }
         assertEquals("b", pickRandom(list, Random(seed))?.id)
+    }
+
+    @Test fun feedAppendsOnlyUnseenItemsInOrder() {
+        val feed = ExploreFeed()
+        assertEquals(2, feed.append(listOf(Anime("1", "Alpha"), Anime("2", "Beta"))))
+        // Same id or same normalised title must not repeat or reorder what is already on screen.
+        assertEquals(1, feed.append(listOf(Anime("2", "Beta"), Anime("3", "beta"), Anime("4", "Gamma"))))
+        assertEquals(listOf("1", "2", "4"), feed.list.map { it.id })
+        assertEquals(0, feed.append(listOf(Anime("5", "Alpha!"))))
+        feed.clear()
+        assertTrue(feed.list.isEmpty())
+        assertEquals(1, feed.append(listOf(Anime("5", "Alpha!"))))
     }
 
     // Header offset in px: 0 = fully shown, -height = fully hidden. Follows what the grid actually scrolled.
