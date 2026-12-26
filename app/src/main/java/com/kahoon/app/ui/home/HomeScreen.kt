@@ -84,6 +84,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
@@ -129,6 +130,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.aspectRatio
@@ -1495,7 +1497,13 @@ fun HeroPager(
     onToggleFavorite: (Anime) -> Unit,
     modifier: Modifier = Modifier,
     onOpen: (Anime) -> Unit,
+    /** CTA label; defaults to "Tonton" for anime. Novel/Komik pass a reading label. */
+    actionLabel: String? = null,
+    /** Swaps the play glyph for a book glyph on Novel/Komik heroes. */
+    reading: Boolean = false,
 ) {
+    val resolvedActionLabel = actionLabel ?: stringResource(R.string.browse_watch)
+    val actionIcon = if (reading) Icons.AutoMirrored.Rounded.MenuBook else Icons.Rounded.PlayArrow
     val pager = rememberPagerState { items.size }
     LaunchedEffect(pager, items.size) {
         while (items.size > 1) {
@@ -1519,6 +1527,8 @@ fun HeroPager(
                 favorite = items[page].id in favoriteIds,
                 onToggleFavorite = onToggleFavorite,
                 onOpen = onOpen,
+                actionLabel = resolvedActionLabel,
+                actionIcon = actionIcon,
             )
         }
     }
@@ -1537,6 +1547,8 @@ private fun HeroSlide(
     favorite: Boolean,
     onToggleFavorite: (Anime) -> Unit,
     onOpen: (Anime) -> Unit,
+    actionLabel: String,
+    actionIcon: ImageVector,
 ) {
     val colors = MaterialTheme.colorScheme
     val press = remember { MutableInteractionSource() }
@@ -1617,9 +1629,9 @@ private fun HeroSlide(
                     shape = CircleShape,
                     contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
                 ) {
-                    Icon(Icons.Rounded.PlayArrow, null, Modifier.size(20.dp))
+                    Icon(actionIcon, null, Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.browse_watch), style = MaterialTheme.typography.labelLarge)
+                    Text(actionLabel, style = MaterialTheme.typography.labelLarge)
                 }
                 Spacer(Modifier.width(8.dp))
                 // Kept from the old card: the hero is the fastest way to save a title.

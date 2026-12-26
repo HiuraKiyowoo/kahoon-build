@@ -2,8 +2,15 @@ package com.kahoon.app.data.manga
 
 import java.text.SimpleDateFormat
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
@@ -107,6 +114,12 @@ fun parseKomikuReleases(html: String, now: Long = System.currentTimeMillis()): L
 private fun infoRow(html: String, label: String): String? =
     Regex("""<td>$label:</td><td[^>]*>(.*?)</td>""", RegexOption.DOT_MATCHES_ALL).find(html)?.groupValues?.get(1)?.let(::htmlText)?.ifBlank { null }
 
+private val OG_IMAGE = Regex("""<meta property="og:image" content="([^"]+)"""")
+
+/** Portrait cover from a title page's og:image; listing cards carry a landscape crop instead. */
+fun parseKomikuCover(html: String): String? =
+    OG_IMAGE.find(html)?.groupValues?.get(1)?.substringBefore('?')?.trim()?.takeIf { it.startsWith("http") }
+
 fun parseKomikuDetail(html: String, slug: String): Manga {
     val title = infoRow(html, "Judul")
         ?: Regex("""<meta property="og:title" content="(?:Komik )?([^"]+)"""").find(html)?.groupValues?.get(1)?.let(::htmlText)
@@ -114,7 +127,7 @@ fun parseKomikuDetail(html: String, slug: String): Manga {
     return Manga(
         id = KM_PREFIX + slug,
         title = title,
-        coverUrl = Regex("""<meta property="og:image" content="([^"]+)"""").find(html)?.groupValues?.get(1)?.substringBefore('?'),
+        coverUrl = parseKomikuCover(html),
         description = Regex("""<p class="desc"[^>]*>(.*?)</p>""", RegexOption.DOT_MATCHES_ALL).find(html)?.groupValues?.get(1)?.let(::htmlText).orEmpty(),
         tags = dedupeGenreNames(Regex("""<li class="genre">.*?<span>(.*?)</span>""", RegexOption.DOT_MATCHES_ALL).findAll(html).map { htmlLine(it.groupValues[1]) }.asIterable()),
         status = when (infoRow(html, "Status")?.lowercase()) {
@@ -170,22 +183,51 @@ fun parseKomikuPages(html: String): List<String> {
 }
 
 class KomikuSource(private val client: OkHttpClient) {
-    private suspend fun get(url: String): String = withContext(Dispatchers.IO) {
-        client.newCall(Request.Builder().url(url).header("User-Agent", UA).build()).execute().use { r ->
+    private val coverClient = client.newBuilder()
+        .dispatcher(Dispatcher().apply { maxRequestsPerHost = COVER_PARALLELISM })
+        .build()
+    private val coverCache = ConcurrentHashMap<String, String>()
+
+    private suspend fun get(url: String, http: OkHttpClient = client): String = withContext(Dispatchers.IO) {
+        http.newCall(Request.Builder().url(url).header("User-Agent", UA).build()).execute().use { r ->
             if (!r.isSuccessful) throw java.io.IOException("Komiku HTTP ${r.code}")
             r.body?.string().orEmpty()
         }
+    }
+
+    /** Listing cards ship landscape banners; resolve their portrait covers once and cache them. */
+    private suspend fun withPortraitCovers(items: List<Manga>): List<Manga> {
+        if (items.isEmpty()) return items
+        return withTimeoutOrNull(COVER_TIMEOUT_MS) {
+            coroutineScope {
+                items.map { manga ->
+                    async {
+                        val slug = manga.id.removePrefix(KM_PREFIX)
+                        val cover = coverCache[slug] ?: try {
+                            parseKomikuCover(get("$SITE/manga/$slug/", coverClient))?.also { coverCache[slug] = it }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            null
+                        }
+                        if (cover.isNullOrBlank()) manga else manga.copy(coverUrl = cover)
+                    }
+                }.awaitAll()
+            }
+        } ?: items
     }
 
     /** [order]: "meta_value_num" (popular) or "modified" (latest). 10 titles per page. */
     suspend fun browse(order: String, page: Int = 1, tipe: String? = null, genre: String? = null): MangaPage {
         val path = if (page <= 1) "manga/" else "manga/page/$page/"
         val items = parseKomikuList(get("$API$path?orderby=$order" + (tipe?.let { "&tipe=$it" } ?: "") + (genre?.let { "&genre=${komikuGenreSlug(it)}" } ?: "")))
-        return MangaPage(items, if (items.isEmpty()) 0 else Int.MAX_VALUE, (page - 1) * 10)
+        return MangaPage(withPortraitCovers(items), if (items.isEmpty()) 0 else Int.MAX_VALUE, (page - 1) * 10)
     }
 
-    suspend fun search(query: String): List<Manga> =
-        parseKomikuList(get("$API?post_type=manga&s=" + java.net.URLEncoder.encode(query.trim(), "UTF-8")))
+    suspend fun search(query: String, enrich: Boolean = true): List<Manga> {
+        val items = parseKomikuList(get("$API?post_type=manga&s=" + java.net.URLEncoder.encode(query.trim(), "UTF-8")))
+        return if (enrich) withPortraitCovers(items) else items
+    }
 
     suspend fun detail(id: String): Manga {
         val slug = id.removePrefix(KM_PREFIX)
@@ -211,7 +253,7 @@ class KomikuSource(private val client: OkHttpClient) {
     /** The Komiku entry for a title (tries each name), matched by normalised title. */
     suspend fun find(names: List<String>): Manga? {
         for (name in names.filter { it.isNotBlank() }.distinct().take(3)) {
-            val hit = runCatching { search(name) }.getOrNull()?.firstOrNull { sameTitle(name, it.title, emptyList()) }
+            val hit = runCatching { search(name, enrich = false) }.getOrNull()?.firstOrNull { sameTitle(name, it.title, emptyList()) }
             if (hit != null) return hit
         }
         return null
@@ -221,5 +263,7 @@ class KomikuSource(private val client: OkHttpClient) {
         const val SITE = "https://komiku.org"
         const val API = "https://api.komiku.org/"
         const val UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36"
+        const val COVER_PARALLELISM = 24
+        const val COVER_TIMEOUT_MS = 8_000L
     }
 }

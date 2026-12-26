@@ -33,10 +33,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.kahoon.app.R
 import com.kahoon.app.ui.components.LocalNavBarPadding
 import com.kahoon.app.ui.home.HeroPager
 import com.kahoon.app.ui.home.HomeTopBar
@@ -80,6 +82,8 @@ fun NovelHomeScreen(
                             favoriteIds = favoriteIds,
                             onToggleFavorite = { onToggleBookmark(novelSlugOf(it.id)) },
                             onOpen = { onNovelClick(novelSlugOf(it.id)) },
+                            actionLabel = stringResource(R.string.novel_read_start),
+                            reading = true,
                         )
                     } else {
                         Spacer(Modifier.statusBarsPadding().height(72.dp))

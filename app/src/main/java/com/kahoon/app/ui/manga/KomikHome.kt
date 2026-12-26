@@ -33,12 +33,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import coil3.compose.AsyncImage
+import com.kahoon.app.R
 import com.kahoon.app.data.Anime
 import com.kahoon.app.data.local.MangaFavoriteEntity
 import com.kahoon.app.data.local.MangaHistoryEntity
@@ -246,6 +248,8 @@ fun KomikHomeScreen(
                             favoriteIds = favoriteIds,
                             onToggleFavorite = { a -> heroById[a.id]?.let(onToggleFavorite) },
                             onOpen = { a -> onMangaClick(a.id) },
+                            actionLabel = stringResource(R.string.manga_detail_start),
+                            reading = true,
                         )
                     } else {
                         Spacer(Modifier.statusBarsPadding().height(72.dp))

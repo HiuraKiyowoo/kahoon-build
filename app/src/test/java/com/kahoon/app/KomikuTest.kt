@@ -3,6 +3,7 @@ package com.kahoon.app
 import com.kahoon.app.data.manga.MangaStatus
 import com.kahoon.app.data.manga.isKomikuId
 import com.kahoon.app.data.manga.parseKomikuChapters
+import com.kahoon.app.data.manga.parseKomikuCover
 import com.kahoon.app.data.manga.parseKomikuDetail
 import com.kahoon.app.data.manga.parseKomikuList
 import com.kahoon.app.data.manga.parseKomikuPages
@@ -39,6 +40,14 @@ class KomikuTest {
         assertTrue(m.tags.containsAll(listOf("Action", "Horror")))
         assertTrue(m.description.startsWith("Berserk mengisahkan"))
         assertTrue(m.coverUrl!!.startsWith("https://thumbnail.komiku"))
+    }
+
+    @Test fun coverFromDetailOgImageDropsQuery() {
+        assertEquals(
+            "https://thumbnail.komiku.to/uploads/manga/berserk/manga_thumbnail-Manga-Berserk.jpg",
+            parseKomikuCover(html("detail.html")),
+        )
+        assertEquals(null, parseKomikuCover("""<meta property="og:image" content="/relative.jpg">"""))
     }
 
     @Test fun chaptersFromTable() {
