@@ -93,7 +93,7 @@
     <ID>FunctionNaming:HomeScreen.kt$@Composable fun HomeTopBar( solid: Boolean, syncing: Boolean, onSearch: () -&gt; Unit, onSettings: () -&gt; Unit, /** True when a full-bleed hero sits behind the bar, so its glyphs must be light on the artwork. */ overImage: Boolean = false, /** Label kategori beranda di kanan atas (mis. "Anime"/"Novel"); null menyembunyikan switch. */ categoryLabel: String? = null, onCategoryClick: () -&gt; Unit = {}, )</ID>
     <ID>FunctionNaming:HomeScreen.kt$@Composable fun PopularChart(items: List&lt;Anime&gt;, onClick: (Anime) -&gt; Unit, origin: String)</ID>
     <ID>FunctionNaming:HomeScreen.kt$@Composable fun TicketRow(items: List&lt;Anime&gt;, modifier: Modifier = Modifier, onClick: (Anime) -&gt; Unit)</ID>
-    <ID>FunctionNaming:HomeScreen.kt$@Composable fun Wordmark(onDark: Boolean = false)</ID>
+    <ID>FunctionNaming:HomeScreen.kt$@Composable fun Wordmark()</ID>
     <ID>FunctionNaming:HomeScreen.kt$@Composable internal fun StudioSpotlight( items: List&lt;Anime&gt;, onClick: (Anime) -&gt; Unit, badge: ((Anime) -&gt; String)? = null, actionLabel: String? = null, )</ID>
     <ID>FunctionNaming:HomeScreen.kt$@Composable private fun AmbientBackdrop(url: String, modifier: Modifier = Modifier)</ID>
     <ID>FunctionNaming:HomeScreen.kt$@Composable private fun CategorySwitchButton(label: String, onDark: Boolean, onClick: () -&gt; Unit)</ID>

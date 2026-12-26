@@ -1,5 +1,7 @@
 package com.kahoon.app.ui.player
 
+import androidx.compose.foundation.Image
+
 import com.kahoon.app.ui.components.rememberDownloadGate
 import com.kahoon.app.util.text
 import com.kahoon.app.ui.components.IconWithTooltip
@@ -149,6 +151,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
@@ -1156,6 +1159,21 @@ private fun VideoSurface(
                 Spacer(Modifier.height(12.dp))
                 Text(stringResource(R.string.watch_msg_preparing_episode, state.episode.number), color = Color.White, style = MaterialTheme.typography.bodyMedium)
             }
+        }
+
+        // Small brand mark in the corner while the stream plays with the controls out of the way.
+        AnimatedVisibility(
+            visible = playback.isPlaying && !controlsVisible && !state.loading && !locked && playback.error == null,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.align(Alignment.TopEnd),
+        ) {
+            Image(
+                painter = painterResource(R.drawable.kahoon_wordmark),
+                contentDescription = stringResource(R.string.app_name),
+                alpha = 0.88f,
+                modifier = Modifier.padding(top = 10.dp, end = 10.dp).height(22.dp),
+            )
         }
 
         AnimatedVisibility(

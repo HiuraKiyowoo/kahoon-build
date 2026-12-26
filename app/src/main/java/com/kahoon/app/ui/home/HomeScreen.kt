@@ -1,5 +1,7 @@
 package com.kahoon.app.ui.home
 
+import androidx.compose.foundation.Image
+
 import com.kahoon.app.R
 import com.kahoon.app.ui.components.CoachMarks
 import com.kahoon.app.ui.components.CoachStep
@@ -32,6 +34,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import com.kahoon.app.ui.settings.rememberRestoreFlow
 import androidx.compose.material3.SnackbarHostState
@@ -1417,7 +1420,7 @@ fun HomeTopBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // Search lives in the bottom bar and settings in Profil; the header keeps only the wordmark.
-            Wordmark(onDark = floating)
+            Wordmark()
             Spacer(Modifier.weight(1f))
             if (categoryLabel != null) CategorySwitchButton(categoryLabel, floating, onCategoryClick)
         }
@@ -1458,14 +1461,12 @@ private fun CategorySwitchButton(label: String, onDark: Boolean, onClick: () -> 
 }
 
 @Composable
-fun Wordmark(onDark: Boolean = false) {
-    val style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold, fontSize = 21.sp, letterSpacing = (-0.03).em)
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        // Nama aplikasi. Dulu dua potong "lembut"+"stream" (warna aksen + warna teks); sekarang satu kata
-        // dengan potongan pertama beraksen supaya gaya dua-warna itu tetap terasa.
-        Text("Ka", style = style, color = MaterialTheme.colorScheme.primary)
-        Text("hoon", style = style, color = if (onDark) Color.White else MaterialTheme.colorScheme.onSurface)
-    }
+fun Wordmark() {
+    Image(
+        painter = painterResource(R.drawable.kahoon_wordmark),
+        contentDescription = stringResource(R.string.app_name),
+        modifier = Modifier.height(30.dp),
+    )
 }
 
 
