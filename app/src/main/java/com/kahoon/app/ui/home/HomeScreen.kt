@@ -115,6 +115,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.kahoon.app.ui.theme.PlusJakarta
 import com.kahoon.app.ui.components.ImageScrim
+import com.kahoon.app.ui.components.liquidGlass
+import com.kahoon.app.ui.glass.backdrop.backdrops.layerBackdrop
+import com.kahoon.app.ui.glass.backdrop.backdrops.rememberLayerBackdrop
+import com.kahoon.app.ui.glass.backdrop.isRenderEffectSupported
 import com.kahoon.app.ui.components.Pill
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.ui.unit.em
@@ -456,7 +460,7 @@ private fun HomeScreen(
                             shape = RoundedCornerShape(0.dp),
                         )
                     } else if (state.hero.isNotEmpty()) {
-                        HeroPager(state.hero, favoriteIds, onToggleFavorite, Modifier.coachTarget("home-hero")) { onAnimeClick(it, "home-hero") }
+                        HeroPager(state.hero, favoriteIds, onToggleFavorite, Modifier.coachTarget("home-hero"), onOpen = { onAnimeClick(it, "home-hero") })
                     } else {
                         Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars).height(72.dp))
                     }
@@ -1557,17 +1561,26 @@ private fun HeroSlide(
     // more of the artwork than the 16:9 cover, which the crop turns into a blurry close-up. The cover
     // is only the fallback for titles the backend ships without a portrait poster.
     val heroArt = anime.poster.ifBlank { anime.cover }
+    // Record the raw artwork (not the scrim) so the glass save button refracts the poster itself.
+    val heroBackdrop = rememberLayerBackdrop()
+    val glassEnabled = isRenderEffectSupported()
     Box(Modifier.fillMaxSize()) {
-        NetImage(
-            heroArt,
+        Box(
             Modifier
                 .fillMaxSize()
-                .pressScale(press)
-                // No shared key: the hero shows the portrait poster, the detail header shows the wide
-                // cover — morphing one into the other reads as the artwork changing, not moving.
-                .clickable(interactionSource = press, indication = null) { onOpen(anime) },
-            anime.title,
-        )
+                .then(if (glassEnabled) Modifier.layerBackdrop(heroBackdrop) else Modifier),
+        ) {
+            NetImage(
+                heroArt,
+                Modifier
+                    .fillMaxSize()
+                    .pressScale(press)
+                    // No shared key: the hero shows the portrait poster, the detail header shows the wide
+                    // cover — morphing one into the other reads as the artwork changing, not moving.
+                    .clickable(interactionSource = press, indication = null) { onOpen(anime) },
+                anime.title,
+            )
+        }
         // Dark enough at the top for the status bar and the floating top bar, dark behind the
         // text in BOTH themes (white type over artwork), then the page colour at the very bottom.
         Box(
@@ -1634,19 +1647,34 @@ private fun HeroSlide(
                     Text(actionLabel, style = MaterialTheme.typography.labelLarge)
                 }
                 Spacer(Modifier.width(8.dp))
-                // Kept from the old card: the hero is the fastest way to save a title.
+                // Kept from the old card: the hero is the fastest way to save a title. Dark glass over
+                // the poster keeps the white glyph readable; the saved state fills with the accent.
                 FilledTonalIconButton(
                     onClick = { onToggleFavorite(anime) },
-                    modifier = Modifier.size(50.dp),
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = Color.White.copy(alpha = if (favorite) 0.30f else 0.16f),
-                        contentColor = Color.White,
-                    ),
+                    modifier =
+                        Modifier
+                            .size(50.dp)
+                            .liquidGlass(
+                                shape = CircleShape,
+                                tint = if (favorite) colors.primary else Color(0xFF121521),
+                                tintStrength = if (favorite) 0.72f else 0.26f,
+                                dark = true,
+                                backdrop = heroBackdrop.takeIf { glassEnabled },
+                                blur = 5.5.dp,
+                                lensHeight = 18.dp,
+                                lensAmount = 20.dp,
+                            ),
+                    colors =
+                        IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = Color.Transparent,
+                            contentColor = Color.White,
+                        ),
                 ) {
                     Icon(
                         if (favorite) Icons.Rounded.Check else Icons.Rounded.Add,
                         if (favorite) stringResource(R.string.browse_remove_from_library)
                         else stringResource(R.string.browse_add_to_library),
+                        tint = if (favorite) colors.onPrimary else Color.White,
                     )
                 }
             }

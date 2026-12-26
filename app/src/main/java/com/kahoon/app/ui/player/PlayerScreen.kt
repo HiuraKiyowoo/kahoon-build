@@ -1828,17 +1828,22 @@ private fun EpisodeInfo(
                     style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
                 )
-                // One segmented pill row like the reference player: options share the same track,
-                // the active resolution sits in a solid primary capsule inside it.
+                // One segmented pill row like the reference player: options share the same glass
+                // track, the active resolution sits in a solid primary capsule inside it.
                 Row(
                     Modifier
                         .padding(horizontal = 20.dp)
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(50))
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f))
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(50))
-                        .padding(4.dp)
-                        .coachTarget("player-quality"),
+                        .liquidGlass(
+                            RoundedCornerShape(50),
+                            tint = chipTint,
+                            tintStrength = 0.26f,
+                            dark = dark,
+                            backdrop = actionBackdrop,
+                            blur = 5.5.dp,
+                            lensHeight = 18.dp,
+                            lensAmount = 20.dp,
+                        ).padding(4.dp).coachTarget("player-quality"),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     state.sources.forEach { s ->
@@ -2244,13 +2249,34 @@ private fun DownloadRow(
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    val dark = LocalKahoonDark.current
+    val downloadGlass =
+        Modifier
+            .fillMaxWidth()
+            .liquidGlass(
+                RoundedCornerShape(50),
+                tint = if (dark) Color(0xFF121521) else Color.White,
+                tintStrength = 0.26f,
+                dark = dark,
+                backdrop = rememberNeutralGlassBackdrop(dark),
+                blur = 5.5.dp,
+                lensHeight = 18.dp,
+                lensAmount = 20.dp,
+            )
 
     when {
-        download?.state == DownloadState.DONE -> OutlinedButton(onClick = { confirmDelete = true }, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Rounded.DownloadDone, null, tint = MaterialTheme.colorScheme.tertiary)
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.watch_saved_offline_quality, download.entity.quality))
-        }
+        download?.state == DownloadState.DONE ->
+            OutlinedButton(
+                onClick = { confirmDelete = true },
+                shape = RoundedCornerShape(50),
+                border = null,
+                colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.Transparent),
+                modifier = downloadGlass,
+            ) {
+                Icon(Icons.Rounded.DownloadDone, null, tint = MaterialTheme.colorScheme.tertiary)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.watch_saved_offline_quality, download.entity.quality))
+            }
 
         download?.inProgress == true -> Column(Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2284,7 +2310,10 @@ private fun DownloadRow(
             OutlinedButton(
                 onClick = { menuOpen = true },
                 enabled = state.sources.isNotEmpty() && !state.offline,
-                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(50),
+                border = null,
+                colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.Transparent),
+                modifier = downloadGlass,
             ) {
                 Icon(Icons.Rounded.Download, null)
                 Spacer(Modifier.width(8.dp))

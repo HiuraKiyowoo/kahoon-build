@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,6 +32,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
@@ -71,6 +73,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -92,6 +96,12 @@ import com.kahoon.app.ui.components.PosterRow
 import com.kahoon.app.ui.components.SectionHeader
 import com.kahoon.app.ui.components.SkeletonBox
 import com.kahoon.app.ui.components.liquidGlass
+import com.kahoon.app.ui.glass.GlassSpec
+import com.kahoon.app.ui.glass.GlassSurface
+import com.kahoon.app.ui.glass.backdrop.Backdrop
+import com.kahoon.app.ui.glass.backdrop.backdrops.layerBackdrop
+import com.kahoon.app.ui.glass.backdrop.backdrops.rememberLayerBackdrop
+import com.kahoon.app.ui.glass.backdrop.isRenderEffectSupported
 import com.kahoon.app.ui.glass.rememberNeutralGlassBackdrop
 import com.kahoon.app.ui.detail.posterTint
 import com.kahoon.app.ui.theme.AnimeTheme
@@ -129,6 +139,8 @@ fun SourceDetailScreen(
     var cariBuka by remember(slug) { mutableStateOf(false) }
     var cari by remember(slug) { mutableStateOf("") }
     val listState = rememberLazyListState()
+    val glassBackdrop = rememberLayerBackdrop()
+    val glassEnabled = isRenderEffectSupported()
 
     // Histori tonton dipakai untuk tombol "Lanjut ..." dan progress bar episode,
     // persis perilaku layar Anime.
@@ -233,7 +245,10 @@ fun SourceDetailScreen(
                         }
                     LazyColumn(
                         state = listState,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .then(if (glassEnabled) Modifier.layerBackdrop(glassBackdrop) else Modifier),
                         contentPadding =
                             PaddingValues(
                                 bottom =
@@ -435,6 +450,7 @@ fun SourceDetailScreen(
                 onBack = onBack,
                 onSearch = onSearch,
                 onSettings = onSettings,
+                backdrop = glassBackdrop.takeIf { glassEnabled },
             )
         }
     }
@@ -746,23 +762,42 @@ private fun SourceDetailTopBar(
     onBack: () -> Unit,
     onSearch: () -> Unit,
     onSettings: () -> Unit,
+    backdrop: Backdrop?,
 ) {
-    val warnaTombol =
-        if (solid) {
-            IconButtonDefaults.iconButtonColors()
-        } else {
-            IconButtonDefaults.iconButtonColors(containerColor = Color.Black.copy(alpha = 0.4f), contentColor = Color.White)
-        }
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     Box(Modifier.fillMaxWidth()) {
+        // Once the poster is gone the bar becomes a real glass strip over the list. Before that it
+        // stays clear and only the round controls carry glass, so the artwork is never dulled.
         if (solid) {
-            Box(Modifier.matchParentSize().background(MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)))
+            if (backdrop != null) {
+                GlassSurface(
+                    backdrop = backdrop,
+                    shape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp),
+                    blur = 16.dp,
+                    lensHeight = 20.dp,
+                    lensAmount = 24.dp,
+                    lift = if (dark) 0.40f else 0.66f,
+                    modifier = Modifier.matchParentSize(),
+                ) {}
+            } else {
+                Box(Modifier.matchParentSize().background(MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)))
+            }
         }
         Row(
             Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onBack, colors = warnaTombol) {
-                Icon(Icons.Rounded.ArrowBack, "Kembali")
+            if (solid) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.Rounded.ArrowBack, "Kembali")
+                }
+            } else if (backdrop != null) {
+                SourceGlassIconButton(backdrop, dark, onBack, Icons.Rounded.ArrowBack, "Kembali")
+            } else {
+                IconButton(
+                    onClick = onBack,
+                    colors = IconButtonDefaults.iconButtonColors(containerColor = Color.Black.copy(alpha = 0.4f), contentColor = Color.White),
+                ) { Icon(Icons.Rounded.ArrowBack, "Kembali") }
             }
             AnimatedVisibility(solid, enter = fadeIn(), exit = fadeOut()) {
                 Text(
@@ -774,12 +809,59 @@ private fun SourceDetailTopBar(
                 )
             }
             Spacer(Modifier.weight(1f))
-            IconButton(onClick = onSearch, colors = warnaTombol) {
-                Icon(Icons.Rounded.Search, stringResource(R.string.common_tab_search))
+            val searchLabel = stringResource(R.string.common_tab_search)
+            if (solid) {
+                IconButton(onClick = onSearch) { Icon(Icons.Rounded.Search, searchLabel) }
+            } else if (backdrop != null) {
+                SourceGlassIconButton(backdrop, dark, onSearch, Icons.Rounded.Search, searchLabel)
+            } else {
+                IconButton(
+                    onClick = onSearch,
+                    colors = IconButtonDefaults.iconButtonColors(containerColor = Color.Black.copy(alpha = 0.4f), contentColor = Color.White),
+                ) { Icon(Icons.Rounded.Search, searchLabel) }
             }
-            IconButton(onClick = onSettings, colors = warnaTombol) {
-                Icon(Icons.Rounded.Settings, stringResource(R.string.browse_settings))
+            val settingsLabel = stringResource(R.string.browse_settings)
+            if (solid) {
+                IconButton(onClick = onSettings) { Icon(Icons.Rounded.Settings, settingsLabel) }
+            } else if (backdrop != null) {
+                SourceGlassIconButton(backdrop, dark, onSettings, Icons.Rounded.Settings, settingsLabel)
+            } else {
+                IconButton(
+                    onClick = onSettings,
+                    colors = IconButtonDefaults.iconButtonColors(containerColor = Color.Black.copy(alpha = 0.4f), contentColor = Color.White),
+                ) { Icon(Icons.Rounded.Settings, settingsLabel) }
             }
+        }
+    }
+}
+
+/** Glass circle over the poster; the icon ink follows the theme so it never vanishes on light glass. */
+@Composable
+private fun SourceGlassIconButton(
+    backdrop: Backdrop,
+    dark: Boolean,
+    onClick: () -> Unit,
+    icon: ImageVector,
+    description: String,
+) {
+    val noRipple = remember { MutableInteractionSource() }
+    GlassSurface(
+        backdrop = backdrop,
+        shape = CircleShape,
+        blur = GlassSpec.SmallBlur,
+        lensHeight = GlassSpec.SmallLensHeight,
+        lensAmount = GlassSpec.SmallLensAmount,
+        lift = if (dark) 0.18f else 0.52f,
+        modifier = Modifier.size(44.dp),
+    ) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .clip(CircleShape)
+                .clickable(interactionSource = noRipple, indication = null, onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, description, tint = if (dark) Color.White else Color(0xFF14171C))
         }
     }
 }

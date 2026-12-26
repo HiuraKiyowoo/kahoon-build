@@ -1,6 +1,25 @@
 package com.kahoon.app.ui.manga
 
 import com.kahoon.app.ui.components.rememberDownloadGate
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import com.kahoon.app.ui.components.liquidGlass
+import com.kahoon.app.ui.glass.GlassSpec
+import com.kahoon.app.ui.glass.GlassSurface
+import com.kahoon.app.ui.glass.backdrop.Backdrop
+import com.kahoon.app.ui.glass.backdrop.backdrops.layerBackdrop
+import com.kahoon.app.ui.glass.backdrop.backdrops.rememberLayerBackdrop
+import com.kahoon.app.ui.glass.backdrop.isRenderEffectSupported
+import com.kahoon.app.ui.glass.rememberNeutralGlassBackdrop
+import com.kahoon.app.ui.theme.LocalKahoonDark
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -79,6 +98,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -317,6 +337,12 @@ fun MangaDetailRoute(mangaId: String, onBack: () -> Unit, onRead: (mangaId: Stri
     var collectionOpen by rememberSaveable { mutableStateOf(false) }
     var notificationOpen by rememberSaveable { mutableStateOf(false) }
     var addToListOpen by rememberSaveable { mutableStateOf(false) }
+    val listState = rememberLazyListState()
+    val glassBackdrop = rememberLayerBackdrop()
+    val glassEnabled = isRenderEffectSupported()
+    val solid by remember {
+        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 360 }
+    }
 
     val mangaSeed by rememberAnimeSeed(state.manga?.coverUrl)
     AnimeTheme(mangaSeed) {
@@ -355,7 +381,11 @@ fun MangaDetailRoute(mangaId: String, onBack: () -> Unit, onRead: (mangaId: Stri
                     ranges.indexOfFirst { at in it }.coerceAtLeast(0)
                 }
                 LazyColumn(
-                    Modifier.fillMaxSize().readableWidth(),
+                    state = listState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .readableWidth()
+                        .then(if (glassEnabled) Modifier.layerBackdrop(glassBackdrop) else Modifier),
                     contentPadding = PaddingValues(bottom = 24.dp),
                 ) {
                     item(key = "header") {
@@ -399,10 +429,28 @@ fun MangaDetailRoute(mangaId: String, onBack: () -> Unit, onRead: (mangaId: Stri
                                 )
                             }
                             Spacer(Modifier.width(8.dp))
+                            val dark = LocalKahoonDark.current
+                            val chipShape = RoundedCornerShape(14.dp)
+                            val chipGlass =
+                                Modifier.liquidGlass(
+                                    shape = chipShape,
+                                    tint = if (dark) Color(0xFF121521) else Color.White,
+                                    tintStrength = 0.26f,
+                                    dark = dark,
+                                    backdrop = rememberNeutralGlassBackdrop(dark),
+                                    blur = 5.5.dp,
+                                    lensHeight = 18.dp,
+                                    lensAmount = 20.dp,
+                                )
                             FilledTonalIconButton(
                                 onClick = { addToListOpen = true },
-                                modifier = Modifier.size(52.dp).border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp)),
-                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.size(52.dp).then(chipGlass),
+                                shape = chipShape,
+                                colors =
+                                    IconButtonDefaults.filledTonalIconButtonColors(
+                                        containerColor = Color.Transparent,
+                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    ),
                             ) {
                                 Icon(
                                     Icons.Rounded.PlaylistAdd,
@@ -528,9 +576,12 @@ fun MangaDetailRoute(mangaId: String, onBack: () -> Unit, onRead: (mangaId: Stri
             }
         }
         KahoonSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
-        IconButton(onClick = onBack, modifier = Modifier.statusBarsPadding().padding(4.dp)) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.mine_back))
-        }
+        MangaDetailTopBar(
+            solid = solid && state.manga != null,
+            title = state.manga?.title.orEmpty(),
+            onBack = onBack,
+            backdrop = glassBackdrop.takeIf { glassEnabled && state.manga != null },
+        )
     }
     if (collectionOpen) {
         MangaCollectionDialog(
@@ -559,6 +610,97 @@ fun MangaDetailRoute(mangaId: String, onBack: () -> Unit, onRead: (mangaId: Stri
             onDismiss = { addToListOpen = false },
         )
     }
+    }
+}
+
+@Composable
+private fun MangaDetailTopBar(
+    solid: Boolean,
+    title: String,
+    onBack: () -> Unit,
+    backdrop: Backdrop?,
+) {
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    Box(Modifier.fillMaxWidth()) {
+        if (solid) {
+            if (backdrop != null) {
+                GlassSurface(
+                    backdrop = backdrop,
+                    shape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp),
+                    blur = 16.dp,
+                    lensHeight = 20.dp,
+                    lensAmount = 24.dp,
+                    lift = if (dark) 0.40f else 0.66f,
+                    modifier = Modifier.matchParentSize(),
+                ) {}
+            } else {
+                Box(Modifier.matchParentSize().background(MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)))
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (solid) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.mine_back))
+                }
+            } else if (backdrop != null) {
+                MangaGlassBackButton(backdrop, dark, onBack)
+            } else {
+                IconButton(
+                    onClick = onBack,
+                    colors =
+                        IconButtonDefaults.iconButtonColors(
+                            containerColor = Color.Black.copy(alpha = 0.4f),
+                            contentColor = Color.White,
+                        ),
+                ) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.mine_back))
+                }
+            }
+            AnimatedVisibility(solid, enter = fadeIn(), exit = fadeOut()) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(start = 8.dp, end = 16.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MangaGlassBackButton(
+    backdrop: Backdrop,
+    dark: Boolean,
+    onBack: () -> Unit,
+) {
+    val noRipple = remember { MutableInteractionSource() }
+    GlassSurface(
+        backdrop = backdrop,
+        shape = CircleShape,
+        blur = GlassSpec.SmallBlur,
+        lensHeight = GlassSpec.SmallLensHeight,
+        lensAmount = GlassSpec.SmallLensAmount,
+        lift = if (dark) 0.18f else 0.52f,
+        modifier = Modifier.size(44.dp),
+    ) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .clip(CircleShape)
+                .clickable(interactionSource = noRipple, indication = null, onClick = onBack),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.AutoMirrored.Rounded.ArrowBack,
+                stringResource(R.string.mine_back),
+                tint = if (dark) Color.White else Color(0xFF14171C),
+            )
+        }
     }
 }
 
