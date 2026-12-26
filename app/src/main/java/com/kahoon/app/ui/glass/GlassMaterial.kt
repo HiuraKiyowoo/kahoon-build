@@ -8,9 +8,9 @@
  *
  * Why these values, in order of how much they change the look:
  *
- * 1. blur is SMALL (3dp). A big blur turns glass into a frosted slab: you stop
- *    seeing the list behind it, and the lens has nothing to bend. This is the
- *    single most common reason a "liquid glass" bar reads as "just blur".
+ * 1. blur is MODERATE (8dp): enough to melt list text into soft colour
+ *    shapes, while the lens still has structure to bend. Higher than the
+ *    original reference's 3dp, which read as barely blurred on phones.
  * 2. saturation is HIGH (2.0x). Real glass concentrates colour; the bar must
  *    make the colours behind it pop, not wash them to grey.
  * 3. the lens runs along the whole pill (height ≈ half the bar height), so the
@@ -52,8 +52,8 @@ internal object GlassSpec {
     /** Saturation multiplier applied before blur. 1 = no lift, 2 = reference. */
     const val Saturation = 2f
 
-    /** Backdrop blur under the bar. Deliberately small — see the file header. */
-    val BarBlur = 3.dp
+    /** Backdrop blur under the bar. Tuned for a visible frost — see the file header. */
+    val BarBlur = 8.dp
 
     /**
      * Lens band for the bar itself. The reference bar is 68dp tall with a
@@ -65,13 +65,17 @@ internal object GlassSpec {
     val BarLensAmount = 28.dp
 
     /** Specular rim: thin, bright, directional. */
-    val BarRimWidth = 0.8.dp
-    const val BarRimAlpha = 0.30f
+    val BarRimWidth = 1.0.dp
+    const val BarRimAlpha = 0.38f
     const val BarRimAngle = 45f
+
+    /** Inner top arc: reads as the wet highlight along the upper edge of the glass. */
+    val BarInnerHighlightWidth = 1.6.dp
+    const val BarInnerHighlightAlpha = 0.42f
 
     /** White lift painted over the blurred sample; the theme picks the alpha. */
     const val BarBaseLiftDark = 0.15f
-    const val BarBaseLiftLight = 0.45f
+    const val BarBaseLiftLight = 0.30f
 
     /**
      * Dark theme paints a vertical shade instead of the flat white lift: nearly
@@ -81,8 +85,8 @@ internal object GlassSpec {
      * enough for the labels. Light theme keeps the white lift.
      */
     val BarShadeDark: Brush = Brush.verticalGradient(
-        0f to Color.Black.copy(alpha = 0.04f),
-        1f to Color.Black.copy(alpha = 0.44f),
+        0f to Color.Black.copy(alpha = 0.03f),
+        1f to Color.Black.copy(alpha = 0.32f),
     )
 
     /**
@@ -94,7 +98,7 @@ internal object GlassSpec {
     const val OuterRimAlphaLight = 0.22f
     const val OuterRimAngle = 45f
 
-    /** Selection puck: refraction only exists while pressed. */
+    /** Selection puck: small edge lens at rest, full refraction while pressed. */
     val PuckLensHeight = 10.dp
     val PuckLensAmount = 14.dp
     /** Full dispersion, as the reference's `chromaticAberration = true` implies. */
@@ -107,12 +111,19 @@ internal object GlassSpec {
     const val PuckRestShade = 0.14f
     const val PuckPressedShade = 0.08f
 
+    /** Edge lens that stays on at rest so the active pill reads as slightly liquid, not flat. */
+    val PuckRestLensHeight = 3.dp
+    val PuckRestLensAmount = 4.dp
+
     /**
      * Blur under the puck at rest. It fades to zero as the press lens grows,
      * so the surface goes from frosted to optically sharp exactly when the
      * refraction appears. This crossfade is what makes the press read.
      */
-    val PuckRestBlur = 8.dp
+    val PuckRestBlur = 6.dp
+
+    /** The search circle swells under the finger like the selection puck. */
+    const val SearchPressedScale = 1.10f
 
     /**
      * Small round surfaces over a poster (the detail back button). Same recipe,

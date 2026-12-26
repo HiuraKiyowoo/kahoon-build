@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import com.kahoon.app.ui.glass.backdrop.Backdrop
 import com.kahoon.app.ui.glass.backdrop.drawBackdrop
@@ -74,19 +75,36 @@ internal fun GlassSurface(
                 },
                 shadow = { Shadow.Default },
                 onDrawSurface = {
+                    // Fill the shape itself, not the full bounds: the backdrop layer can be
+                    // unclipped when it masks its own samplers, so a plain rect would square
+                    // off the capsule corners under the shade.
+                    val outline = shape.createOutline(size, layoutDirection, this)
+                    val path = when (outline) {
+                        is Outline.Generic -> outline.path
+                        is Outline.Rounded -> Path().apply { addRoundRect(outline.roundRect) }
+                        else -> null
+                    }
                     if (shade == null) {
                         drawRect(Color.White.copy(alpha = lift))
+                    } else if (path != null) {
+                        drawPath(path, brush = shade)
                     } else {
-                        // Fill the shape itself, not the full bounds: the backdrop layer can be
-                        // unclipped when it masks its own samplers, so a plain rect would square
-                        // off the capsule corners under the shade.
-                        val outline = shape.createOutline(size, layoutDirection, this)
-                        val path = when (outline) {
-                            is Outline.Generic -> outline.path
-                            is Outline.Rounded -> Path().apply { addRoundRect(outline.roundRect) }
-                            else -> null
-                        }
-                        if (path != null) drawPath(path, brush = shade) else drawRect(brush = shade)
+                        drawRect(brush = shade)
+                    }
+                    // Bright top arc inside the edge: the wet highlight that sells the glass
+                    // thickness without touching the bottom rim.
+                    if (path != null) {
+                        drawPath(
+                            path = path,
+                            brush = Brush.verticalGradient(
+                                0f to Color.White.copy(alpha = GlassSpec.BarInnerHighlightAlpha),
+                                0.38f to Color.White.copy(alpha = 0.08f),
+                                1f to Color.Transparent,
+                                startY = 0f,
+                                endY = size.height * 0.72f,
+                            ),
+                            style = Stroke(width = GlassSpec.BarInnerHighlightWidth.toPx()),
+                        )
                     }
                 },
             )

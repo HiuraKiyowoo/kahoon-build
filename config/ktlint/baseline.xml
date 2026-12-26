@@ -5623,45 +5623,50 @@
         <error line="368" column="22" source="standard:multiline-expression-wrapping" />
     </file>
     <file name="src/main/java/com/kahoon/app/ui/glass/FuwaGlassNavBar.kt">
-        <error line="117" column="17" source="standard:multiline-expression-wrapping" />
-        <error line="170" column="24" source="standard:multiline-expression-wrapping" />
-        <error line="222" column="40" source="standard:multiline-expression-wrapping" />
-        <error line="259" column="36" source="standard:multiline-expression-wrapping" />
-        <error line="269" column="39" source="standard:wrapping" />
-        <error line="269" column="39" source="standard:function-literal" />
-        <error line="269" column="41" source="standard:multiline-expression-wrapping" />
-        <error line="269" column="41" source="standard:statement-wrapping" />
-        <error line="274" column="32" source="standard:multiline-expression-wrapping" />
-        <error line="281" column="42" source="standard:multiline-expression-wrapping" />
-        <error line="283" column="43" source="standard:multiline-expression-wrapping" />
-        <error line="286" column="25" source="standard:chain-method-continuation" />
-        <error line="288" column="14" source="standard:wrapping" />
-        <error line="288" column="15" source="standard:statement-wrapping" />
-        <error line="288" column="15" source="standard:function-literal" />
+        <error line="125" column="17" source="standard:multiline-expression-wrapping" />
+        <error line="178" column="24" source="standard:multiline-expression-wrapping" />
+        <error line="230" column="40" source="standard:multiline-expression-wrapping" />
+        <error line="267" column="36" source="standard:multiline-expression-wrapping" />
+        <error line="277" column="39" source="standard:wrapping" />
+        <error line="277" column="39" source="standard:function-literal" />
+        <error line="277" column="41" source="standard:multiline-expression-wrapping" />
+        <error line="277" column="41" source="standard:statement-wrapping" />
+        <error line="282" column="32" source="standard:multiline-expression-wrapping" />
+        <error line="289" column="42" source="standard:multiline-expression-wrapping" />
+        <error line="291" column="43" source="standard:multiline-expression-wrapping" />
+        <error line="294" column="25" source="standard:chain-method-continuation" />
+        <error line="296" column="14" source="standard:wrapping" />
+        <error line="296" column="15" source="standard:statement-wrapping" />
+        <error line="296" column="15" source="standard:function-literal" />
+        <error line="429" column="37" source="standard:multiline-expression-wrapping" />
+        <error line="430" column="46" source="standard:multiline-expression-wrapping" />
+        <error line="443" column="17" source="standard:chain-method-continuation" />
     </file>
     <file name="src/main/java/com/kahoon/app/ui/glass/GlassMaterial.kt">
         <error line="25" column="1" source="standard:import-ordering" />
         <error line="53" column="15" source="standard:property-naming" />
         <error line="69" column="15" source="standard:property-naming" />
         <error line="70" column="15" source="standard:property-naming" />
-        <error line="73" column="15" source="standard:property-naming" />
         <error line="74" column="15" source="standard:property-naming" />
-        <error line="83" column="31" source="standard:multiline-expression-wrapping" />
-        <error line="93" column="15" source="standard:property-naming" />
-        <error line="94" column="15" source="standard:property-naming" />
-        <error line="95" column="15" source="standard:property-naming" />
-        <error line="100" column="5" source="standard:spacing-between-declarations-with-comments" />
-        <error line="101" column="15" source="standard:property-naming" />
-        <error line="104" column="15" source="standard:property-naming" />
-        <error line="107" column="15" source="standard:property-naming" />
+        <error line="77" column="15" source="standard:property-naming" />
+        <error line="78" column="15" source="standard:property-naming" />
+        <error line="87" column="31" source="standard:multiline-expression-wrapping" />
+        <error line="97" column="15" source="standard:property-naming" />
+        <error line="98" column="15" source="standard:property-naming" />
+        <error line="99" column="15" source="standard:property-naming" />
+        <error line="104" column="5" source="standard:spacing-between-declarations-with-comments" />
+        <error line="105" column="15" source="standard:property-naming" />
         <error line="108" column="15" source="standard:property-naming" />
-        <error line="143" column="15" source="standard:multiline-expression-wrapping" />
-        <error line="143" column="15" source="standard:function-signature" />
-        <error line="184" column="1" source="standard:no-empty-first-line-in-class-body" />
-        <error line="222" column="33" source="standard:function-signature" />
-        <error line="222" column="52" source="standard:function-signature" />
-        <error line="222" column="70" source="standard:function-signature" />
-        <error line="238" column="1" source="standard:no-consecutive-blank-lines" />
+        <error line="111" column="15" source="standard:property-naming" />
+        <error line="112" column="15" source="standard:property-naming" />
+        <error line="126" column="15" source="standard:property-naming" />
+        <error line="154" column="15" source="standard:multiline-expression-wrapping" />
+        <error line="154" column="15" source="standard:function-signature" />
+        <error line="195" column="1" source="standard:no-empty-first-line-in-class-body" />
+        <error line="233" column="33" source="standard:function-signature" />
+        <error line="233" column="52" source="standard:function-signature" />
+        <error line="233" column="70" source="standard:function-signature" />
+        <error line="249" column="1" source="standard:no-consecutive-blank-lines" />
     </file>
     <file name="src/main/java/com/kahoon/app/ui/glass/GlassPress.kt">
         <error line="45" column="19" source="standard:property-naming" />
@@ -5677,8 +5682,9 @@
         <error line="190" column="22" source="standard:multiline-expression-wrapping" />
     </file>
     <file name="src/main/java/com/kahoon/app/ui/glass/GlassSurface.kt">
-        <error line="69" column="33" source="standard:multiline-expression-wrapping" />
-        <error line="84" column="36" source="standard:multiline-expression-wrapping" />
+        <error line="70" column="33" source="standard:multiline-expression-wrapping" />
+        <error line="82" column="32" source="standard:multiline-expression-wrapping" />
+        <error line="99" column="37" source="standard:multiline-expression-wrapping" />
     </file>
     <file name="src/main/java/com/kahoon/app/ui/glass/backdrop/Backdrop.kt">
         <error line="18" column="1" source="standard:no-empty-first-line-in-class-body" />

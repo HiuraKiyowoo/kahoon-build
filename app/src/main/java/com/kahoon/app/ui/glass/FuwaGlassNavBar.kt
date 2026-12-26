@@ -19,10 +19,13 @@
  */
 package com.kahoon.app.ui.glass
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -46,12 +49,16 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
@@ -71,6 +78,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kahoon.app.ui.glass.backdrop.Backdrop
+import com.kahoon.app.ui.glass.backdrop.BackdropEffectScope
 import com.kahoon.app.ui.glass.backdrop.backdrops.layerBackdrop
 import com.kahoon.app.ui.glass.backdrop.backdrops.rememberLayerBackdrop
 import com.kahoon.app.ui.glass.backdrop.drawBackdrop
@@ -324,12 +332,7 @@ private fun SelectionPuck(
                         // Blur fades to zero while the lens grows: frosted at
                         // rest, sharp refraction under the finger.
                         blur(GlassSpec.PuckRestBlur.toPx() * (1f - progress))
-                        lens(
-                            refractionHeight = GlassSpec.PuckLensHeight.toPx() * progress,
-                            refractionAmount = GlassSpec.PuckLensAmount.toPx() * progress,
-                            chromaticAberration = true,
-                            chromaticAberrationAmount = GlassSpec.PuckAberration,
-                        )
+                        puckLens(progress)
                     },
                     highlight = { Highlight.Default.copy(alpha = progress) },
                     shadow = { Shadow(alpha = progress) },
@@ -354,14 +357,7 @@ private fun SelectionPuck(
                 .drawBackdrop(
                     backdrop = tabsBackdrop,
                     shape = { Capsule },
-                    effects = {
-                        lens(
-                            refractionHeight = GlassSpec.PuckLensHeight.toPx() * progress,
-                            refractionAmount = GlassSpec.PuckLensAmount.toPx() * progress,
-                            chromaticAberration = true,
-                            chromaticAberrationAmount = GlassSpec.PuckAberration,
-                        )
-                    },
+                    effects = { puckLens(progress) },
                     highlight = null,
                     shadow = null,
                 ),
@@ -408,11 +404,42 @@ private fun SearchCircle(
     val outerRim = if (dark) GlassSpec.OuterRimAlphaDark else GlassSpec.OuterRimAlphaLight
     val tint = MaterialTheme.colorScheme.onSurface
     val noRipple = remember { MutableInteractionSource() }
+    val pressed by noRipple.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) GlassSpec.SearchPressedScale else 1f,
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = 420f),
+        label = "searchScale",
+    )
+    val sheen by animateFloatAsState(
+        targetValue = if (pressed) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.7f, stiffness = 260f),
+        label = "searchSheen",
+    )
     val content: @Composable () -> Unit = {
         Box(
             Modifier
                 .fillMaxSize()
                 .clip(Capsule)
+                .drawWithContent {
+                    val p = sheen
+                    if (p > 0f) {
+                        drawRect(Color.White.copy(alpha = 0.08f * p), blendMode = BlendMode.Plus)
+                        val spot = Color.White.copy(alpha = 0.18f * p)
+                        drawRect(
+                            brush = Brush.radialGradient(
+                                colorStops = arrayOf(
+                                    0f to spot,
+                                    0.5f to spot,
+                                    1f to Color.White.copy(alpha = 0f),
+                                ),
+                                center = center,
+                                radius = (size.minDimension * 1.5f).coerceAtLeast(1f),
+                            ),
+                            blendMode = BlendMode.Plus,
+                        )
+                    }
+                    drawContent()
+                }
                 .clickable(interactionSource = noRipple, indication = null, onClick = onClick)
                 .semantics {
                     role = Role.Button
@@ -423,6 +450,7 @@ private fun SearchCircle(
             Icon(Icons.Rounded.Search, null, tint = tint, modifier = Modifier.size(24.dp))
         }
     }
+    val grown = modifier.pressGrow(scale, scale)
     if (backdrop != null) {
         GlassSurface(
             backdrop = backdrop,
@@ -430,11 +458,24 @@ private fun SearchCircle(
             lift = lift,
             outerRimAlpha = outerRim,
             shade = if (dark) GlassSpec.BarShadeDark else null,
-            modifier = modifier,
+            modifier = grown,
         ) { content() }
     } else {
-        FallbackSurface(Capsule, dark, modifier) { content() }
+        FallbackSurface(Capsule, dark, grown) { content() }
     }
+}
+
+/** Edge lens at rest, swelling into the full press refraction under the finger. */
+private fun BackdropEffectScope.puckLens(progress: Float) {
+    val p = progress.coerceIn(0f, 1f)
+    val height = GlassSpec.PuckRestLensHeight + (GlassSpec.PuckLensHeight - GlassSpec.PuckRestLensHeight) * p
+    val amount = GlassSpec.PuckRestLensAmount + (GlassSpec.PuckLensAmount - GlassSpec.PuckRestLensAmount) * p
+    lens(
+        refractionHeight = height.toPx(),
+        refractionAmount = amount.toPx(),
+        chromaticAberration = p > 0f,
+        chromaticAberrationAmount = GlassSpec.PuckAberration * p,
+    )
 }
 
 /** Flat stand-in for devices without RenderEffect (Android 11 and below). */
