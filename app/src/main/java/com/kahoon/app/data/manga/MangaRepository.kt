@@ -24,6 +24,8 @@ internal fun shouldUseRawkuma(query: String, type: MangaType?, hasGenreFilter: B
 class MangaRepository(
     private val appLanguage: () -> String,
     private val now: () -> Long = System::currentTimeMillis,
+    /** Kahoon backend for sh:/km: (browse, search, detail, chapters, pages, releases). */
+    private val lunesss: LunesssSource? = null,
     /** Indonesian source; ids starting with "sh:" are routed there. */
     private val shinigami: ShinigamiSource? = null,
     /** Indonesian source (large archive of older titles); ids starting with "km:". */
@@ -104,29 +106,40 @@ class MangaRepository(
         dedupeByTitle(mp.await() + kk.await())
     }
 
-    /** Popular Indonesian titles (Shinigami). */
-    suspend fun popularIndonesia(page: Int = 1, type: MangaType? = null): MangaPage =
-        shinigami?.browse("popularity", null, page, type?.slug) ?: MangaPage(emptyList(), 0, 0)
+    /** Popular Indonesian titles (Shinigami), backend first with legacy fallback. */
+    suspend fun popularIndonesia(page: Int = 1, type: MangaType? = null): MangaPage = apiOrLegacy(
+        api = lunesss?.let { { it.browse("shinigami", "popular", page, PAGE_SIZE, type?.slug) } },
+        legacy = { shinigami?.browse("popularity", null, page, type?.slug) ?: MangaPage(emptyList(), 0, 0) },
+    )
 
     /** Shinigami, Komiku and Webtoon search results for [query]; empty when a source is off or fails. */
     suspend fun searchIndonesia(query: String): List<Manga> = coroutineScope {
         suspend fun <T> quiet(block: suspend () -> List<T>): List<T> =
             runCatching { withTimeoutOrNull(ID_TIMEOUT_MS) { block() } }.getOrNull().orEmpty()
+        val webtoonHits = async { quiet { webtoon?.search(query).orEmpty() } }
+        val backend = runCatching { withTimeoutOrNull(ID_TIMEOUT_MS) { lunesss?.search(query) } }.getOrNull()
+        if (backend != null) return@coroutineScope backend.items + webtoonHits.await()
         val shinigamiHits = async { quiet { shinigami?.browse(null, query)?.items.orEmpty() } }
         val komikuHits = async { quiet { komiku?.search(query).orEmpty() } }
-        val webtoonHits = async { quiet { webtoon?.search(query).orEmpty() } }
         shinigamiHits.await() + komikuHits.await() + webtoonHits.await()
     }
 
-    /** Paged Indonesian search (Shinigami supports pages); Komiku/Webtoon included on page 1. */
+    /** Paged Indonesian search; backend returns both sources, legacy sources stay as fallback. */
     suspend fun searchIndonesiaPaged(query: String, page: Int = 1): MangaPage = coroutineScope {
         suspend fun <T> quiet(block: suspend () -> List<T>): List<T> =
             runCatching { withTimeoutOrNull(ID_TIMEOUT_MS) { block() } }.getOrNull().orEmpty()
+        val webtoonHits = async { if (page == 1) quiet { webtoon?.search(query).orEmpty() } else emptyList() }
+        val backend = runCatching { withTimeoutOrNull(ID_TIMEOUT_MS) { lunesss?.search(query, page = page) } }.getOrNull()
+        if (backend != null) {
+            val items = (backend.items + webtoonHits.await()).distinctBy { it.id }
+            val hasMore = backend.total > page * PAGE_SIZE
+            val total = if (hasMore) page * PAGE_SIZE + 1 else (page - 1) * PAGE_SIZE + items.size
+            return@coroutineScope MangaPage(items, total, (page - 1) * PAGE_SIZE)
+        }
         val shinigamiPage = async {
             runCatching { withTimeoutOrNull(ID_TIMEOUT_MS) { shinigami?.browse(null, query, page) } }.getOrNull()
         }
         val komikuHits = async { if (page == 1) quiet { komiku?.search(query).orEmpty() } else emptyList() }
-        val webtoonHits = async { if (page == 1) quiet { webtoon?.search(query).orEmpty() } else emptyList() }
         val sh = shinigamiPage.await()
         val items = (sh?.items.orEmpty() + komikuHits.await() + webtoonHits.await()).distinctBy { it.id }
         val shTotal = sh?.total ?: 0
@@ -155,13 +168,24 @@ class MangaRepository(
         return MangaPage(items, total, (page - 1) * PAGE_SIZE)
     }
 
-    /** Popular Komiku titles; [page] is 1-based, 10 per page. */
-    suspend fun popularKomiku(page: Int = 1, type: MangaType? = null, genre: String? = null): MangaPage =
-        komiku?.browse("meta_value_num", page, type?.slug, genre) ?: MangaPage(emptyList(), 0, 0)
+    /** Popular Komiku titles; [page] is 1-based, 30 per page from the backend. */
+    suspend fun popularKomiku(page: Int = 1, type: MangaType? = null, genre: String? = null): MangaPage = apiOrLegacy(
+        api = lunesss?.let { { it.browse("komiku", "popular", page, PAGE_SIZE, type?.slug, genre) } },
+        legacy = { komiku?.browse("meta_value_num", page, type?.slug, genre) ?: MangaPage(emptyList(), 0, 0) },
+    )
 
     /** Komiku listing by raw order: "modified" (latest chapters), "date" (newest catalog), "meta_value_num" (popular). */
-    suspend fun komikuBrowse(order: String, page: Int = 1): MangaPage =
-        komiku?.browse(order, page) ?: MangaPage(emptyList(), 0, 0)
+    suspend fun komikuBrowse(order: String, page: Int = 1): MangaPage {
+        val sort = when (order) {
+            "modified", "date" -> "latest"
+            "meta_value_num" -> "popular"
+            else -> order
+        }
+        return apiOrLegacy(
+            api = lunesss?.let { { it.browse("komiku", sort, page, PAGE_SIZE) } },
+            legacy = { komiku?.browse(order, page) ?: MangaPage(emptyList(), 0, 0) },
+        )
+    }
 
     fun language(): String = appLanguage()
 
@@ -181,19 +205,25 @@ class MangaRepository(
     suspend fun findAnywhere(names: List<String>): Manga? {
         suspend fun look(block: suspend () -> Manga?) = runCatching { withTimeoutOrNull(LOOKUP_TIMEOUT_MS) { block() } }.getOrNull()
         return look { findEnglish(names) }
-            ?: look { shinigami?.find(names) }
-            ?: look { komiku?.find(names) }
+            ?: look { findShinigami(names) }
+            ?: look { findKomiku(names) }
             ?: look { webtoon?.find(names) }
             ?: look { rawkuma?.find(names) }
     }
+
+    private suspend fun findShinigami(names: List<String>): Manga? =
+        runCatching { lunesss?.find(names, source = "shinigami") }.getOrNull() ?: shinigami?.find(names)
+
+    private suspend fun findKomiku(names: List<String>): Manga? =
+        runCatching { lunesss?.find(names, source = "komiku") }.getOrNull() ?: komiku?.find(names)
 
     /** [manga] plus the same title on the other sources; a lookup that fails or takes over timeout is left out. */
     suspend fun sources(manga: Manga): List<Manga> = sourceCache[manga.id] ?: coroutineScope {
         val names = listOf(manga.title) + manga.altTitles.filter { n -> n.count(Char::isLetterOrDigit) >= 5 }
         suspend fun look(block: suspend () -> Manga?) = runCatching { withTimeoutOrNull(LOOKUP_TIMEOUT_MS) { block() } }.getOrNull()
         val others = listOfNotNull(
-            if (isShinigamiId(manga.id)) null else async { look { shinigami?.find(names) } },
-            if (isKomikuId(manga.id)) null else async { look { komiku?.find(names) } },
+            if (isShinigamiId(manga.id)) null else async { look { findShinigami(names) } },
+            if (isKomikuId(manga.id)) null else async { look { findKomiku(names) } },
             if (isWebtoonId(manga.id)) null else async { look { webtoon?.find(names) } },
             if (isKakaMangaId(manga.id)) null else async { look { kakaManga?.find(names) } },
             if (isMangaParkId(manga.id)) null else async { look { mangaPark?.find(names) } },
@@ -243,8 +273,8 @@ class MangaRepository(
             if (mangaPark != null) add { mangaPark.find(names) }
             if (kakaManga != null) add { kakaManga.find(names) }
             if (webtoon != null) add { webtoon.find(names) }
-            if (shinigami != null) add { shinigami.find(names) }
-            if (komiku != null) add { komiku.find(names) }
+            if (lunesss != null || shinigami != null) add { findShinigami(names) }
+            if (lunesss != null || komiku != null) add { findKomiku(names) }
             if (includeRaw && rawkuma != null) add { rawkuma.find(names) }
         }
         if (lookups.isEmpty()) return@coroutineScope emptyList()
@@ -253,8 +283,8 @@ class MangaRepository(
     }
 
     suspend fun detail(id: String): Manga {
-        if (isShinigamiId(id)) return shinigami?.detail(id) ?: throw notFound()
-        if (isKomikuId(id)) return komiku?.detail(id) ?: throw notFound()
+        if (isShinigamiId(id)) return apiOrLegacy({ lunesss?.detail(id) }, { shinigami?.detail(id) ?: throw notFound() })
+        if (isKomikuId(id)) return apiOrLegacy({ lunesss?.detail(id) }, { komiku?.detail(id) ?: throw notFound() })
         if (isWebtoonId(id)) return webtoon?.detail(id) ?: throw notFound()
         if (isKakaMangaId(id)) return kakaManga?.detail(id) ?: throw notFound()
         if (isMangaParkId(id)) return mangaPark?.detail(id) ?: throw notFound()
@@ -263,8 +293,8 @@ class MangaRepository(
     }
 
     suspend fun chapters(id: String): List<MangaChapter> {
-        if (isShinigamiId(id)) return shinigami?.chapters(id).orEmpty()
-        if (isKomikuId(id)) return komiku?.chapters(id).orEmpty()
+        if (isShinigamiId(id)) return apiOrLegacy({ lunesss?.chapters(id) }, { shinigami?.chapters(id).orEmpty() })
+        if (isKomikuId(id)) return apiOrLegacy({ lunesss?.chapters(id) }, { komiku?.chapters(id).orEmpty() })
         if (isWebtoonId(id)) return webtoon?.chapters(id).orEmpty()
         if (isKakaMangaId(id)) return kakaManga?.chapters(id).orEmpty()
         if (isMangaParkId(id)) return mangaPark?.chapters(id).orEmpty()
@@ -272,12 +302,12 @@ class MangaRepository(
         return emptyList()
     }
 
-    /** Release feed (best-effort): Komiku's latest-chapter listing; empty when unavailable. */
+    /** Release feed (best-effort): backend releases first, legacy Komiku listing as fallback. */
     suspend fun latestOngoingChapters(limit: Int = 100): List<MangaRelease> {
         val cached = releaseCache?.takeIf { now() - it.first < RELEASES_TTL_MS }
         if (cached != null) return cached.second
         val releases = try {
-            komiku?.releases(limit).orEmpty()
+            apiOrLegacy({ lunesss?.releases(limit) }, { komiku?.releases(limit).orEmpty() })
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -288,13 +318,25 @@ class MangaRepository(
     }
 
     suspend fun pages(chapterId: String, dataSaver: Boolean = false, forceRefresh: Boolean = false): List<String> {
-        if (isShinigamiId(chapterId)) return shinigami?.pages(chapterId).orEmpty()
-        if (isKomikuId(chapterId)) return komiku?.pages(chapterId).orEmpty()
+        if (isShinigamiId(chapterId)) return apiOrLegacy({ lunesss?.pages(chapterId) }, { shinigami?.pages(chapterId).orEmpty() })
+        if (isKomikuId(chapterId)) return apiOrLegacy({ lunesss?.pages(chapterId) }, { komiku?.pages(chapterId).orEmpty() })
         if (isWebtoonId(chapterId)) return webtoon?.pages(chapterId).orEmpty()
         if (isKakaMangaId(chapterId)) return kakaManga?.pages(chapterId).orEmpty()
         if (isMangaParkId(chapterId)) return mangaPark?.pages(chapterId).orEmpty()
         if (isRawkumaId(chapterId)) return rawkuma?.pages(chapterId).orEmpty()
         return emptyList()
+    }
+
+    /** Backend first; on failure/timeout the legacy source keeps the app working. */
+    private suspend fun <T> apiOrLegacy(api: (suspend () -> T?)?, legacy: suspend () -> T): T {
+        if (api == null || lunesss == null) return legacy()
+        return try {
+            api.invoke() ?: legacy()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            legacy()
+        }
     }
 
     /** Aggregated genre list from all anime/manga sources used by Kahoon (deduped, cleaned). */

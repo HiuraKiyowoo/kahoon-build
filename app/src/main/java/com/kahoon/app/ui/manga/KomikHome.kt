@@ -1,8 +1,5 @@
 package com.kahoon.app.ui.manga
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,53 +10,51 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import coil3.compose.AsyncImage
 import com.kahoon.app.R
 import com.kahoon.app.data.Anime
+import com.kahoon.app.data.UpdateRepository
 import com.kahoon.app.data.local.MangaFavoriteEntity
 import com.kahoon.app.data.local.MangaHistoryEntity
 import com.kahoon.app.data.manga.Manga
-import com.kahoon.app.data.manga.MangaOrder
 import com.kahoon.app.data.manga.MangaRelease
 import com.kahoon.app.data.manga.MangaRepository
 import com.kahoon.app.data.manga.MangaLibrary
+import com.kahoon.app.data.manga.MangaStatus
 import com.kahoon.app.ui.components.LocalNavBarPadding
 import com.kahoon.app.ui.components.PosterRow
 import com.kahoon.app.ui.components.SectionHeader
 import com.kahoon.app.ui.home.HeroPager
 import com.kahoon.app.ui.home.HomeQuickTile
 import com.kahoon.app.ui.home.HomeTopBar
+import com.kahoon.app.ui.home.HomeUpdates
+import com.kahoon.app.ui.home.HomeViewModel
 import com.kahoon.app.ui.home.PopularChart
+import com.kahoon.app.ui.home.RestoreBanner
 import com.kahoon.app.ui.home.StudioSpotlight
 import com.kahoon.app.ui.home.TicketRow
+import com.kahoon.app.ui.home.UpdateBanner
+import com.kahoon.app.ui.home.UpdateSheet
+import com.kahoon.app.ui.home.UpdatesSummary
 import com.kahoon.app.ui.home.heroBleedHeightDp
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -71,13 +66,13 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Calendar
 
 /** Feed state for the Komik category of Beranda. */
 data class KomikHomeState(
     val hero: List<Manga> = emptyList(),
     val trending: List<Manga> = emptyList(),
     val latest: List<Manga> = emptyList(),
-    val fresh: List<Manga> = emptyList(),
     val archive: List<Manga> = emptyList(),
     val continueReading: List<MangaHistoryEntity> = emptyList(),
     val favorites: List<MangaFavoriteEntity> = emptyList(),
@@ -95,6 +90,31 @@ data class KomikHomeState(
 
     val updateCount: Int get() = koleksiUpdates.size
 
+    /** New chapter count for the "since last open" summary card. */
+    val releaseUpdateCount: Int by lazy { releases.count { it.mangaId in favoriteIds } }
+
+    val catalog: List<Manga> by lazy {
+        (hero + trending + latest + archive).filter { it.coverUrl != null }.distinctBy { it.id }
+    }
+
+    val catalogById: Map<String, Manga> by lazy { catalog.associateBy { it.id } }
+
+    /** Titles with a chapter released today, matched against the loaded shelf covers. */
+    val todayItems: List<Pair<Manga, MangaRelease>> by lazy {
+        val start = startOfTodayMillis()
+        releases.asSequence()
+            .filter { it.publishAt >= start }
+            .mapNotNull { release -> catalogById[release.mangaId]?.let { it to release } }
+            .distinctBy { it.first.id }
+            .take(12)
+            .toList()
+    }
+
+    /** Ongoing titles from the loaded shelves; the comic analogue of "Sedang Tayang". */
+    val seasonItems: List<Manga> by lazy {
+        (archive + trending + latest).filter { it.status == MangaStatus.ONGOING }.distinctBy { it.id }.take(12)
+    }
+
     val rekomendasi: List<Manga> by lazy {
         val seen = favoriteIds + continueReading.map { it.mangaId }
         (trending + archive).filter { it.id !in seen }.distinctBy { it.id }.take(12)
@@ -104,7 +124,7 @@ data class KomikHomeState(
 
     /** Studio-spotlight analog: the tag with the most titles across the loaded shelves. */
     val pilihanGenre: Pair<String, List<Manga>>? by lazy {
-        val all = (archive + trending + latest + fresh).distinctBy { it.id }
+        val all = catalog
         all.flatMap { m -> m.tags.map { it to m } }
             .groupBy({ it.first }, { it.second })
             .maxByOrNull { it.value.size }
@@ -115,23 +135,31 @@ data class KomikHomeState(
     val continueById: Map<String, MangaHistoryEntity> by lazy { continueReading.associateBy { it.mangaId } }
     val favoriteById: Map<String, MangaFavoriteEntity> by lazy { favorites.associateBy { it.mangaId } }
     val koleksiById: Map<String, MangaRelease> by lazy { koleksiUpdates.associateBy { it.mangaId } }
+    val todayById: Map<String, MangaRelease> by lazy { todayItems.associate { it.first.id to it.second } }
     val genreItemsById: Map<String, Manga> by lazy {
         pilihanGenre?.second?.associateBy { it.id } ?: emptyMap()
     }
 
     /** Hitung semua turunan sekarang; dipanggil di [Dispatchers.Default] oleh ViewModel. */
     fun warmUp(): KomikHomeState = also {
-        favoriteIds; koleksiUpdates; updateCount; rekomendasi; terpopuler; pilihanGenre
-        continueById; favoriteById; koleksiById; genreItemsById
+        favoriteIds; koleksiUpdates; updateCount; releaseUpdateCount; catalog; catalogById
+        todayItems; seasonItems; rekomendasi; terpopuler; pilihanGenre
+        continueById; favoriteById; koleksiById; todayById; genreItemsById
     }
 }
+
+private fun startOfTodayMillis(): Long = Calendar.getInstance().apply {
+    set(Calendar.HOUR_OF_DAY, 0)
+    set(Calendar.MINUTE, 0)
+    set(Calendar.SECOND, 0)
+    set(Calendar.MILLISECOND, 0)
+}.timeInMillis
 
 class KomikHomeViewModel(private val repo: MangaRepository, private val library: MangaLibrary) : ViewModel() {
     private data class Shelf(
         val hero: List<Manga> = emptyList(),
         val trending: List<Manga> = emptyList(),
         val latest: List<Manga> = emptyList(),
-        val fresh: List<Manga> = emptyList(),
         val archive: List<Manga> = emptyList(),
         val releases: List<MangaRelease> = emptyList(),
         val loading: Boolean = true,
@@ -147,7 +175,6 @@ class KomikHomeViewModel(private val repo: MangaRepository, private val library:
             hero = s.hero,
             trending = s.trending,
             latest = s.latest,
-            fresh = s.fresh,
             archive = s.archive,
             continueReading = cont,
             favorites = favs,
@@ -172,7 +199,7 @@ class KomikHomeViewModel(private val repo: MangaRepository, private val library:
             var failure: String? = null
             coroutineScope {
                 launch {
-                    runCatching { repo.browse(MangaOrder.POPULAR).items }
+                    runCatching { repo.popularIndonesia().items }
                         .onSuccess { list ->
                             shelf.update {
                                 it.copy(
@@ -186,10 +213,6 @@ class KomikHomeViewModel(private val repo: MangaRepository, private val library:
                 launch {
                     runCatching { repo.komikuBrowse("modified").items }
                         .onSuccess { list -> shelf.update { it.copy(latest = list) } }
-                }
-                launch {
-                    runCatching { repo.komikuBrowse("date").items }
-                        .onSuccess { list -> shelf.update { it.copy(fresh = list) } }
                 }
                 launch {
                     runCatching { repo.popularKomiku(1).items }
@@ -209,7 +232,8 @@ class KomikHomeViewModel(private val repo: MangaRepository, private val library:
     }
 }
 
-/** Beranda category "Komik": same shell as the anime/novel home, comic feed. */
+/** Beranda category "Komik": same shell and section count as the anime/novel home, comic feed. */
+@Suppress("FunctionNaming")
 @Composable
 fun KomikHomeScreen(
     state: KomikHomeState,
@@ -222,6 +246,14 @@ fun KomikHomeScreen(
     listState: LazyListState,
     categoryLabel: String? = null,
     onCategoryClick: () -> Unit = {},
+    update: UpdateRepository.UpdateInfo? = null,
+    install: HomeViewModel.Install = HomeViewModel.Install.Idle,
+    onInstallUpdate: () -> Unit = {},
+    onDismissUpdate: () -> Unit = {},
+    showRestore: Boolean = false,
+    onRestore: () -> Unit = {},
+    onDismissRestore: () -> Unit = {},
+    mangaUpdates: Int = state.releaseUpdateCount,
 ) {
     val density = LocalDensity.current
     val solidThresholdPx = with(density) {
@@ -231,6 +263,7 @@ fun KomikHomeScreen(
         derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > solidThresholdPx }
     }
     val favoriteIds = remember(state.favorites) { state.favoriteIds }
+    var showUpdateSheet by remember { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize()) {
         PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
@@ -260,7 +293,17 @@ fun KomikHomeScreen(
                     KomikQuickRow(state, onMangaClick, onRead)
                 }
 
-                komikHomeItems(state, onMangaClick, onRead)
+                if (update != null) {
+                    item(key = "updateBanner") {
+                        UpdateBanner(update, onClick = { showUpdateSheet = true }, onDismiss = onDismissUpdate)
+                    }
+                }
+
+                if (showRestore) {
+                    item(key = "restoreBanner") { RestoreBanner(onRestore, onDismissRestore) }
+                }
+
+                komikHomeItems(state, onMangaClick, onRead, mangaUpdates)
             }
         }
 
@@ -273,6 +316,10 @@ fun KomikHomeScreen(
             categoryLabel = categoryLabel,
             onCategoryClick = onCategoryClick,
         )
+    }
+
+    if (showUpdateSheet && update != null) {
+        UpdateSheet(update, install, onInstall = onInstallUpdate, onDismiss = { showUpdateSheet = false })
     }
 }
 
@@ -320,7 +367,18 @@ fun LazyListScope.komikHomeItems(
     state: KomikHomeState,
     onMangaClick: (String) -> Unit,
     onRead: (mangaId: String, chapterId: String) -> Unit,
+    mangaUpdates: Int = state.releaseUpdateCount,
 ) {
+    if (mangaUpdates > 0) {
+        item(key = "updatesSummary") { UpdatesSummary(HomeUpdates(manga = mangaUpdates)) }
+    }
+    if (state.error != null && state.catalog.isEmpty()) {
+        item(key = "kError") {
+            Column(Modifier.padding(horizontal = 20.dp, vertical = 32.dp)) {
+                Text(state.error, color = Color.Red)
+            }
+        }
+    }
     if (state.continueReading.isNotEmpty()) {
         val byId = state.continueById
         item(key = "kContinue") {
@@ -354,9 +412,28 @@ fun LazyListScope.komikHomeItems(
             }
         }
     }
-    item(key = "kTrending") {
-        KomikSection("Sedang Hangat", "Pilihan yang lagi ramai dibaca") {
-            TicketRow(state.trending.map { it.toPoster() }) { onMangaClick(it.id) }
+    if (state.trending.isNotEmpty()) {
+        item(key = "kTrending") {
+            KomikSection("Sedang Hangat", "Pilihan yang lagi ramai dibaca") {
+                TicketRow(state.trending.map { it.toPoster() }) { onMangaClick(it.id) }
+            }
+        }
+    }
+    mangaRow("kLatest", "Chapter Terbaru", "Baru diunggah di Komiku", state.latest, "komik-latest", onMangaClick, badge = { "Baru" }, metaInCard = true, loading = state.loading)
+    if (state.loading || state.todayItems.isNotEmpty()) {
+        val todayById = state.todayById
+        item(key = "kToday") {
+            KomikSection("Rilis Hari Ini", "Chapter baru hari ini") {
+                PosterRow(
+                    items = state.todayItems.map { it.first.toPoster() },
+                    loading = state.loading,
+                    onClick = { a -> onMangaClick(a.id) },
+                    origin = "komik-today",
+                    badge = { "Baru" },
+                    metaInCard = true,
+                    caption = { a -> todayById[a.id]?.chapter },
+                )
+            }
         }
     }
     state.pilihanGenre?.let { (tag, items) ->
@@ -372,14 +449,31 @@ fun LazyListScope.komikHomeItems(
             }
         }
     }
-    mangaRow("kLatest", "Chapter Terbaru", "Baru diunggah di Komiku", state.latest, "komik-latest", onMangaClick, badge = { "Baru" }, metaInCard = true)
-    mangaRow("kFresh", "Baru Masuk Katalog", "Judul baru di katalog Komiku", state.fresh, "komik-fresh", onMangaClick)
-    mangaRow("kArchive", "Arsip Populer", "Arsip lengkap Komiku", state.archive, "komik-archive", onMangaClick)
     mangaRow("kRecommendation", "Rekomendasi", "Berdasarkan koleksi dan bacaanmu", state.rekomendasi, "komik-foryou", onMangaClick, metaInCard = true)
-    if (state.terpopuler.isNotEmpty()) {
-        item(key = "kPopular") {
-            KomikSection("Terpopuler", "Sepanjang masa di katalog") {
-                PopularChart(state.terpopuler.map { it.toPoster() }, onClick = { onMangaClick(it.id) }, origin = "komik-popular")
+    if (state.loading || state.seasonItems.isNotEmpty()) {
+        val seasonItems = state.seasonItems
+        item(key = "kSeason") {
+            KomikSection("Sedang Berjalan", "Komik ongoing pilihan") {
+                val statusLabel = mangaStatusLabel()
+                val statusById = seasonItems.associateBy { it.id }
+                PosterRow(
+                    items = seasonItems.map { it.toPoster() },
+                    loading = state.loading,
+                    onClick = { a -> onMangaClick(a.id) },
+                    origin = "komik-airing",
+                    metaInCard = true,
+                    caption = { a -> statusById[a.id]?.let { statusLabel(it.status) } },
+                )
+            }
+        }
+    }
+    item(key = "kPopular") {
+        KomikSection("Terpopuler", "Sepanjang masa di katalog") {
+            val top = state.terpopuler.map { it.toPoster() }
+            if (top.isEmpty()) {
+                PosterRow(top, state.loading, { a -> onMangaClick(a.id) }, origin = "komik-popular")
+            } else {
+                PopularChart(top, onClick = { onMangaClick(it.id) }, origin = "komik-popular")
             }
         }
     }
@@ -394,14 +488,15 @@ private fun LazyListScope.mangaRow(
     onClick: (String) -> Unit,
     badge: ((Manga) -> String?)? = null,
     metaInCard: Boolean = false,
+    loading: Boolean = false,
 ) {
-    if (items.isEmpty()) return
+    if (!loading && items.isEmpty()) return
     val byId = items.associateBy { it.id }
     item(key = key) {
         KomikSection(title, subtitle) {
             PosterRow(
                 items = items.map { it.toPoster() },
-                loading = false,
+                loading = loading,
                 onClick = { a -> onClick(a.id) },
                 origin = origin,
                 badge = badge?.let { b -> { a: Anime -> byId[a.id]?.let(b) } } ?: { null },

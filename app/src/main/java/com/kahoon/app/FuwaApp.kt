@@ -1,6 +1,8 @@
 package com.kahoon.app
 
 import com.kahoon.app.data.manga.KomikuSource
+import com.kahoon.app.data.manga.LunesssApi
+import com.kahoon.app.data.manga.LunesssSource
 import com.kahoon.app.data.manga.KakaMangaSource
 import com.kahoon.app.data.manga.MangaParkSource
 import com.kahoon.app.data.manga.RawkumaSource
@@ -187,6 +189,7 @@ class AppContainer(private val app: Application) {
     val mangaRepository by lazy {
         MangaRepository(
             appLanguage = { app.resources.configuration.locales[0].language },
+            lunesss = LunesssSource(LunesssApi.create(mangaHttpClient)),
             shinigami = ShinigamiSource(ShinigamiApi.create(mangaHttpClient)),
             komiku = KomikuSource(mangaHttpClient),
             webtoon = WebtoonSource(mangaHttpClient),

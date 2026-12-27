@@ -324,6 +324,14 @@ fun HomeRoute(
                 listState = komikList,
                 categoryLabel = "Komik",
                 onCategoryClick = cycleCategory,
+                update = update,
+                install = install,
+                onInstallUpdate = vm::installUpdate,
+                onDismissUpdate = vm::dismissUpdate,
+                showRestore = showRestore,
+                onRestore = restore,
+                onDismissRestore = { vm.dismissRestorePrompt() },
+                mangaUpdates = state.updates.manga,
             )
         } else if (k == "sumber" && paket != null) {
             SourceHomeScreen(
@@ -653,8 +661,9 @@ private fun HomeScreen(
 
 /** Tonal update banner: a primaryContainer card, whole card taps through to the release notes. */
 @OptIn(ExperimentalMaterial3Api::class)
+@Suppress("FunctionNaming")
 @Composable
-private fun UpdateBanner(info: UpdateRepository.UpdateInfo, onClick: () -> Unit, onDismiss: () -> Unit) {
+internal fun UpdateBanner(info: UpdateRepository.UpdateInfo, onClick: () -> Unit, onDismiss: () -> Unit) {
     Surface(
         onClick = onClick,
         color = MaterialTheme.colorScheme.primaryContainer,
@@ -682,8 +691,9 @@ private fun UpdateBanner(info: UpdateRepository.UpdateInfo, onClick: () -> Unit,
 }
 
 /** Tonal "since last visit" summary card in the secondary container role. */
+@Suppress("FunctionNaming")
 @Composable
-private fun UpdatesSummary(updates: HomeUpdates) {
+internal fun UpdatesSummary(updates: HomeUpdates) {
     Surface(
         color = MaterialTheme.colorScheme.secondaryContainer,
         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -769,8 +779,9 @@ private fun MangaContinueCard(entry: MangaHistoryEntity, onClick: () -> Unit, on
 }
 
 /** Tonal restore banner: tertiaryContainer card with a fully rounded filled-tonal action. */
+@Suppress("FunctionNaming")
 @Composable
-private fun RestoreBanner(onRestore: () -> Unit, onDismiss: () -> Unit) {
+internal fun RestoreBanner(onRestore: () -> Unit, onDismiss: () -> Unit) {
     Surface(
         color = MaterialTheme.colorScheme.tertiaryContainer,
         contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
@@ -799,8 +810,9 @@ private fun RestoreBanner(onRestore: () -> Unit, onDismiss: () -> Unit) {
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
+@Suppress("FunctionNaming")
 @Composable
-private fun UpdateSheet(info: UpdateRepository.UpdateInfo, install: HomeViewModel.Install, onInstall: () -> Unit, onDismiss: () -> Unit) {
+internal fun UpdateSheet(info: UpdateRepository.UpdateInfo, install: HomeViewModel.Install, onInstall: () -> Unit, onDismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
