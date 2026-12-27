@@ -21,6 +21,10 @@ on:
         description: "Paksa versionName (mis. 2.11.3.1.7). Kosongkan untuk otomatis v<tag>.<run>"
         type: string
         default: ""
+      kode:
+        description: "Paksa versionCode (1-2147483647). Kosongkan untuk otomatis dari versionName"
+        type: string
+        default: ""
 
 permissions:
   contents: write
@@ -99,6 +103,10 @@ jobs:
             CODE=$(( CODE * 100 + a ))
           done
           [ "$CODE" -le 2147483647 ] || CODE=2147483647
+          KODE="${{ github.event.inputs.kode }}"
+          if [[ "$KODE" =~ ^[0-9]+$ ]] && [ "$KODE" -ge 1 ] && [ "$KODE" -le 2147483647 ]; then
+            CODE="$KODE"
+          fi
           echo "versi: $VNAME (code $CODE) dari tag $TAG + build $RUN"
           {
             echo "VERSION_NAME=$VNAME"
