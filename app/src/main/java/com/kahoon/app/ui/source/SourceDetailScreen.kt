@@ -510,6 +510,7 @@ fun SourceDetailScreen(
 }
 
 /** Kepala detail: sama seperti layar Anime (backdrop + poster menumpuk + judul + meta). */
+@Suppress("FunctionNaming")
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DetailHeader(
@@ -802,6 +803,7 @@ private fun SourceSynopsis(text: String) {
 }
 
 /** Judul daftar episode + pencarian, mengikuti EpisodeHeader layar Anime. */
+@Suppress("FunctionNaming")
 @Composable
 private fun SourceEpisodeHeader(
     label: String,

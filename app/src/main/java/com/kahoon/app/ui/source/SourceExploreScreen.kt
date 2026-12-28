@@ -36,6 +36,7 @@ import kotlinx.coroutines.withContext
  * Jelajah untuk kategori sumber (Hentai): family Hentai/Komik Hentai/JAV, urutan, status,
  * genre sheet, dan grid 3 kolom yang memuat halaman berikutnya saat mendekati bawah.
  */
+@Suppress("FunctionNaming")
 @Composable
 internal fun SourceExploreScreen(
     engine: SourceGateway,

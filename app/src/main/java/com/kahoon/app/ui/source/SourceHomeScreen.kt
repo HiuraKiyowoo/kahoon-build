@@ -98,10 +98,10 @@ import androidx.compose.material3.TextButton as M3TextButton
  * [NetImage], header 280dp + poster 116dp, baris episode 124x70) supaya kategori lain mengikuti
  * standar visual yang sama; yang berbeda hanya nama section dan isi datanya.
  */
+@Suppress("FunctionNaming")
 @Composable
 fun SourceHomeScreen(
     pack: SourcePack,
-    switch: SourceSwitchState,
     listState: androidx.compose.foundation.lazy.LazyListState = rememberLazyListState(),
     onSearch: () -> Unit = {},
     onSettings: () -> Unit = {},

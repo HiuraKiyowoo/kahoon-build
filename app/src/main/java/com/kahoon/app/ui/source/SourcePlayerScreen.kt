@@ -755,6 +755,7 @@ private fun ExoPlayerBox(
     }
 }
 
+@Suppress("FunctionNaming")
 @Composable
 private fun TransportButton(
     icon: ImageVector,

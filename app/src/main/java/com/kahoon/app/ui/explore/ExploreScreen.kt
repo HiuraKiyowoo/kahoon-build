@@ -186,6 +186,7 @@ fun ExploreRoute(
     )
 }
 
+@Suppress("FunctionNaming")
 @Composable
 private fun ExploreScreen(
     state: ExploreUiState,
@@ -428,9 +429,6 @@ private fun ExploreScreen(
                     else -> AnimeResultsGrid(
                         state, vm, onAnimeClick,
                         topPad = headerDp,
-                        onRandom = state.results.takeIf { it.isNotEmpty() }?.let { r ->
-                            { pickRandom(r)?.let { onAnimeClick(it, "explore") } }
-                        },
                     )
                 }
             }
@@ -607,6 +605,7 @@ private fun ExploreScreen(
 }
 
 /** Pill chip kategori ala pemilih resolusi di detail: satu track, opsi aktif jadi kapsul primary. */
+@Suppress("FunctionNaming")
 @Composable
 private fun CategoryPill(
     options: List<String>,
@@ -719,6 +718,7 @@ private fun FilterBar(filters: ExploreFilters, matureContent: Boolean, vm: Explo
     }
 }
 
+@Suppress("FunctionNaming")
 @Composable
 private fun NovelFilterBar(
     filters: NovelFilters,
@@ -842,6 +842,7 @@ private fun ResultsHeader(filters: ExploreFilters, vm: ExploreViewModel, onRando
     }
 }
 
+@Suppress("FunctionNaming")
 @Composable
 private fun NovelResultsHeader(filters: NovelFilters, count: Int, vm: ExploreViewModel) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -931,6 +932,7 @@ private fun NovelResultsHeader(filters: NovelFilters, count: Int, vm: ExploreVie
     }
 }
 
+@Suppress("FunctionNaming")
 @Composable
 private fun KomikResultsHeader(results: List<Manga>, onMangaClick: (String) -> Unit) {
     Row(
@@ -969,13 +971,13 @@ private fun MenuLabel(text: String) {
     )
 }
 
+@Suppress("FunctionNaming")
 @Composable
 private fun AnimeResultsGrid(
     state: ExploreUiState,
     vm: ExploreViewModel,
     onAnimeClick: OpenAnime,
     topPad: Dp,
-    onRandom: (() -> Unit)? = null,
 ) {
     val stagger = rememberStaggerState()
     val gridState = rememberLazyGridState()
@@ -1053,6 +1055,7 @@ private fun AnimeResultsGrid(
     }
 }
 
+@Suppress("FunctionNaming")
 @Composable
 private fun NovelResultsGrid(
     state: ExploreUiState,

@@ -332,7 +332,6 @@ fun HomeRoute(
         } else if (k == "sumber" && paket != null) {
             SourceHomeScreen(
                 pack = paket,
-                switch = switch,
                 listState = sourceList,
                 onSearch = onSearch,
                 onSettings = onSettings,
@@ -364,7 +363,6 @@ fun HomeRoute(
             onExplore = onExplore,
             categoryLabel = "Anime",
             onCategoryClick = cycleCategory,
-            switch = switch,
             listState = animeList,
         )
         }
@@ -390,6 +388,7 @@ fun HomeRoute(
     }
 }
 
+@Suppress("FunctionNaming")
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun HomeScreen(
@@ -415,7 +414,6 @@ private fun HomeScreen(
     onExplore: (String?) -> Unit,
     categoryLabel: String? = null,
     onCategoryClick: () -> Unit = {},
-    switch: SourceSwitchState,
     listState: androidx.compose.foundation.lazy.LazyListState,
 ) {
     // listState dioper dari HomeRoute supaya posisi scroll tiap kategori terpisah dan bertahan.
