@@ -200,7 +200,7 @@ class AppContainer(private val app: Application) {
         )
     }
 
-    /** Novel: katalog dari repo kahoon-ln-api, detail/chapter dari asal (archtranslation). */
+    /** Novel: katalog/volume/cover dari API Kahoon, detail/chapter dari asal (archtranslation). */
     val novelRepository by lazy {
         NovelRepository(
             apiHttpClient,

@@ -149,11 +149,7 @@ import com.kahoon.app.ui.source.SourceSwitchSlot
 import com.kahoon.app.ui.source.SourceHomeScreen
 import com.kahoon.app.data.source.SourceRegistry
 import com.kahoon.app.data.source.SourcePack
-import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.collect
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
@@ -425,22 +421,6 @@ private fun HomeScreen(
     // listState dioper dari HomeRoute supaya posisi scroll tiap kategori terpisah dan bertahan.
     val feed = state.feed
 
-    // Pemilih sumber: sembunyikan saat menurun, munculkan saat menaik, dan selalu muncul di paling atas.
-    val switchScroll = remember {
-        object : NestedScrollConnection {
-            override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: NestedScrollSource): androidx.compose.ui.geometry.Offset {
-                if (source == NestedScrollSource.UserInput) {
-                    if (available.y < -6f) switch.visible = false
-                    else if (available.y > 6f) switch.visible = true
-                }
-                return androidx.compose.ui.geometry.Offset.Zero
-            }
-        }
-    }
-    LaunchedEffect(listState) {
-        snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
-            .collect { (i, o) -> if (i == 0 && o <= 4) switch.visible = true }
-    }
     var showUpdateSheet by remember { mutableStateOf(false) }
 
     // The bar turns tonal once the hero card has mostly slid underneath it.
@@ -456,7 +436,7 @@ private fun HomeScreen(
     val animeContinue = state.continueItems.filterIsInstance<HomeContinue.Anime>()
 
     PullToRefreshBox(isRefreshing = feed.refreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
-        LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 24.dp + LocalNavBarPadding.current), modifier = Modifier.fillMaxSize().nestedScroll(switchScroll)) {
+        LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 24.dp + LocalNavBarPadding.current), modifier = Modifier.fillMaxSize()) {
             item(key = "hero") {
                 val heroLoading = feed.loading && state.hero.isEmpty()
                 Crossfade(heroLoading, animationSpec = tween(Motion.Medium), label = "hero") { loading ->

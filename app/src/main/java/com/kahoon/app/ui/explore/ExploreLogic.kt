@@ -25,6 +25,7 @@ fun ExploreFilters.toJson(): String = JSONObject()
     .put("status", status.name)
     .put("type", type.name)
     .put("sort", sort.name)
+    .put("category", category.name)
     .toString()
 
 /** Tolerant restore: unknown or missing values fall back to the defaults instead of failing the apply. */
@@ -39,5 +40,7 @@ fun exploreFiltersFromJson(json: String, query: String): ExploreFilters = runCat
         status = runCatching { StatusFilter.valueOf(obj.optString("status")) }.getOrDefault(StatusFilter.ALL),
         type = runCatching { TypeFilter.valueOf(obj.optString("type")) }.getOrDefault(TypeFilter.ALL),
         sort = runCatching { SortOrder.valueOf(obj.optString("sort")) }.getOrDefault(SortOrder.POPULAR),
+        category = runCatching { ExploreCategory.valueOf(obj.optString("category")) }
+            .getOrDefault(ExploreCategory.ALL),
     )
 }.getOrDefault(ExploreFilters(query = query))

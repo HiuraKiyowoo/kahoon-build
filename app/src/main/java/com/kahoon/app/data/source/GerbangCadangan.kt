@@ -34,4 +34,36 @@ class GerbangCadangan(
     override fun search(query: String): List<SourceItem> =
         runCatching { utama.search(query) }
             .getOrElse { runCatching { cadangan.search(query) }.getOrDefault(emptyList()) }
+
+    override fun playback(item: String): SourcePlayback? =
+        runCatching { utama.playback(item) }.getOrNull()
+            ?: runCatching { cadangan.playback(item) }.getOrNull()
+
+    override fun notifications(): List<SourceNotice> =
+        runCatching { utama.notifications() }
+            .getOrElse { runCatching { cadangan.notifications() }.getOrDefault(emptyList()) }
+
+    override fun genres(): List<SourceGenre> =
+        runCatching { utama.genres() }
+            .getOrElse { runCatching { cadangan.genres() }.getOrDefault(emptyList()) }
+
+    override fun catalogList(jenis: String, list: String, page: Int): List<SourceItem> =
+        runCatching { utama.catalogList(jenis, list, page) }
+            .getOrElse { runCatching { cadangan.catalogList(jenis, list, page) }.getOrDefault(emptyList()) }
+
+    override fun catalog(genreSlug: String, page: Int): List<SourceItem> =
+        runCatching { utama.catalog(genreSlug, page) }
+            .getOrElse { runCatching { cadangan.catalog(genreSlug, page) }.getOrDefault(emptyList()) }
+
+    override fun catalogFiltered(
+        jenis: String,
+        list: String,
+        status: String,
+        genreSlug: String,
+        page: Int,
+    ): List<SourceItem> =
+        runCatching { utama.catalogFiltered(jenis, list, status, genreSlug, page) }
+            .getOrElse {
+                runCatching { cadangan.catalogFiltered(jenis, list, status, genreSlug, page) }.getOrDefault(emptyList())
+            }
 }

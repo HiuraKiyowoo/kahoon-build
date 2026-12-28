@@ -91,11 +91,23 @@ data class SourceHome(
 data class SourceChip(val label: String, val value: String)
 
 /** Detail satu judul; satu bentuk untuk semua kategori. */
+data class SourceQuality(
+    val label: String,
+    val height: Int = 0,
+    val url: String,
+)
+
 data class SourceServer(
     val id: String,
     val name: String,
     val kind: String,
     val url: String,
+    /** Header khusus server ini dari /playback (mis. Referer CDN). */
+    val headers: Map<String, String> = emptyMap(),
+    val qualities: List<SourceQuality> = emptyList(),
+    val mime: String = "",
+    /** Nama server asli saat entri ini adalah satu varian kualitas. */
+    val sourceName: String = "",
 )
 
 /** Balasan /playback: semua server + subtitel + episode tetangga + posisi lanjut. */
@@ -142,6 +154,9 @@ data class SourceDetail(
     val code: String = "",
     val released: String = "",
     val durationMin: Int = 0,
+    val alternativeTitle: String = "",
+    val season: String = "",
+    val totalEpisodes: Int = 0,
 )
 
 data class SourceEpisode(
@@ -152,4 +167,7 @@ data class SourceEpisode(
     val label: String,
     val number: Float = 0f,
     val direct: Boolean = false,
+    val thumbnail: String = "",
+    val title: String = "",
+    val releaseDate: String = "",
 )

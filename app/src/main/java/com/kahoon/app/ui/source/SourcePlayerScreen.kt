@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -32,11 +33,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.BrightnessMedium
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.FastRewind
 import androidx.compose.material.icons.rounded.Fullscreen
@@ -52,9 +56,12 @@ import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -80,6 +87,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -89,11 +97,13 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 import com.kahoon.app.R
+import com.kahoon.app.ui.components.IconWithTooltip
 import com.kahoon.app.ui.components.KahoonGlassSheet
 import com.kahoon.app.ui.components.TagChip
 import com.kahoon.app.ui.components.liquidGlass
@@ -191,13 +201,19 @@ private fun ExoPlayerBox(
     var gestureLevel by remember { mutableStateOf<Pair<ImageVector, Float>?>(null) }
     var sentuh by remember { mutableIntStateOf(0) }
 
+    // Header dibaca ulang tiap sumber dibuat, jadi ganti server/kualitas ikut membawa header CDN-nya.
+    val headerHolder = remember(play.url, play.episodeId) { arrayOf<Map<String, String>>(play.headers) }
     val player =
         remember(play.url, play.episodeId) {
             val ds =
-                DefaultHttpDataSource
-                    .Factory()
-                    .setDefaultRequestProperties(play.headers)
-                    .setAllowCrossProtocolRedirects(true)
+                object : DataSource.Factory {
+                    override fun createDataSource(): DataSource =
+                        DefaultHttpDataSource
+                            .Factory()
+                            .setDefaultRequestProperties(headerHolder[0])
+                            .setAllowCrossProtocolRedirects(true)
+                            .createDataSource()
+                }
             ExoPlayer
                 .Builder(ctx)
                 .setMediaSourceFactory(DefaultMediaSourceFactory(ds))
@@ -207,9 +223,15 @@ private fun ExoPlayerBox(
     var resumeDipakai by remember(play.url, play.episodeId) { mutableStateOf(false) }
     LaunchedEffect(play.url, play.episodeId, varianAktif?.url) {
         val url = varianAktif?.url ?: play.url!!
+        headerHolder[0] = play.headers + (varianAktif?.headers.orEmpty())
         val lanjut = if (resumeDipakai) player.currentPosition else play.lanjutMs
         resumeDipakai = true
-        player.setMediaItem(MediaItem.fromUri(url))
+        val media =
+            MediaItem.Builder()
+                .setUri(url)
+                .apply { varianAktif?.mime?.takeIf { it.isNotBlank() }?.let { setMimeType(it) } }
+                .build()
+        player.setMediaItem(media)
         player.prepare()
         // Lanjutkan dari posisi terakhir kalau ada (resume_ms dari /playback).
         if (lanjut > 0) player.seekTo(lanjut)
@@ -454,7 +476,8 @@ private fun ExoPlayerBox(
                 ),
             )
 
-            // Bar atas: kembali, judul + episode/server, kunci, layar penuh, setelan.
+            // Bar atas: sama seperti pemutar Anime — kembali, judul + episode/server, kunci saat
+            // layar penuh, lalu setelan. Tombol layar penuh ada di baris waktu bawah.
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -464,7 +487,7 @@ private fun ExoPlayerBox(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.Rounded.ArrowBack, "Kembali", tint = Color.White)
+                    Icon(Icons.Rounded.ArrowBack, stringResource(R.string.watch_back), tint = Color.White)
                 }
                 Column(Modifier.weight(1f)) {
                     Text(
@@ -474,10 +497,13 @@ private fun ExoPlayerBox(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    val serverSekarang =
+                        varianAktif?.sourceName?.takeIf { it.isNotBlank() }
+                            ?: play.serverLabel
                     val sub =
                         listOfNotNull(
                             play.episodeLabel.takeIf { it.isNotBlank() },
-                            play.serverLabel.takeIf { it.isNotBlank() },
+                            serverSekarang.takeIf { it.isNotBlank() },
                         ).joinToString(" • ")
                     if (sub.isNotBlank()) {
                         Text(
@@ -489,37 +515,41 @@ private fun ExoPlayerBox(
                         )
                     }
                 }
-                IconButton(onClick = {
-                    terkunci = true
-                    tampil = false
-                }) {
-                    Icon(Icons.Rounded.Lock, "Kunci layar", tint = Color.White)
-                }
-                IconButton(onClick = { aturPenuh(!penuh) }) {
-                    Icon(
-                        if (penuh) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen,
-                        if (penuh) "Keluar layar penuh" else "Layar penuh",
+                if (penuh) {
+                    IconWithTooltip(
+                        stringResource(R.string.watch_lock_screen),
+                        Icons.Rounded.Lock,
+                        onClick = {
+                            terkunci = true
+                            tampil = false
+                        },
                         tint = Color.White,
                     )
                 }
-                IconButton(onClick = { menuBawah = true }) {
-                    Icon(Icons.Rounded.Settings, "Kualitas, kecepatan, episode", tint = Color.White)
-                }
+                IconWithTooltip(
+                    stringResource(R.string.watch_video_settings),
+                    Icons.Rounded.Settings,
+                    onClick = { menuBawah = true },
+                    tint = Color.White,
+                )
             }
 
             // Transport tengah: sama seperti Anime, tombol utama lingkaran 64dp.
             Row(
                 Modifier.align(Alignment.Center),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(if (penuh) 36.dp else 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (penuh) 36.dp else 20.dp),
             ) {
-                play.prevId?.let { id ->
-                    TransportButton(Icons.Rounded.SkipPrevious, "Episode sebelumnya", backdrop = glassBackdrop) {
-                        onPindah(id)
-                        ganggu()
-                    }
+                TransportButton(
+                    Icons.Rounded.SkipPrevious,
+                    stringResource(R.string.watch_prev_episode),
+                    enabled = play.prevId != null,
+                    backdrop = glassBackdrop,
+                ) {
+                    play.prevId?.let(onPindah)
+                    ganggu()
                 }
-                TransportButton(Icons.Rounded.FastRewind, "Mundur 10 detik", backdrop = glassBackdrop) {
+                TransportButton(Icons.Rounded.FastRewind, stringResource(R.string.watch_rewind_10), backdrop = glassBackdrop) {
                     player.seekTo((player.currentPosition - 10_000).coerceAtLeast(0))
                     ganggu()
                 }
@@ -540,24 +570,27 @@ private fun ExoPlayerBox(
                 ) {
                     Icon(
                         if (sedangMain) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        if (sedangMain) "Jeda" else "Putar",
+                        stringResource(if (sedangMain) R.string.watch_pause else R.string.watch_play),
                         tint = Color.White,
                         modifier = Modifier.size(38.dp),
                     )
                 }
-                TransportButton(Icons.Rounded.FastForward, "Maju 10 detik", backdrop = glassBackdrop) {
+                TransportButton(Icons.Rounded.FastForward, stringResource(R.string.watch_forward_10), backdrop = glassBackdrop) {
                     player.seekTo(player.currentPosition + 10_000)
                     ganggu()
                 }
-                play.nextId?.let { id ->
-                    TransportButton(Icons.Rounded.SkipNext, "Episode berikutnya", backdrop = glassBackdrop) {
-                        onPindah(id)
-                        ganggu()
-                    }
+                TransportButton(
+                    Icons.Rounded.SkipNext,
+                    stringResource(R.string.watch_next_episode),
+                    enabled = play.nextId != null,
+                    backdrop = glassBackdrop,
+                ) {
+                    play.nextId?.let(onPindah)
+                    ganggu()
                 }
             }
 
-            // Bawah: waktu + chip kualitas/kecepatan, lalu buffer + slider.
+            // Bawah: waktu + tombol layar penuh, lalu buffer + slider, sama seperti Anime.
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -572,28 +605,11 @@ private fun ExoPlayerBox(
                         style = MaterialTheme.typography.labelMedium,
                         modifier = Modifier.weight(1f).padding(start = 4.dp),
                     )
-                    if (play.varian.size > 1) {
-                        Text(
-                            varianAktif?.let { if (it.name.isNotBlank()) it.name else it.kind.uppercase() } ?: "Kualitas",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = Color.White,
-                            modifier =
-                                Modifier
-                                    .liquidGlass(RoundedCornerShape(50), dark = true, backdrop = glassBackdrop)
-                                    .clickable { menuBawah = true }
-                                    .padding(horizontal = 10.dp, vertical = 4.dp),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                    }
-                    Text(
-                        if (kecepatan == 1f) "1x" else "${kecepatan}x",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = Color.White,
-                        modifier =
-                            Modifier
-                                .liquidGlass(RoundedCornerShape(50), dark = true, backdrop = glassBackdrop)
-                                .clickable { menuBawah = true }
-                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                    IconWithTooltip(
+                        stringResource(if (penuh) R.string.watch_exit_fullscreen else R.string.watch_fullscreen),
+                        if (penuh) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen,
+                        onClick = { aturPenuh(!penuh) },
+                        tint = Color.White,
                     )
                 }
                 Box(Modifier.fillMaxWidth().height(24.dp), contentAlignment = Alignment.Center) {
@@ -654,40 +670,74 @@ private fun ExoPlayerBox(
     if (menuBawah) {
         KahoonGlassSheet(onDismissRequest = { menuBawah = false }) {
             Column(
-                Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(bottom = 28.dp),
             ) {
                 if (play.varian.size > 1) {
-                    Text(stringResource(R.string.watch_quality), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        play.varian.forEach { k ->
-                            val label = k.name.ifBlank { k.kind.uppercase() }
-                            TagChip(label, onClick = { varianAktif = k }, selected = k.id == varianAktif?.id)
-                        }
+                    Text(
+                        stringResource(R.string.watch_quality),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                    )
+                    play.varian.forEach { k ->
+                        val aktif = k.id == varianAktif?.id
+                        ListItem(
+                            headlineContent = {
+                                Text(
+                                    k.name.ifBlank { k.kind.uppercase() },
+                                    fontWeight = if (aktif) FontWeight.Bold else FontWeight.Normal,
+                                )
+                            },
+                            supportingContent = {
+                                val server = k.sourceName.takeIf { it.isNotBlank() } ?: play.serverLabel
+                                if (server.isNotBlank()) Text(stringResource(R.string.watch_server, server))
+                            },
+                            trailingContent = if (aktif) {
+                                { Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary) }
+                            } else null,
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            modifier = Modifier.clickable {
+                                varianAktif = k
+                                ganggu()
+                            },
+                        )
                     }
                 }
-                Text(stringResource(R.string.watch_speed), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                FlowRow(
+                Text(
+                    stringResource(R.string.watch_speed),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                )
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 20.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f).forEach { k ->
-                        TagChip(
-                            if (k == 1f) "Normal" else "${k}x",
+                    items(listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)) { k ->
+                        FilterChip(
+                            selected = kecepatan == k,
                             onClick = {
                                 kecepatan = k
                                 player.setPlaybackSpeed(k)
                             },
-                            selected = kecepatan == k,
+                            label = { Text("${k}x".replace(".0x", "x")) },
                         )
                     }
                 }
                 if (play.daftarEp.size > 1) {
-                    Text(stringResource(R.string.watch_episodes_title), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        stringResource(R.string.watch_episodes_title),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                    )
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 20.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         items(play.daftarEp) { (id, label) ->
                             TagChip(
                                 label,
@@ -709,11 +759,24 @@ private fun ExoPlayerBox(
 private fun TransportButton(
     icon: ImageVector,
     deskripsi: String,
+    enabled: Boolean = true,
     backdrop: Backdrop? = null,
     onClick: () -> Unit,
 ) {
-    IconButton(onClick = onClick, modifier = Modifier.size(48.dp).liquidGlass(CircleShape, dark = true, backdrop = backdrop)) {
-        Icon(icon, deskripsi, tint = Color.White, modifier = Modifier.size(30.dp))
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier
+            .size(48.dp)
+            .alpha(if (enabled) 1f else 0.5f)
+            .liquidGlass(CircleShape, dark = true, backdrop = backdrop),
+    ) {
+        Icon(
+            icon,
+            deskripsi,
+            tint = if (enabled) Color.White else Color.White.copy(alpha = 0.3f),
+            modifier = Modifier.size(30.dp),
+        )
     }
 }
 

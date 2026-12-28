@@ -49,14 +49,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -137,6 +132,13 @@ fun SourceHomeScreen(
             daftar.filter { it.animeId.startsWith("src:${pack.id}:") }
         }
     }.collectAsState(initial = emptyList())
+    val favorit by remember(pack.id) {
+        perpustakaan.favoriteList.map { daftar ->
+            daftar.filter { it.animeId.startsWith("src:${pack.id}:") }
+                .map { it.animeId.removePrefix("src:${pack.id}:") }
+                .toSet()
+        }
+    }.collectAsState(initial = emptySet())
     LaunchedEffect(pack.id) {
         notifikasi = withContext(Dispatchers.IO) { runCatching { engine.notifications() }.getOrDefault(emptyList()) }
     }
@@ -160,30 +162,6 @@ fun SourceHomeScreen(
         }
     }
 
-    // Pemilih sumber: sembunyi saat menurun, muncul saat menaik, selalu muncul di posisi teratas.
-    val nested =
-        remember {
-            object : NestedScrollConnection {
-                override fun onPreScroll(
-                    available: Offset,
-                    source: NestedScrollSource,
-                ): Offset {
-                    if (source == NestedScrollSource.UserInput) {
-                        if (available.y < -6f) {
-                            switch.visible = false
-                        } else if (available.y > 6f) {
-                            switch.visible = true
-                        }
-                    }
-                    return Offset.Zero
-                }
-            }
-        }
-    LaunchedEffect(listState) {
-        snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
-            .collect { (i, o) -> if (i == 0 && o <= 4) switch.visible = true }
-    }
-
     val putar: (SourceEpisode, String, String, String) -> Unit = { ep, judul, poster, slugSeri ->
         val kunci = ep.id.ifBlank { ep.slug }
         scope.launch {
@@ -192,18 +170,21 @@ fun SourceHomeScreen(
                     val seriId = "src:" + pack.id + ":" + slugSeri
                     val pb = runCatching { engine.playback(kunci) }.getOrNull()
                     if (pb != null && pb.servers.isNotEmpty()) {
-                        val utama = pb.servers.first()
+                        val varian = pb.keVarian()
+                        val utama = varian.firstOrNull() ?: pb.servers.first()
                         Play(
                             utama.url,
-                            engine.streamHeaders(),
+                            engine.streamHeaders() + utama.headers,
                             judul = judul,
                             episodeId = kunci,
                             episodeLabel = ep.label,
                             seriId = seriId,
                             seriJudul = judul,
                             poster = poster,
-                            serverLabel = utama.name.ifBlank { utama.url.substringAfter("://", utama.url).substringBefore('/') },
-                            varian = pb.servers,
+                            serverLabel = utama.sourceName.ifBlank { utama.name }.ifBlank {
+                                utama.url.substringAfter("://", utama.url).substringBefore('/')
+                            },
+                            varian = varian,
                             lanjutMs = pb.resumeMs,
                             prevId = pb.prevId,
                             nextId = pb.nextId,
@@ -404,7 +385,7 @@ fun SourceHomeScreen(
                         ) {
                             LazyColumn(
                                 state = listState,
-                                modifier = Modifier.fillMaxSize().nestedScroll(nested),
+                                modifier = Modifier.fillMaxSize(),
                                 contentPadding = PaddingValues(bottom = 24.dp + LocalNavBarPadding.current),
                             ) {
                                 val isi = home
@@ -427,8 +408,16 @@ fun SourceHomeScreen(
                                             isi != null && isi.hero.isNotEmpty() -> {
                                                 HeroPager(
                                                     items = isi.hero.map { it.asAnime() },
-                                                    favoriteIds = emptySet(),
-                                                    onToggleFavorite = {},
+                                                    favoriteIds = favorit,
+                                                    onToggleFavorite = { a ->
+                                                        val idFavorit = "src:${pack.id}:${a.id}"
+                                                        scope.launch {
+                                                            perpustakaan.setFavorite(
+                                                                a.copy(id = idFavorit, cover = a.poster),
+                                                                a.id !in favorit,
+                                                            )
+                                                        }
+                                                    },
                                                     onOpen = { a -> bukaSlug = a.id },
                                                 )
                                             }

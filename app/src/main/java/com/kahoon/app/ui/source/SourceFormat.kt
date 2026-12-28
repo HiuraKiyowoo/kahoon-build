@@ -5,6 +5,8 @@ import com.kahoon.app.R
 import com.kahoon.app.data.Anime
 import com.kahoon.app.data.source.SourceDetail
 import com.kahoon.app.data.source.SourceItem
+import com.kahoon.app.data.source.SourcePlayback
+import com.kahoon.app.data.source.SourceServer
 import com.kahoon.app.util.compactNumber
 
 /** Baris kecil di bawah poster: episode/chapter + tayangan, seperti caption Anime. */
@@ -49,19 +51,47 @@ internal fun genreList(
         .distinct()
         .take(8)
 
-/** Baris meta tunggal: kategori · jumlah episode · rilis. */
+/** Baris meta tunggal ala Header Anime: tahun · tipe · status · jumlah episode. */
 internal fun metaBaris(
     res: Resources,
     d: SourceDetail,
 ): String {
-    val bagian = ArrayList<String>()
-    if (d.views > 0) bagian += compactNumber(res, d.views) + " " + res.getString(R.string.watch_stat_views)
-    if (d.tags.isNotEmpty()) bagian += d.tags.take(3).joinToString(" · ")
-    d.chips.firstOrNull { it.label == "Status" }?.let { bagian += it.value }
-    d.chips.firstOrNull { it.label == "Episode" }?.let { bagian += "${it.value} episode" }
-    d.chips.firstOrNull { it.label == "Rilis" }?.let { bagian += it.value }
-    return bagian.filter { it.isNotBlank() }.joinToString(" · ")
+    val rilis = d.chips.firstOrNull { it.label == "Rilis" }?.value.orEmpty()
+    val tahun = rilis.takeIf { it.length == 4 } ?: d.released.take(4).takeIf { it.length == 4 }.orEmpty()
+    val tipe = d.chips.firstOrNull { it.label == "Tipe" }?.value.orEmpty()
+        .ifBlank {
+            d.tags.firstOrNull { t ->
+                listOf("TV", "JAV", "OVA", "ONA", "Movie", "Manga", "Manhwa", "Hentai", "Comic")
+                    .any { it.equals(t, true) }
+            }.orEmpty()
+        }
+    val status = d.chips.firstOrNull { it.label == "Status" }?.value.orEmpty()
+    val total = d.totalEpisodes.takeIf { it > 0 } ?: d.chips.firstOrNull { it.label == "Episode" }?.value?.toIntOrNull() ?: 0
+    return listOf(
+        tahun,
+        tipe,
+        status,
+        total.takeIf { it > 0 }?.let { res.getString(R.string.watch_episode_count, it.toString()) }.orEmpty(),
+    ).filter { it.isNotBlank() }.joinToString(" · ")
 }
+
+/** Semua server/kualitas dari /playback dijadikan satu daftar varian yang bisa dipilih pemutar. */
+internal fun SourcePlayback.keVarian(): List<SourceServer> =
+    servers.flatMap { server ->
+        if (server.qualities.isEmpty()) {
+            listOf(server.copy(sourceName = server.name))
+        } else {
+            server.qualities.map { q ->
+                server.copy(
+                    id = server.id + ":" + q.label,
+                    name = q.label,
+                    url = q.url,
+                    qualities = emptyList(),
+                    sourceName = server.name,
+                )
+            }
+        }
+    }
 
 internal fun SourceItem.asAnime() =
     Anime(

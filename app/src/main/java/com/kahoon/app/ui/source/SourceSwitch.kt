@@ -87,8 +87,9 @@ fun SourceSwitchSlot(
     onChange: (Boolean) -> Unit = {},
 ) {
     // Panggil overload unscoped: di dalam Row, AnimatedVisibility milik RowScope bikin salah overload.
+    // Selalu tampil di beranda; jangan ikut sembunyi saat daftar digulir ke bawah.
     androidx.compose.animation.AnimatedVisibility(
-        visible = state.visible && packs.isNotEmpty(),
+        visible = packs.isNotEmpty(),
         modifier = modifier,
         enter = fadeIn() + slideInVertically { it / 2 },
         exit = fadeOut() + slideOutVertically { it / 2 },

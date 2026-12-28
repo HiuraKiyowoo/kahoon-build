@@ -38,10 +38,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalIconButton
@@ -84,12 +87,14 @@ import androidx.compose.ui.unit.dp
 import androidx.palette.graphics.Palette
 import com.kahoon.app.KahoonApp
 import com.kahoon.app.R
+import com.kahoon.app.data.Anime
 import com.kahoon.app.data.local.WatchHistoryEntity
 import com.kahoon.app.data.source.SourceDetail
 import com.kahoon.app.data.source.SourceEpisode
 import com.kahoon.app.data.source.SourceGateway
 import com.kahoon.app.data.source.SourcePack
 import com.kahoon.app.ui.components.AddToListDialog
+import com.kahoon.app.ui.components.IconWithTooltip
 import com.kahoon.app.ui.components.NetImage
 import com.kahoon.app.ui.components.Pill
 import com.kahoon.app.ui.components.PosterRow
@@ -156,6 +161,8 @@ fun SourceDetailScreen(
     var resumePosisi by remember(slug) { mutableStateOf(0L) }
     var resumeDurasi by remember(slug) { mutableStateOf(0L) }
     var riwayat by remember(slug) { mutableStateOf<Map<String, WatchHistoryEntity>>(emptyMap()) }
+    val favorit by library.isFavorite(idKoleksi).collectAsState(initial = false)
+    var terbaruDulu by rememberSaveable(slug) { mutableStateOf(false) }
     LaunchedEffect(slug, detail?.items?.size) {
         val items = detail?.items.orEmpty()
         if (items.isEmpty()) {
@@ -236,12 +243,15 @@ fun SourceDetailScreen(
 
                 else -> {
                     val episodeTampil =
-                        remember(d.items, cari) {
-                            if (cari.isBlank()) {
-                                d.items
-                            } else {
-                                d.items.filter { it.label.contains(cari, true) }
-                            }
+                        remember(d.items, cari, terbaruDulu) {
+                            val saring =
+                                if (cari.isBlank()) {
+                                    d.items
+                                } else {
+                                    d.items.filter { it.label.contains(cari, true) || it.title.contains(cari, true) }
+                                }
+                            val urut = saring.sortedBy { if (it.number > 0f) it.number else Float.MAX_VALUE }
+                            if (terbaruDulu) urut.reversed() else urut
                         }
                     LazyColumn(
                         state = listState,
@@ -257,13 +267,15 @@ fun SourceDetailScreen(
                                         .calculateBottomPadding() + 88.dp,
                             ),
                     ) {
-                        item("kepala") { DetailHeader(d, posterAwal.ifBlank { d.poster }, (d.tags + tagKartu).distinct(), headerTint) }
+                        item("kepala") { DetailHeader(d, posterAwal.ifBlank { d.poster }, headerTint) }
 
                         // Tombol utama tepat di bawah header, mengikuti layar Anime: ikon putar,
                         // "Lanjut <episode>" kalau ada progres, plus sisa menit di baris kedua.
                         item("cta") {
                             val posterCta = posterAwal.ifBlank { d.poster }
-                            val target = d.items.firstOrNull { it.id.ifBlank { it.slug } == resumeId } ?: d.items.firstOrNull()
+                            val target = d.items.firstOrNull { it.id.ifBlank { it.slug } == resumeId }
+                                ?: d.items.minByOrNull { if (it.number > 0f) it.number else Float.MAX_VALUE }
+                                ?: d.items.firstOrNull()
                             val lanjut = resumeId != null && resumeDurasi > 0 && resumePosisi > 0
                             Row(
                                 Modifier
@@ -331,8 +343,47 @@ fun SourceDetailScreen(
                                         }
                                     }
                                 }
-                                Spacer(Modifier.width(12.dp))
-                                // Koleksi: sama seperti tombol "tambah ke daftar" di detail Anime.
+                                Spacer(Modifier.width(8.dp))
+                                // Favorit: tombol koleksi utama di detail Anime.
+                                FilledTonalIconButton(
+                                    onClick = {
+                                        val posterFav = posterAwal.ifBlank { d.poster }
+                                        val tahun = d.chips.firstOrNull { it.label == "Rilis" }?.value.orEmpty()
+                                        val tipe = d.chips.firstOrNull { it.label == "Tipe" }?.value.orEmpty()
+                                        val status = d.chips.firstOrNull { it.label == "Status" }?.value.orEmpty()
+                                        val genreFav = d.chips.filter { it.label == "Genre" }.map { it.value }
+                                        scopeKoleksi.launch {
+                                            library.setFavorite(
+                                                Anime(
+                                                    id = idKoleksi,
+                                                    title = d.title,
+                                                    synopsis = d.synopsis,
+                                                    alternativeTitles = d.alternativeTitle,
+                                                    poster = posterFav,
+                                                    cover = posterFav,
+                                                    type = tipe,
+                                                    year = tahun,
+                                                    status = status,
+                                                    views = d.views,
+                                                    studio = d.studios.firstOrNull().orEmpty(),
+                                                    genres = genreFav,
+                                                ),
+                                                !favorit,
+                                            )
+                                        }
+                                    },
+                                    modifier = Modifier.size(48.dp).then(permukaanKaca),
+                                    shape = bentukAksi,
+                                    colors = warnaChip,
+                                ) {
+                                    Icon(
+                                        if (favorit) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                                        contentDescription = stringResource(R.string.watch_favorite),
+                                        tint = if (favorit) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Spacer(Modifier.width(8.dp))
+                                // Tambah ke daftar: sama seperti tombol "tambah ke daftar" di detail Anime.
                                 FilledTonalIconButton(
                                     onClick = { dialogKoleksi = true },
                                     modifier = Modifier.size(48.dp).then(permukaanKaca),
@@ -391,17 +442,19 @@ fun SourceDetailScreen(
                                 jumlah = d.items.size,
                                 cariBuka = cariBuka,
                                 cari = cari,
+                                terbaruDulu = terbaruDulu,
                                 onCariBuka = {
                                     cariBuka = !cariBuka
                                     if (!cariBuka) cari = ""
                                 },
                                 onCari = { cari = it },
+                                onToggleOrder = { terbaruDulu = !terbaruDulu },
                             )
                         }
                         itemsIndexed(episodeTampil) { _, ep ->
                             val kunci = ep.id.ifBlank { ep.slug }
                             EpisodeRowSource(
-                                poster = posterAwal.ifBlank { d.poster },
+                                poster = ep.thumbnail.ifBlank { posterAwal.ifBlank { d.poster } },
                                 ep = ep,
                                 judulSeri = d.title,
                                 progress = riwayat[kunci],
@@ -462,7 +515,6 @@ fun SourceDetailScreen(
 private fun DetailHeader(
     d: SourceDetail,
     poster: String = d.poster,
-    tags: List<String> = d.tags,
     tint: Color = Color.Transparent,
 ) {
     val bg = MaterialTheme.colorScheme.background
@@ -513,6 +565,16 @@ private fun DetailHeader(
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (d.alternativeTitle.isNotBlank() && !d.alternativeTitle.equals(d.title, true)) {
+                    Text(
+                        d.alternativeTitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
                 Text(
                     metaBaris(LocalContext.current.resources, d),
                     style = MaterialTheme.typography.labelMedium,
@@ -618,18 +680,31 @@ private fun EpisodeRowSource(
                     )
                 }
             }
-            if (judulSeri.isNotBlank()) {
+            val barisDua =
+                when {
+                    ep.title.isNotBlank() &&
+                        !ep.title.equals(judulSeri, true) &&
+                        !ep.title.equals("$judulSeri ${ep.label}", true) -> ep.title
+                    judulSeri.isNotBlank() -> judulSeri
+                    else -> ""
+                }
+            if (barisDua.isNotBlank()) {
                 Text(
-                    judulSeri,
+                    barisDua,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (progress != null && !selesai && progress.durationMs > 0) {
+            val barisTiga =
+                listOfNotNull(
+                    ep.releaseDate.takeIf { it.isNotBlank() },
+                    progress?.takeIf { !selesai && it.durationMs > 0 }?.let { "${waktu(it.positionMs)} / ${waktu(it.durationMs)}" },
+                ).joinToString(" • ")
+            if (barisTiga.isNotBlank()) {
                 Text(
-                    "${waktu(progress.positionMs)} / ${waktu(progress.durationMs)}",
+                    barisTiga,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -647,16 +722,36 @@ private fun EpisodeRowSource(
 /** Panel info ringkas bergaya InfoGrid Anime. */
 @Composable
 private fun InfoGridSource(d: SourceDetail) {
+    val rilis = d.chips.firstOrNull { it.label == "Rilis" }?.value.orEmpty()
+    val tahun = rilis.takeIf { it.length == 4 } ?: d.released.take(4).takeIf { it.length == 4 }.orEmpty()
+    val mulaiTayang = when {
+        d.released.isNotBlank() && d.released.length > 4 -> d.released
+        rilis.length > 4 -> rilis
+        else -> ""
+    }
+    val tipe = d.chips.firstOrNull { it.label == "Tipe" }?.value.orEmpty()
+        .ifBlank {
+            d.tags.firstOrNull { t ->
+                t.equals("TV", true) || t.equals("JAV", true) || t.equals("OVA", true) ||
+                    t.equals("Movie", true) || t.equals("Manga", true) || t.equals("Manhwa", true)
+            }.orEmpty()
+        }
+    val status = d.chips.firstOrNull { it.label == "Status" }?.value.orEmpty()
+    val total = d.totalEpisodes.takeIf { it > 0 } ?: d.chips.firstOrNull { it.label == "Episode" }?.value?.toIntOrNull() ?: 0
+    val musim = d.season.ifBlank { d.chips.firstOrNull { it.label == "Musim" }?.value.orEmpty() }
+    val sensor = d.censorship.ifBlank { d.chips.firstOrNull { it.label == "Sensor" }?.value.orEmpty() }
     val baris = ArrayList<Pair<String, String>>()
-    d.chips.firstOrNull { it.label == "Status" }?.let { baris += "Status" to it.value }
-    d.chips.firstOrNull { it.label == "Episode" }?.let { baris += "Total episode" to "${it.value} EP" }
-    d.chips.firstOrNull { it.label == "Rilis" }?.let { baris += "Mulai tayang" to it.value }
-    d.studios.firstOrNull()?.let { baris += "Studio" to it }
+    d.studios.takeIf { it.isNotEmpty() }?.let { baris += "Studio" to it.joinToString(", ") }
+    mulaiTayang.takeIf { it.isNotBlank() }?.let { baris += "Mulai tayang" to it }
+    tahun.takeIf { it.isNotBlank() }?.let { baris += "Tahun" to it }
+    tipe.takeIf { it.isNotBlank() }?.let { baris += "Tipe" to it }
+    status.takeIf { it.isNotBlank() }?.let { baris += "Status" to it }
+    total.takeIf { it > 0 }?.let { baris += "Total episode" to "$it EP" }
+    musim.takeIf { it.isNotBlank() }?.let { baris += "Musim" to it }
     if (d.cast.isNotEmpty()) baris += "Pemain" to d.cast.take(3).joinToString(", ")
     if (d.code.isNotBlank()) baris += "Kode" to d.code
-    d.chips.firstOrNull { it.label == "Sensor" }?.let { baris += "Sensor" to it.value }
+    sensor.takeIf { it.isNotBlank() }?.let { baris += "Sensor" to it }
     if (d.durationMin > 0) baris += "Durasi" to "${d.durationMin} mnt"
-    d.tags.firstOrNull { it.equals("TV", true) || it.equals("JAV", true) }?.let { baris += "Tipe" to it }
     if (baris.isEmpty()) return
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -713,8 +808,10 @@ private fun SourceEpisodeHeader(
     jumlah: Int,
     cariBuka: Boolean,
     cari: String,
+    terbaruDulu: Boolean,
     onCariBuka: () -> Unit,
     onCari: (String) -> Unit,
+    onToggleOrder: () -> Unit,
 ) {
     Column(Modifier.padding(top = 24.dp)) {
         Row(
@@ -732,6 +829,11 @@ private fun SourceEpisodeHeader(
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(end = 4.dp),
+            )
+            IconWithTooltip(
+                stringResource(if (terbaruDulu) R.string.watch_order_newest_cd else R.string.watch_order_oldest_cd),
+                Icons.Rounded.SwapVert,
+                onToggleOrder,
             )
             IconButton(onClick = onCariBuka) {
                 Icon(

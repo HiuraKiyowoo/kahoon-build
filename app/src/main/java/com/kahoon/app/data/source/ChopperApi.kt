@@ -129,62 +129,83 @@ class ChopperApi(
         // Endpoint hanya menerima id numerik; slug selalu 404.
         val (jenis, d) = muatDetail(kunci)
 
-        val judul = d.optString("title").ifBlank { kunci }
-        val poster = d.optString("poster").ifBlank { d.optString("cover") }
-        val sinopsis = d.optString("synopsis").let { if (it == "null") "" else it }
-        val views = d.optString("views").toLongOrNull() ?: 0
+        val judul = teks(d, "title").ifBlank { kunci }
+        val poster = teks(d, "poster").ifBlank { teks(d, "cover") }
+        val sinopsis = teks(d, "synopsis")
+        val views = d.optString("views").toLongOrNull() ?: d.optLong("views", 0)
+        val altTitle = teks(d, "alt_title").ifBlank { teks(d, "alternative_title") }
+        val season = d.optJSONObject("season")?.let { teks(it, "name") } ?: teks(d, "season")
+        val year = teks(d, "year")
+        val status = teks(d, "status")
+        val format = teks(d, "format")
+        val censorship = teks(d, "censorship")
 
         val genre = ArrayList<String>()
         d.optJSONArray("genres")?.let { arr ->
-            for (i in 0 until arr.length()) arr.optJSONObject(i)?.optString("name")?.takeIf { it.isNotBlank() }?.let { genre += it }
+            for (i in 0 until arr.length()) arr.optJSONObject(i)?.let { g -> teks(g, "name") }?.takeIf { it.isNotBlank() }?.let { genre += it }
         }
         val cast = ArrayList<String>()
         d.optJSONArray("cast")?.let { arr ->
-            for (i in 0 until arr.length()) arr.optJSONObject(i)?.optString("name")?.takeIf { it.isNotBlank() }?.let { cast += it }
+            for (i in 0 until arr.length()) arr.optJSONObject(i)?.let { c -> teks(c, "name") }?.takeIf { it.isNotBlank() }?.let { cast += it }
         }
         val studio = ArrayList<String>()
         d.optJSONArray("studios")?.let { arr ->
-            for (i in 0 until arr.length()) arr.optJSONObject(i)?.optString("name")?.takeIf { it.isNotBlank() }?.let { studio += it }
+            for (i in 0 until arr.length()) arr.optJSONObject(i)?.let { st -> teks(st, "name") }?.takeIf { it.isNotBlank() }?.let { studio += it }
         }
-
-        val chips = ArrayList<SourceChip>()
-        genre.forEach { chips += SourceChip("Genre", it) }
-        d.optString("status").takeIf { it.isNotBlank() && it != "null" }?.let { chips += SourceChip("Status", it) }
-        d.optString("format").takeIf { it.isNotBlank() && it != "null" }?.let { chips += SourceChip("Tipe", it) }
-        d.optString("censorship").takeIf { it.isNotBlank() && it != "null" }?.let { chips += SourceChip("Sensor", it) }
-        d.optString("year").takeIf { it.isNotBlank() && it != "null" }?.let { chips += SourceChip("Rilis", it) }
-        studio.firstOrNull()?.let { chips += SourceChip("Studio", it) }
 
         val items = ArrayList<SourceEpisode>()
         d.optJSONArray("episodes")?.let { arr ->
             for (i in 0 until arr.length()) {
                 val e = arr.optJSONObject(i) ?: continue
-                val nomor = e.optString("number")
-                val epId = e.optString("id")
+                val nomor = teks(e, "number")
+                val epId = teks(e, "id")
+                if (epId.isBlank()) continue
                 SourceCache.simpanJenis(epId, jenis)
+                val tanggal = teks(e, "released_at").let { if (it.length > 6 && it.all(Char::isDigit)) detikKeTanggal(it) else it }
                 items += SourceEpisode(
                     id = epId,
-                    slug = e.optString("slug"),
+                    slug = teks(e, "slug"),
                     label = "Episode $nomor",
                     number = nomor.toFloatOrNull() ?: 0f,
+                    thumbnail = teks(e, "thumbnail"),
+                    title = teks(e, "title"),
+                    releaseDate = tanggal,
                 )
             }
         }
         d.optJSONArray("chapters")?.let { arr ->
             for (i in 0 until arr.length()) {
                 val c = arr.optJSONObject(i) ?: continue
-                val nomor = c.optString("number")
+                val nomor = teks(c, "number")
                 items += SourceEpisode(
                     id = nomor,
                     slug = nomor,
-                    label = c.optString("title").ifBlank { nomor },
+                    label = teks(c, "title").ifBlank { nomor },
                     direct = true,
                 )
             }
         }
 
+        val totalEpisodes = d.optInt("total_episodes", 0).takeIf { it > 0 }
+            ?: items.size.takeIf { it > 1 } ?: 0
+
+        val chips = ArrayList<SourceChip>()
+        genre.forEach { chips += SourceChip("Genre", it) }
+        status.takeIf { it.isNotBlank() }?.let { chips += SourceChip("Status", it) }
+        format.takeIf { it.isNotBlank() }?.let { chips += SourceChip("Tipe", it) }
+        censorship.takeIf { it.isNotBlank() }?.let { chips += SourceChip("Sensor", it) }
+        year.takeIf { it.isNotBlank() }?.let { chips += SourceChip("Rilis", it) }
+        season.takeIf { it.isNotBlank() }?.let { chips += SourceChip("Musim", it) }
+        studio.firstOrNull()?.let { chips += SourceChip("Studio", it) }
+        totalEpisodes.takeIf { it > 0 }?.let { chips += SourceChip("Episode", it.toString()) }
+
+        val related = ArrayList<SourceItem>()
+        d.optJSONArray("related")?.let { arr ->
+            for (i in 0 until arr.length()) arr.optJSONObject(i)?.let { related += item(it) }
+        }
+
         val selesai = SourceDetail(
-            slug = d.optString("slug").ifBlank { kunci },
+            slug = teks(d, "slug").ifBlank { kunci },
             title = judul,
             poster = poster,
             synopsis = sinopsis,
@@ -192,17 +213,31 @@ class ChopperApi(
             kind = if (items.size > 1) "series" else "single",
             items = if (items.isEmpty()) listOf(SourceEpisode(id = kunci, slug = kunci, label = pack.singleLabel, direct = true)) else items,
             tags = genre.take(4),
+            related = related,
             views = views,
             studios = studio,
             cast = cast,
-            code = d.optString("code").let { if (it == "null") "" else it },
-            released = d.optString("released_at").takeIf { it.length > 6 }?.let { detikKeTanggal(it) }.orEmpty(),
-            durationMin = d.optString("duration_min").toIntOrNull() ?: 0,
-            censorship = d.optString("censorship").let { if (it == "null") "" else it },
+            code = teks(d, "code"),
+            released = teks(d, "released_at").let { if (it.length > 6 && it.all(Char::isDigit)) detikKeTanggal(it) else it },
+            durationMin = teks(d, "duration_min").toIntOrNull() ?: 0,
+            censorship = censorship,
             player = pack.player,
+            alternativeTitle = altTitle,
+            season = season,
+            totalEpisodes = totalEpisodes,
         )
         SourceCache.simpanDetail(cacheKey, selesai)
         return selesai
+    }
+
+    /** String aman dari JSONObject: null/JSONObject.NULL/"null" jadi kosong. */
+    private fun teks(o: JSONObject, kunci: String): String {
+        val v = o.opt(kunci)
+        return when (v) {
+            null, JSONObject.NULL -> ""
+            is String -> if (v == "null") "" else v
+            else -> v.toString()
+        }
     }
 
     /** 1795777740 -> "2026-11-27" (tanggal rilis dari API berbentuk epoch detik). */
@@ -259,38 +294,66 @@ class ChopperApi(
         d.optJSONArray("servers")?.let { arr ->
             for (i in 0 until arr.length()) {
                 val o = arr.optJSONObject(i) ?: continue
-                val url = o.optString("url")
+                val url = teks(o, "url")
                 if (url.isBlank()) continue
+                val headers = LinkedHashMap<String, String>()
+                o.optJSONObject("headers")?.let { h ->
+                    val keys = h.keys()
+                    while (keys.hasNext()) {
+                        val k = keys.next()
+                        teks(h, k).takeIf { it.isNotBlank() }?.let { headers[k] = it }
+                    }
+                }
+                val qualities = ArrayList<SourceQuality>()
+                o.optJSONArray("qualities")?.let { qs ->
+                    for (j in 0 until qs.length()) {
+                        val q = qs.optJSONObject(j) ?: continue
+                        val qUrl = teks(q, "url")
+                        if (qUrl.isBlank()) continue
+                        val label = teks(q, "label").ifBlank { teks(q, "height").let { if (it.isNotBlank()) "${it}p" else "Kualitas ${j + 1}" } }
+                        qualities += SourceQuality(label = label, height = q.optInt("height", 0), url = qUrl)
+                    }
+                }
                 servers += SourceServer(
-                    id = o.optString("id"),
-                    name = o.optString("name").ifBlank { "Server ${i + 1}" },
-                    kind = o.optString("kind"),
+                    id = teks(o, "id"),
+                    name = teks(o, "name").ifBlank { "Server ${i + 1}" },
+                    kind = teks(o, "kind"),
                     url = url,
+                    headers = headers,
+                    qualities = qualities,
+                    mime = teks(o, "mime"),
                 )
             }
         }
         if (servers.isEmpty()) return null
 
+        // Server default dari API ditaruh paling depan supaya pemutar memilihnya lebih dulu.
+        val defaultIdx = d.optInt("default_server", 0).coerceIn(0, servers.size - 1)
+        if (defaultIdx > 0) {
+            val pilih = servers.removeAt(defaultIdx)
+            servers.add(0, pilih)
+        }
+
         val eps = ArrayList<Pair<String, String>>()
         d.optJSONArray("episodes")?.let { arr ->
             for (i in 0 until arr.length()) {
                 val o = arr.optJSONObject(i) ?: continue
-                val id = o.optString("id")
+                val id = teks(o, "id")
                 if (id.isBlank()) continue
-                val nomor = o.optString("number")
-                eps += id to (o.optString("title").ifBlank { "Episode $nomor" })
+                val nomor = teks(o, "number")
+                eps += id to "Episode $nomor"
             }
         }
 
-        val prev = d.optJSONObject("prev")?.optString("id")?.takeIf { it.isNotBlank() }
-        val next = d.optJSONObject("next")?.optString("id")?.takeIf { it.isNotBlank() }
+        val prev = d.optJSONObject("prev")?.let { teks(it, "id") }?.takeIf { it.isNotBlank() }
+        val next = d.optJSONObject("next")?.let { teks(it, "id") }?.takeIf { it.isNotBlank() }
 
         return SourcePlayback(
             servers = servers,
             subtitles = d.optJSONArray("subtitles")?.length() ?: 0,
             prevId = prev,
             nextId = next,
-            resumeMs = d.optString("resume_ms").toLongOrNull() ?: d.optLong("resume_ms", 0),
+            resumeMs = teks(d, "resume_ms").toLongOrNull() ?: 0L,
             episodes = eps,
         )
     }
@@ -314,12 +377,20 @@ class ChopperApi(
         }
         val pilih = servers.optJSONObject(d.optInt("default_server", 0).coerceIn(0, servers.length() - 1))
             ?: servers.optJSONObject(0)
-        val url = pilih?.optString("url").orEmpty()
+        val url = pilih?.let { teks(it, "url") }.orEmpty()
         if (url.isBlank()) {
             pesanGagal = "URL server kosong"
             return null
         }
-        return url to streamHeaders()
+        val headers = LinkedHashMap<String, String>(streamHeaders())
+        pilih?.optJSONObject("headers")?.let { h ->
+            val keys = h.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                teks(h, k).takeIf { it.isNotBlank() }?.let { headers[k] = it }
+            }
+        }
+        return url to headers
     }
 
     override fun playPage(item: String): String? = null
@@ -409,6 +480,32 @@ class ChopperApi(
         val cacheKey = "${pack.id}|api|katalog|$genreSlug|$page"
         SourceCache.daftar(cacheKey)?.let { return it }
         val d = data(get("/anime", "?genre=" + java.net.URLEncoder.encode(genreSlug, "UTF-8") + "&page=$page"))
+        val out = ArrayList<SourceItem>()
+        d.optJSONArray("items")?.let { arr ->
+            for (i in 0 until arr.length()) arr.optJSONObject(i)?.let { out += item(it) }
+        }
+        SourceCache.simpanDaftar(cacheKey, out)
+        return out
+    }
+
+    /** /<jenis>?list=&status=&genre=&page=N: filter gabungan untuk Jelajah kategori sumber. */
+    override fun catalogFiltered(
+        jenis: String,
+        list: String,
+        status: String,
+        genreSlug: String,
+        page: Int,
+    ): List<SourceItem> {
+        val j = jenis.ifBlank { "anime" }
+        val cacheKey = "${pack.id}|api|filter|$j|$list|$status|$genreSlug|$page"
+        SourceCache.daftar(cacheKey)?.let { return it }
+        val kueri = buildList {
+            if (list.isNotBlank()) add("list=" + java.net.URLEncoder.encode(list, "UTF-8"))
+            if (status.isNotBlank()) add("status=" + java.net.URLEncoder.encode(status, "UTF-8"))
+            if (genreSlug.isNotBlank()) add("genre=" + java.net.URLEncoder.encode(genreSlug, "UTF-8"))
+            add("page=$page")
+        }.joinToString("&")
+        val d = data(get("/$j", "?$kueri"))
         val out = ArrayList<SourceItem>()
         d.optJSONArray("items")?.let { arr ->
             for (i in 0 until arr.length()) arr.optJSONObject(i)?.let { out += item(it) }

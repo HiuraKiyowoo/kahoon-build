@@ -12,8 +12,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Novel data: catalog/index/volumes come from the kahoon-ln-api GitHub repo (scheduled scrape of
- * archtranslation.com, normalized JSON on jsDelivr); detail enrichment and chapter bodies are read
+ * Novel data: catalog/index/volumes (termasuk cover volume) come from Kahoon API
+ * (api.lunesss.cv, gabungan backend manga + novel); detail enrichment and chapter bodies are read
  * on demand from the origin's SSR/RSC pages and parsed from the flight payload.
  */
 class NovelRepository(
@@ -371,10 +371,9 @@ class NovelRepository(
     }
 
     private companion object {
-        // raw.githubusercontent tidak menyimpan cache 12 jam seperti jsDelivr @main,
-        // jadi katalog gabungan terbaru langsung terlihat setelah repo di-push.
-        const val API = "https://raw.githubusercontent.com/HiuraKiyowoo/kahoon-ln-api/main/data/"
-        const val API_FALLBACK = "https://cdn.jsdelivr.net/gh/HiuraKiyowoo/kahoon-ln-api@main/data/"
+        // Backend Kahoon (API manga + snapshot novel + cover volume); fallback ke domain Railway.
+        const val API = "https://api.lunesss.cv/data/"
+        const val API_FALLBACK = "https://kahoon-manga-api-production.up.railway.app/data/"
         const val ORIGIN = "https://archtranslation.com"
         const val LIT_ORIGIN = "https://litenovel.id"
         const val UA = "Mozilla/5.0 (Linux; Android 14; SM-A536E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36"

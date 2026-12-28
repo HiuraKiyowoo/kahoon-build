@@ -35,4 +35,21 @@ interface SourceGateway {
 
     /** Katalog satu genre, satu halaman (24 item). Kosong kalau tidak didukung. */
     fun catalog(genreSlug: String, page: Int): List<SourceItem> = emptyList()
+
+    /**
+     * Katalog dengan filter jenis + urutan + status + genre. Default memakai [catalog]/[catalogList]
+     * supaya sumber tanpa endpoint filter tetap bisa dipakai.
+     */
+    fun catalogFiltered(
+        jenis: String,
+        list: String,
+        status: String,
+        genreSlug: String,
+        page: Int,
+    ): List<SourceItem> =
+        if (genreSlug.isNotBlank()) {
+            catalog(genreSlug, page)
+        } else {
+            catalogList(jenis, list, page)
+        }
 }
