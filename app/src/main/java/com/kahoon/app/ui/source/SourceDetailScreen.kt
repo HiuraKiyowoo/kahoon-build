@@ -101,6 +101,7 @@ import com.kahoon.app.ui.components.PosterRow
 import com.kahoon.app.ui.components.SectionHeader
 import com.kahoon.app.ui.components.SkeletonBox
 import com.kahoon.app.ui.components.liquidGlass
+import com.kahoon.app.ui.detail.posterTint
 import com.kahoon.app.ui.glass.GlassSpec
 import com.kahoon.app.ui.glass.GlassSurface
 import com.kahoon.app.ui.glass.backdrop.Backdrop
@@ -108,7 +109,6 @@ import com.kahoon.app.ui.glass.backdrop.backdrops.layerBackdrop
 import com.kahoon.app.ui.glass.backdrop.backdrops.rememberLayerBackdrop
 import com.kahoon.app.ui.glass.backdrop.isRenderEffectSupported
 import com.kahoon.app.ui.glass.rememberNeutralGlassBackdrop
-import com.kahoon.app.ui.detail.posterTint
 import com.kahoon.app.ui.theme.AnimeTheme
 import com.kahoon.app.ui.theme.LocalKahoonDark
 import com.kahoon.app.util.compactNumber
@@ -273,9 +273,10 @@ fun SourceDetailScreen(
                         // "Lanjut <episode>" kalau ada progres, plus sisa menit di baris kedua.
                         item("cta") {
                             val posterCta = posterAwal.ifBlank { d.poster }
-                            val target = d.items.firstOrNull { it.id.ifBlank { it.slug } == resumeId }
-                                ?: d.items.minByOrNull { if (it.number > 0f) it.number else Float.MAX_VALUE }
-                                ?: d.items.firstOrNull()
+                            val target =
+                                d.items.firstOrNull { it.id.ifBlank { it.slug } == resumeId }
+                                    ?: d.items.minByOrNull { if (it.number > 0f) it.number else Float.MAX_VALUE }
+                                    ?: d.items.firstOrNull()
                             val lanjut = resumeId != null && resumeDurasi > 0 && resumePosisi > 0
                             Row(
                                 Modifier
@@ -348,9 +349,21 @@ fun SourceDetailScreen(
                                 FilledTonalIconButton(
                                     onClick = {
                                         val posterFav = posterAwal.ifBlank { d.poster }
-                                        val tahun = d.chips.firstOrNull { it.label == "Rilis" }?.value.orEmpty()
-                                        val tipe = d.chips.firstOrNull { it.label == "Tipe" }?.value.orEmpty()
-                                        val status = d.chips.firstOrNull { it.label == "Status" }?.value.orEmpty()
+                                        val tahun =
+                                            d.chips
+                                                .firstOrNull { it.label == "Rilis" }
+                                                ?.value
+                                                .orEmpty()
+                                        val tipe =
+                                            d.chips
+                                                .firstOrNull { it.label == "Tipe" }
+                                                ?.value
+                                                .orEmpty()
+                                        val status =
+                                            d.chips
+                                                .firstOrNull { it.label == "Status" }
+                                                ?.value
+                                                .orEmpty()
                                         val genreFav = d.chips.filter { it.label == "Genre" }.map { it.value }
                                         scopeKoleksi.launch {
                                             library.setFavorite(
@@ -686,7 +699,9 @@ private fun EpisodeRowSource(
                     ep.title.isNotBlank() &&
                         !ep.title.equals(judulSeri, true) &&
                         !ep.title.equals("$judulSeri ${ep.label}", true) -> ep.title
+
                     judulSeri.isNotBlank() -> judulSeri
+
                     else -> ""
                 }
             if (barisDua.isNotBlank()) {
@@ -723,24 +738,58 @@ private fun EpisodeRowSource(
 /** Panel info ringkas bergaya InfoGrid Anime. */
 @Composable
 private fun InfoGridSource(d: SourceDetail) {
-    val rilis = d.chips.firstOrNull { it.label == "Rilis" }?.value.orEmpty()
-    val tahun = rilis.takeIf { it.length == 4 } ?: d.released.take(4).takeIf { it.length == 4 }.orEmpty()
-    val mulaiTayang = when {
-        d.released.isNotBlank() && d.released.length > 4 -> d.released
-        rilis.length > 4 -> rilis
-        else -> ""
-    }
-    val tipe = d.chips.firstOrNull { it.label == "Tipe" }?.value.orEmpty()
-        .ifBlank {
-            d.tags.firstOrNull { t ->
-                t.equals("TV", true) || t.equals("JAV", true) || t.equals("OVA", true) ||
-                    t.equals("Movie", true) || t.equals("Manga", true) || t.equals("Manhwa", true)
-            }.orEmpty()
+    val rilis =
+        d.chips
+            .firstOrNull { it.label == "Rilis" }
+            ?.value
+            .orEmpty()
+    val tahun =
+        rilis.takeIf { it.length == 4 } ?: d.released
+            .take(4)
+            .takeIf { it.length == 4 }
+            .orEmpty()
+    val mulaiTayang =
+        when {
+            d.released.isNotBlank() && d.released.length > 4 -> d.released
+            rilis.length > 4 -> rilis
+            else -> ""
         }
-    val status = d.chips.firstOrNull { it.label == "Status" }?.value.orEmpty()
-    val total = d.totalEpisodes.takeIf { it > 0 } ?: d.chips.firstOrNull { it.label == "Episode" }?.value?.toIntOrNull() ?: 0
-    val musim = d.season.ifBlank { d.chips.firstOrNull { it.label == "Musim" }?.value.orEmpty() }
-    val sensor = d.censorship.ifBlank { d.chips.firstOrNull { it.label == "Sensor" }?.value.orEmpty() }
+    val tipe =
+        d.chips
+            .firstOrNull { it.label == "Tipe" }
+            ?.value
+            .orEmpty()
+            .ifBlank {
+                d.tags
+                    .firstOrNull { t ->
+                        t.equals("TV", true) || t.equals("JAV", true) || t.equals("OVA", true) ||
+                            t.equals("Movie", true) || t.equals("Manga", true) || t.equals("Manhwa", true)
+                    }.orEmpty()
+            }
+    val status =
+        d.chips
+            .firstOrNull { it.label == "Status" }
+            ?.value
+            .orEmpty()
+    val total =
+        d.totalEpisodes.takeIf { it > 0 } ?: d.chips
+            .firstOrNull { it.label == "Episode" }
+            ?.value
+            ?.toIntOrNull() ?: 0
+    val musim =
+        d.season.ifBlank {
+            d.chips
+                .firstOrNull { it.label == "Musim" }
+                ?.value
+                .orEmpty()
+        }
+    val sensor =
+        d.censorship.ifBlank {
+            d.chips
+                .firstOrNull { it.label == "Sensor" }
+                ?.value
+                .orEmpty()
+        }
     val baris = ArrayList<Pair<String, String>>()
     d.studios.takeIf { it.isNotEmpty() }?.let { baris += "Studio" to it.joinToString(", ") }
     mulaiTayang.takeIf { it.isNotBlank() }?.let { baris += "Mulai tayang" to it }

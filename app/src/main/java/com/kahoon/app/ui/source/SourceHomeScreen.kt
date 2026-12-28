@@ -134,7 +134,8 @@ fun SourceHomeScreen(
     }.collectAsState(initial = emptyList())
     val favorit by remember(pack.id) {
         perpustakaan.favoriteList.map { daftar ->
-            daftar.filter { it.animeId.startsWith("src:${pack.id}:") }
+            daftar
+                .filter { it.animeId.startsWith("src:${pack.id}:") }
                 .map { it.animeId.removePrefix("src:${pack.id}:") }
                 .toSet()
         }
@@ -181,9 +182,10 @@ fun SourceHomeScreen(
                             seriId = seriId,
                             seriJudul = judul,
                             poster = poster,
-                            serverLabel = utama.sourceName.ifBlank { utama.name }.ifBlank {
-                                utama.url.substringAfter("://", utama.url).substringBefore('/')
-                            },
+                            serverLabel =
+                                utama.sourceName.ifBlank { utama.name }.ifBlank {
+                                    utama.url.substringAfter("://", utama.url).substringBefore('/')
+                                },
                             varian = varian,
                             lanjutMs = pb.resumeMs,
                             prevId = pb.prevId,

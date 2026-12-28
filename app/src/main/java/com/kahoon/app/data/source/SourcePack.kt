@@ -18,10 +18,8 @@ data class SourcePack(
     val base: String = "",
     /** Header yang selalu ikut (UA, Accept, Accept-Language). */
     val headers: Map<String, String> = emptyMap(),
-
     /** Kalau diisi, sumber memakai API JSON; mis. https://api.chopper.my.id/api/v1 */
     val apiBase: String = "",
-
     /** Halaman beranda: sumber section (dan hero kalau ada). */
     val homePath: String = "/",
     /** Kelas penanda section di beranda; "" = beranda tidak dipecah section. */
@@ -32,12 +30,10 @@ data class SourcePack(
     val heroSection: String = "",
     /** Kata kunci judul blok "terkait" di halaman detail. */
     val relatedHeading: String = "terkait",
-
     val listPath: String = "/wp-json/wp/v2/posts?per_page=24&orderby=date&order=desc&page={page}",
     val searchPath: String = "/wp-json/wp/v2/search?search={query}&per_page=20&subtype=post",
     /** "index" = daftar dari kartu beranda, "rest" = dari API WordPress. */
     val listSource: String = "index",
-
     val detailPath: String = "/{slug}/",
     val episodePath: String = "/{slug}-episode-{n}/",
     val playPath: String = "/play/v/{vid}/?q=1080",
@@ -45,7 +41,6 @@ data class SourcePack(
     val episodeRegex: String = "-episode-(\\d+(?:\\.\\d+)?)",
     val streamRegex: String = "https?://[^\"'\\s<>]+?\\.m3u8[^\"'\\s<>]*",
     val streamReferer: String = "/",
-
     val itemLabel: String = "Episode",
     val singleLabel: String = "Tonton",
     /** "exo" = HLS langsung; "web" = iframe situs di WebView. */
@@ -88,7 +83,10 @@ data class SourceHome(
 )
 
 /** Chip metadata di layar detail (mis. "Genre" / "Hentai"). */
-data class SourceChip(val label: String, val value: String)
+data class SourceChip(
+    val label: String,
+    val value: String,
+)
 
 /** Detail satu judul; satu bentuk untuk semua kategori. */
 data class SourceQuality(

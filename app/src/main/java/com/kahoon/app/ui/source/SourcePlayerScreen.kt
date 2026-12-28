@@ -34,9 +34,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.BrightnessMedium
@@ -227,7 +227,8 @@ private fun ExoPlayerBox(
         val lanjut = if (resumeDipakai) player.currentPosition else play.lanjutMs
         resumeDipakai = true
         val media =
-            MediaItem.Builder()
+            MediaItem
+                .Builder()
                 .setUri(url)
                 .apply { varianAktif?.mime?.takeIf { it.isNotBlank() }?.let { setMimeType(it) } }
                 .build()
@@ -656,7 +657,11 @@ private fun ExoPlayerBox(
                 contentAlignment = Alignment.Center,
             ) {
                 Column(
-                    Modifier.widthIn(max = 360.dp).fillMaxWidth().liquidGlass(RoundedCornerShape(24.dp), dark = true, backdrop = glassBackdrop).padding(24.dp),
+                    Modifier
+                        .widthIn(max = 360.dp)
+                        .fillMaxWidth()
+                        .liquidGlass(RoundedCornerShape(24.dp), dark = true, backdrop = glassBackdrop)
+                        .padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(stringResource(R.string.source_player_rejected), color = Color.White)
@@ -695,14 +700,18 @@ private fun ExoPlayerBox(
                                 val server = k.sourceName.takeIf { it.isNotBlank() } ?: play.serverLabel
                                 if (server.isNotBlank()) Text(stringResource(R.string.watch_server, server))
                             },
-                            trailingContent = if (aktif) {
-                                { Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary) }
-                            } else null,
+                            trailingContent =
+                                if (aktif) {
+                                    { Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary) }
+                                } else {
+                                    null
+                                },
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            modifier = Modifier.clickable {
-                                varianAktif = k
-                                ganggu()
-                            },
+                            modifier =
+                                Modifier.clickable {
+                                    varianAktif = k
+                                    ganggu()
+                                },
                         )
                     }
                 }
@@ -767,10 +776,11 @@ private fun TransportButton(
     IconButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier
-            .size(48.dp)
-            .alpha(if (enabled) 1f else 0.5f)
-            .liquidGlass(CircleShape, dark = true, backdrop = backdrop),
+        modifier =
+            Modifier
+                .size(48.dp)
+                .alpha(if (enabled) 1f else 0.5f)
+                .liquidGlass(CircleShape, dark = true, backdrop = backdrop),
     ) {
         Icon(
             icon,

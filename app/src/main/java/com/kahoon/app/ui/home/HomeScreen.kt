@@ -1,62 +1,27 @@
 package com.kahoon.app.ui.home
 
-import androidx.compose.foundation.Image
-
-import com.kahoon.app.R
-import com.kahoon.app.ui.components.CoachMarks
-import com.kahoon.app.ui.components.CoachStep
-import com.kahoon.app.ui.components.CoachTargets
-import com.kahoon.app.ui.components.LocalCoachTargets
-import com.kahoon.app.ui.components.coachTarget
-import com.kahoon.app.ui.components.rememberTour
-import com.kahoon.app.ui.components.ListCardShape
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
-import kotlin.math.ceil
-import com.kahoon.app.util.typeLabel
-import com.kahoon.app.util.episodeShortLabel
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
-import com.kahoon.app.ui.settings.rememberRestoreFlow
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material.icons.rounded.Restore
-import com.kahoon.app.ui.components.KahoonSnackbarHost
-import com.kahoon.app.ui.components.IconWithTooltip
-import androidx.compose.foundation.layout.heightIn
-import com.kahoon.app.ui.components.LocalNavBarPadding
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.Spring
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -66,9 +31,12 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -78,15 +46,23 @@ import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SystemUpdateAlt
@@ -97,8 +73,10 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -107,84 +85,105 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import com.kahoon.app.ui.theme.PlusJakarta
-import com.kahoon.app.ui.components.ImageScrim
-import com.kahoon.app.ui.components.liquidGlass
-import com.kahoon.app.ui.glass.backdrop.backdrops.layerBackdrop
-import com.kahoon.app.ui.glass.backdrop.backdrops.rememberLayerBackdrop
-import com.kahoon.app.ui.glass.backdrop.isRenderEffectSupported
-import com.kahoon.app.ui.components.Pill
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.launch
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.ui.draw.blur
-import androidx.compose.ui.draw.BlurredEdgeTreatment
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalConfiguration
-import com.kahoon.app.ui.source.SourceSwitchState
-import com.kahoon.app.ui.source.SourceSwitchSlot
-import com.kahoon.app.ui.source.SourceHomeScreen
-import com.kahoon.app.data.source.SourceRegistry
-import com.kahoon.app.data.source.SourcePack
-import kotlinx.coroutines.flow.collect
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.LocalIndication
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
-import com.kahoon.app.ui.motion.Motion
-import com.kahoon.app.ui.motion.sharedPosterKey
-import com.kahoon.app.ui.motion.sharedKey
-import com.kahoon.app.ui.motion.pressScale
-import com.kahoon.app.ui.motion.OpenAnime
+import com.kahoon.app.R
 import com.kahoon.app.data.Anime
 import com.kahoon.app.data.UpdateRepository
 import com.kahoon.app.data.local.MangaHistoryEntity
 import com.kahoon.app.data.local.WatchHistoryEntity
+import com.kahoon.app.data.source.SourcePack
+import com.kahoon.app.data.source.SourceRegistry
+import com.kahoon.app.ui.components.CoachMarks
+import com.kahoon.app.ui.components.CoachStep
+import com.kahoon.app.ui.components.CoachTargets
 import com.kahoon.app.ui.components.ContinueWatchingCard
 import com.kahoon.app.ui.components.ErrorState
+import com.kahoon.app.ui.components.IconWithTooltip
+import com.kahoon.app.ui.components.ImageScrim
+import com.kahoon.app.ui.components.KahoonSnackbarHost
+import com.kahoon.app.ui.components.ListCardShape
+import com.kahoon.app.ui.components.LocalCoachTargets
+import com.kahoon.app.ui.components.LocalNavBarPadding
 import com.kahoon.app.ui.components.NetImage
-import com.kahoon.app.ui.components.RefreshHairline
+import com.kahoon.app.ui.components.Pill
 import com.kahoon.app.ui.components.PosterRow
+import com.kahoon.app.ui.components.RefreshHairline
 import com.kahoon.app.ui.components.SectionHeader
-import com.kahoon.app.ui.novel.NovelHomeScreen
-import com.kahoon.app.ui.novel.NovelHomeViewModel
+import com.kahoon.app.ui.components.SkeletonBox
+import com.kahoon.app.ui.components.coachTarget
+import com.kahoon.app.ui.components.liquidGlass
+import com.kahoon.app.ui.components.rememberTour
+import com.kahoon.app.ui.glass.backdrop.backdrops.layerBackdrop
+import com.kahoon.app.ui.glass.backdrop.backdrops.rememberLayerBackdrop
+import com.kahoon.app.ui.glass.backdrop.isRenderEffectSupported
 import com.kahoon.app.ui.manga.KomikHomeScreen
 import com.kahoon.app.ui.manga.KomikHomeViewModel
-import com.kahoon.app.ui.components.SkeletonBox
+import com.kahoon.app.ui.motion.Motion
+import com.kahoon.app.ui.motion.OpenAnime
+import com.kahoon.app.ui.motion.pressScale
+import com.kahoon.app.ui.motion.sharedKey
+import com.kahoon.app.ui.motion.sharedPosterKey
+import com.kahoon.app.ui.novel.NovelHomeScreen
+import com.kahoon.app.ui.novel.NovelHomeViewModel
+import com.kahoon.app.ui.settings.rememberRestoreFlow
+import com.kahoon.app.ui.source.SourceHomeScreen
+import com.kahoon.app.ui.source.SourceSwitchSlot
+import com.kahoon.app.ui.source.SourceSwitchState
+import com.kahoon.app.ui.theme.PlusJakarta
 import com.kahoon.app.util.airTime
 import com.kahoon.app.util.compactNumber
-import com.kahoon.app.util.relativeTime
+import com.kahoon.app.util.episodeShortLabel
 import com.kahoon.app.util.kahoonViewModel
+import com.kahoon.app.util.relativeTime
+import com.kahoon.app.util.typeLabel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
+import kotlin.math.ceil
 
 @Composable
 fun HomeRoute(
@@ -200,18 +199,28 @@ fun HomeRoute(
     onKomikClick: (mangaId: String) -> Unit,
     onKomikRead: (mangaId: String, chapterId: String) -> Unit,
 ) {
-    val vm: HomeViewModel = kahoonViewModel { c, _ ->
-        HomeViewModel(
-            c.animeRepository, c.libraryRepository, c.updateRepository, c.settingsStore,
-            c.networkStatus, c.backupRepository, c.mangaLibrary, c.mangaRepository, c.appInstaller,
-        )
-    }
-    val novelVm: NovelHomeViewModel = kahoonViewModel { c, _ ->
-        NovelHomeViewModel(c.novelRepository, c.settingsStore)
-    }
-    val komikVm: KomikHomeViewModel = kahoonViewModel { c, _ ->
-        KomikHomeViewModel(c.mangaRepository, c.mangaLibrary)
-    }
+    val vm: HomeViewModel =
+        kahoonViewModel { c, _ ->
+            HomeViewModel(
+                c.animeRepository,
+                c.libraryRepository,
+                c.updateRepository,
+                c.settingsStore,
+                c.networkStatus,
+                c.backupRepository,
+                c.mangaLibrary,
+                c.mangaRepository,
+                c.appInstaller,
+            )
+        }
+    val novelVm: NovelHomeViewModel =
+        kahoonViewModel { c, _ ->
+            NovelHomeViewModel(c.novelRepository, c.settingsStore)
+        }
+    val komikVm: KomikHomeViewModel =
+        kahoonViewModel { c, _ ->
+            KomikHomeViewModel(c.mangaRepository, c.mangaLibrary)
+        }
     val novelState by novelVm.state.collectAsStateWithLifecycle()
     val komikState by komikVm.state.collectAsStateWithLifecycle()
     val category by vm.homeCategory.collectAsStateWithLifecycle()
@@ -252,138 +261,147 @@ fun HomeRoute(
     }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    val restore = rememberRestoreFlow(
-        vm.backup,
-        onRestored = { vm.dismissRestorePrompt() },
-        onMessage = { message -> scope.launch { snackbar.showSnackbar(message) } },
-    )
+    val restore =
+        rememberRestoreFlow(
+            vm.backup,
+            onRestored = { vm.dismissRestorePrompt() },
+            onMessage = { message -> scope.launch { snackbar.showSnackbar(message) } },
+        )
     val tourTargets = remember { CoachTargets() }
     val homeTour = rememberTour("home")
-    val tourSteps = listOf(
-        CoachStep("home-hero", stringResource(R.string.tour_home_hero_title), stringResource(R.string.tour_home_hero_text)),
-        CoachStep("home-quick", stringResource(R.string.tour_home_quick_title), stringResource(R.string.tour_home_quick_text)),
-        CoachStep("home-hot", stringResource(R.string.tour_home_hot_title), stringResource(R.string.tour_home_hot_text)),
-    )
+    val tourSteps =
+        listOf(
+            CoachStep("home-hero", stringResource(R.string.tour_home_hero_title), stringResource(R.string.tour_home_hero_text)),
+            CoachStep("home-quick", stringResource(R.string.tour_home_quick_title), stringResource(R.string.tour_home_quick_text)),
+            CoachStep("home-hot", stringResource(R.string.tour_home_hot_title), stringResource(R.string.tour_home_hot_text)),
+        )
     Box(Modifier.fillMaxSize()) {
         CompositionLocalProvider(LocalCoachTargets provides tourTargets) {
-        val paket = if (mature) packs.firstOrNull() else null
-        val kategori = when {
-            category == "novel" -> "novel"
-            category == "komik" -> "komik"
-            switch.hentai && paket != null -> "sumber"
-            else -> "anime"
-        }
-        // Siklus kategori: Anime -> Novel -> Komik -> Anime.
-        val nextCategory = when (category) {
-            "anime" -> "novel"
-            "novel" -> "komik"
-            else -> "anime"
-        }
-        val cycleCategory = { vm.setHomeCategory(nextCategory) }
-        // Fade through: layar lama keluar cepat, layar baru masuk dengan fade + scale kecil.
-        AnimatedContent(
-            targetState = kategori,
-            modifier = Modifier.fillMaxSize(),
-            transitionSpec = {
-                (
-                    fadeIn(tween(210, delayMillis = 90, easing = Motion.EmphasizedDecelerate)) +
-                        scaleIn(
-                            tween(210, delayMillis = 90, easing = Motion.EmphasizedDecelerate),
-                            initialScale = 0.96f,
-                        )
-                    ).togetherWith(fadeOut(tween(90, easing = Motion.EmphasizedAccelerate)))
-            },
-            label = "kategori",
-        ) { k ->
-        if (k == "novel") {
-            NovelHomeScreen(
-                state = novelState,
-                onNovelClick = onNovelClick,
-                onRead = onNovelRead,
-                onToggleBookmark = novelVm::toggleBookmark,
-                onRefresh = novelVm::refresh,
-                onSearch = onSearch,
-                onSettings = onSettings,
-                listState = novelList,
-                categoryLabel = "Novel",
-                onCategoryClick = cycleCategory,
-            )
-        } else if (k == "komik") {
-            KomikHomeScreen(
-                state = komikState,
-                onMangaClick = onKomikClick,
-                onRead = onKomikRead,
-                onToggleFavorite = komikVm::toggleFavorite,
-                onRefresh = komikVm::refresh,
-                onSearch = onSearch,
-                onSettings = onSettings,
-                listState = komikList,
-                categoryLabel = "Komik",
-                onCategoryClick = cycleCategory,
-                update = update,
-                install = install,
-                onInstallUpdate = vm::installUpdate,
-                onDismissUpdate = vm::dismissUpdate,
-                showRestore = showRestore,
-                onRestore = restore,
-                onDismissRestore = { vm.dismissRestorePrompt() },
-                mangaUpdates = state.updates.manga,
-            )
-        } else if (k == "sumber" && paket != null) {
-            SourceHomeScreen(
-                pack = paket,
-                listState = sourceList,
-                onSearch = onSearch,
-                onSettings = onSettings,
-                onLayar = { layarSumber = it },
-                categoryLabel = paket.name,
-                onCategoryClick = cycleCategory,
+            val paket = if (mature) packs.firstOrNull() else null
+            val kategori =
+                when {
+                    category == "novel" -> "novel"
+                    category == "komik" -> "komik"
+                    switch.hentai && paket != null -> "sumber"
+                    else -> "anime"
+                }
+            // Siklus kategori: Anime -> Novel -> Komik -> Anime.
+            val nextCategory =
+                when (category) {
+                    "anime" -> "novel"
+                    "novel" -> "komik"
+                    else -> "anime"
+                }
+            val cycleCategory = { vm.setHomeCategory(nextCategory) }
+            // Fade through: layar lama keluar cepat, layar baru masuk dengan fade + scale kecil.
+            AnimatedContent(
+                targetState = kategori,
                 modifier = Modifier.fillMaxSize(),
+                transitionSpec = {
+                    (
+                        fadeIn(tween(210, delayMillis = 90, easing = Motion.EmphasizedDecelerate)) +
+                            scaleIn(
+                                tween(210, delayMillis = 90, easing = Motion.EmphasizedDecelerate),
+                                initialScale = 0.96f,
+                            )
+                    ).togetherWith(fadeOut(tween(90, easing = Motion.EmphasizedAccelerate)))
+                },
+                label = "kategori",
+            ) { k ->
+                if (k == "novel") {
+                    NovelHomeScreen(
+                        state = novelState,
+                        onNovelClick = onNovelClick,
+                        onRead = onNovelRead,
+                        onToggleBookmark = novelVm::toggleBookmark,
+                        onRefresh = novelVm::refresh,
+                        onSearch = onSearch,
+                        onSettings = onSettings,
+                        listState = novelList,
+                        categoryLabel = "Novel",
+                        onCategoryClick = cycleCategory,
+                    )
+                } else if (k == "komik") {
+                    KomikHomeScreen(
+                        state = komikState,
+                        onMangaClick = onKomikClick,
+                        onRead = onKomikRead,
+                        onToggleFavorite = komikVm::toggleFavorite,
+                        onRefresh = komikVm::refresh,
+                        onSearch = onSearch,
+                        onSettings = onSettings,
+                        listState = komikList,
+                        categoryLabel = "Komik",
+                        onCategoryClick = cycleCategory,
+                        update = update,
+                        install = install,
+                        onInstallUpdate = vm::installUpdate,
+                        onDismissUpdate = vm::dismissUpdate,
+                        showRestore = showRestore,
+                        onRestore = restore,
+                        onDismissRestore = { vm.dismissRestorePrompt() },
+                        mangaUpdates = state.updates.manga,
+                    )
+                } else if (k == "sumber" && paket != null) {
+                    SourceHomeScreen(
+                        pack = paket,
+                        listState = sourceList,
+                        onSearch = onSearch,
+                        onSettings = onSettings,
+                        onLayar = { layarSumber = it },
+                        categoryLabel = paket.name,
+                        onCategoryClick = cycleCategory,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    HomeScreen(
+                        state = state,
+                        favoriteIds = favoriteIds,
+                        onToggleFavorite = vm::toggleFavorite,
+                        todayLabel = stringResource(vm.today.full),
+                        onRefresh = vm::refresh,
+                        update = update,
+                        install = install,
+                        onInstallUpdate = vm::installUpdate,
+                        onDismissUpdate = vm::dismissUpdate,
+                        showRestore = showRestore,
+                        onRestore = restore,
+                        onDismissRestore = { vm.dismissRestorePrompt() },
+                        onAnimeClick = onAnimeClick,
+                        onContinue = onContinue,
+                        onMangaContinue = onMangaContinue,
+                        onHideContinue = vm::hideFromContinue,
+                        onSearch = onSearch,
+                        onSettings = onSettings,
+                        onSchedule = onSchedule,
+                        onExplore = onExplore,
+                        categoryLabel = "Anime",
+                        onCategoryClick = cycleCategory,
+                        listState = animeList,
+                    )
+                }
+            }
+            if (layarSumber == "beranda" && category == "anime") {
+                SourceSwitchSlot(
+                    state = switch,
+                    packs = if (mature) packs else emptyList(),
+                    onChange = { hentai ->
+                        switch.hentai = hentai
+                        vm.setHomeSource(if (hentai) (packs.firstOrNull()?.id ?: "anime") else "anime")
+                    },
+                    modifier =
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = LocalNavBarPadding.current + 12.dp),
+                )
+            }
+            KahoonSnackbarHost(
+                snackbar,
+                Modifier.align(Alignment.BottomCenter).padding(bottom = LocalNavBarPadding.current),
             )
-        } else HomeScreen(
-            state = state,
-            favoriteIds = favoriteIds,
-            onToggleFavorite = vm::toggleFavorite,
-            todayLabel = stringResource(vm.today.full),
-            onRefresh = vm::refresh,
-            update = update,
-            install = install,
-            onInstallUpdate = vm::installUpdate,
-            onDismissUpdate = vm::dismissUpdate,
-            showRestore = showRestore,
-            onRestore = restore,
-            onDismissRestore = { vm.dismissRestorePrompt() },
-            onAnimeClick = onAnimeClick,
-            onContinue = onContinue,
-            onMangaContinue = onMangaContinue,
-            onHideContinue = vm::hideFromContinue,
-            onSearch = onSearch,
-            onSettings = onSettings,
-            onSchedule = onSchedule,
-            onExplore = onExplore,
-            categoryLabel = "Anime",
-            onCategoryClick = cycleCategory,
-            listState = animeList,
-        )
-        }
-        if (layarSumber == "beranda" && category == "anime") SourceSwitchSlot(
-            state = switch,
-            packs = if (mature) packs else emptyList(),
-            onChange = { hentai ->
-                switch.hentai = hentai
-                vm.setHomeSource(if (hentai) (packs.firstOrNull()?.id ?: "anime") else "anime")
-            },
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = LocalNavBarPadding.current + 12.dp),
-        )
-        KahoonSnackbarHost(
-            snackbar,
-            Modifier.align(Alignment.BottomCenter).padding(bottom = LocalNavBarPadding.current),
-        )
-        if (homeTour.pending && category == "anime") {
-            CoachMarks(steps = tourSteps, targets = tourTargets, onDone = { homeTour.dismiss() })
-        }
+            if (homeTour.pending && category == "anime") {
+                CoachMarks(steps = tourSteps, targets = tourTargets, onDone = { homeTour.dismiss() })
+            }
         }
     }
 }
@@ -423,9 +441,10 @@ private fun HomeScreen(
 
     // The bar turns tonal once the hero card has mostly slid underneath it.
     val density = LocalDensity.current
-    val solidThresholdPx = with(density) {
-        (heroBleedHeightDp(density.fontScale, LocalConfiguration.current.screenHeightDp) * 0.55f).dp.toPx()
-    }
+    val solidThresholdPx =
+        with(density) {
+            (heroBleedHeightDp(density.fontScale, LocalConfiguration.current.screenHeightDp) * 0.55f).dp.toPx()
+        }
     val solid by remember(solidThresholdPx) {
         derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > solidThresholdPx }
     }
@@ -600,7 +619,9 @@ private fun HomeScreen(
                         val seasonRes = LocalContext.current.resources
                         val viewsFmt = stringResource(R.string.browse_views, "%1\$s")
                         PosterRow(
-                            feed.thisSeason, feed.loading, { onAnimeClick(it, "home-season") },
+                            feed.thisSeason,
+                            feed.loading,
+                            { onAnimeClick(it, "home-season") },
                             origin = "home-season",
                             metaInCard = true,
                             caption = { viewsFmt.format(compactNumber(seasonRes, it.views)) },
@@ -641,7 +662,11 @@ private fun HomeScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Suppress("FunctionNaming")
 @Composable
-internal fun UpdateBanner(info: UpdateRepository.UpdateInfo, onClick: () -> Unit, onDismiss: () -> Unit) {
+internal fun UpdateBanner(
+    info: UpdateRepository.UpdateInfo,
+    onClick: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     Surface(
         onClick = onClick,
         color = MaterialTheme.colorScheme.primaryContainer,
@@ -692,9 +717,14 @@ internal fun UpdatesSummary(updates: HomeUpdates) {
 }
 
 /** Manga half of the Lanjutkan shelf: a tonal surfaceContainer card mirroring ContinueWatchingCard. */
+@Suppress("FunctionNaming", "UnusedPrivateMember")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MangaContinueCard(entry: MangaHistoryEntity, onClick: () -> Unit, onHide: () -> Unit) {
+private fun MangaContinueCard(
+    entry: MangaHistoryEntity,
+    onClick: () -> Unit,
+    onHide: () -> Unit,
+) {
     val progress = if (entry.pageCount > 0) ((entry.page + 1f) / entry.pageCount).coerceIn(0f, 1f) else 0f
     val press = remember { MutableInteractionSource() }
     Surface(
@@ -730,9 +760,12 @@ private fun MangaContinueCard(entry: MangaHistoryEntity, onClick: () -> Unit, on
                 )
                 IconButton(
                     onClick = onHide,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(4.dp)
-                        .background(ImageScrim.copy(alpha = 0.55f), CircleShape)
-                        .size(28.dp),
+                    modifier =
+                        Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(4.dp)
+                            .background(ImageScrim.copy(alpha = 0.55f), CircleShape)
+                            .size(28.dp),
                 ) {
                     Icon(Icons.Rounded.Close, stringResource(R.string.ux_hide_continue), tint = Color.White, modifier = Modifier.size(16.dp))
                 }
@@ -759,7 +792,10 @@ private fun MangaContinueCard(entry: MangaHistoryEntity, onClick: () -> Unit, on
 /** Tonal restore banner: tertiaryContainer card with a fully rounded filled-tonal action. */
 @Suppress("FunctionNaming")
 @Composable
-internal fun RestoreBanner(onRestore: () -> Unit, onDismiss: () -> Unit) {
+internal fun RestoreBanner(
+    onRestore: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     Surface(
         color = MaterialTheme.colorScheme.tertiaryContainer,
         contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
@@ -790,7 +826,12 @@ internal fun RestoreBanner(onRestore: () -> Unit, onDismiss: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Suppress("FunctionNaming")
 @Composable
-internal fun UpdateSheet(info: UpdateRepository.UpdateInfo, install: HomeViewModel.Install, onInstall: () -> Unit, onDismiss: () -> Unit) {
+internal fun UpdateSheet(
+    info: UpdateRepository.UpdateInfo,
+    install: HomeViewModel.Install,
+    onInstall: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -807,9 +848,13 @@ internal fun UpdateSheet(info: UpdateRepository.UpdateInfo, install: HomeViewMod
             when (install) {
                 is HomeViewModel.Install.Downloading -> {
                     Text(stringResource(R.string.browse_update_downloading), style = MaterialTheme.typography.labelLarge)
-                    if (install.progress >= 0f) LinearProgressIndicator(progress = { install.progress }, modifier = Modifier.fillMaxWidth())
-                    else LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if (install.progress >= 0f) {
+                        LinearProgressIndicator(progress = { install.progress }, modifier = Modifier.fillMaxWidth())
+                    } else {
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                    }
                 }
+
                 else -> {
                     if (install == HomeViewModel.Install.Failed) {
                         Text(stringResource(R.string.browse_update_failed), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
@@ -856,11 +901,12 @@ private fun QuickSummaryRow(
     val firstSched = today.firstOrNull()
 
     val leftPoster = entry?.let { it.animePoster.ifBlank { it.animeCover } } ?: fallback?.poster.orEmpty()
-    val leftOverline = if (entry != null) {
-        res.getString(R.string.browse_quick_continue, episodeShortLabel(entry.episodeNumber))
-    } else {
-        res.getString(R.string.browse_quick_start)
-    }
+    val leftOverline =
+        if (entry != null) {
+            res.getString(R.string.browse_quick_continue, episodeShortLabel(entry.episodeNumber))
+        } else {
+            res.getString(R.string.browse_quick_start)
+        }
     val leftTitle = entry?.animeTitle ?: fallback?.title ?: res.getString(R.string.browse_quick_start_title)
 
     Row(
@@ -876,16 +922,20 @@ private fun QuickSummaryRow(
         ) {
             if (entry != null && entry.durationMs > 0) {
                 val remainingMin = ceil((entry.durationMs - entry.positionMs).coerceAtLeast(0L) / 60_000.0).toInt()
-                val timeText = when {
-                    remainingMin > 0 -> res.getString(R.string.browse_quick_remaining, remainingMin)
-                    else -> res.getString(R.string.browse_quick_finished)
-                }
+                val timeText =
+                    when {
+                        remainingMin > 0 -> res.getString(R.string.browse_quick_remaining, remainingMin)
+                        else -> res.getString(R.string.browse_quick_finished)
+                    }
                 QuickProgressFooter(entry.progress, timeText)
             } else {
                 Text(
-                    if (entry != null) res.getString(R.string.browse_quick_resume)
-                    else fallback?.let { res.getString(R.string.browse_quick_start_hint, typeLabel(res, it.type)) }
-                        ?: res.getString(R.string.browse_quick_no_history),
+                    if (entry != null) {
+                        res.getString(R.string.browse_quick_resume)
+                    } else {
+                        fallback?.let { res.getString(R.string.browse_quick_start_hint, typeLabel(res, it.type)) }
+                            ?: res.getString(R.string.browse_quick_no_history)
+                    },
                     fontSize = 10.5.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -901,12 +951,13 @@ private fun QuickSummaryRow(
             onClick = onSchedule,
             modifier = Modifier.weight(1f),
         ) {
-            val sub = firstSched?.let { a ->
-                listOfNotNull(
-                    a.title,
-                    a.nextAirTime.takeIf { it.isNotBlank() }?.let { airTime(it) },
-                ).joinToString(" · ") + " ›"
-            } ?: res.getString(R.string.browse_quick_schedule_more)
+            val sub =
+                firstSched?.let { a ->
+                    listOfNotNull(
+                        a.title,
+                        a.nextAirTime.takeIf { it.isNotBlank() }?.let { airTime(it) },
+                    ).joinToString(" · ") + " ›"
+                } ?: res.getString(R.string.browse_quick_schedule_more)
             Text(
                 sub,
                 fontSize = 10.5.sp,
@@ -973,10 +1024,20 @@ private fun QuickSummaryCard(
     }
 }
 
+@Suppress("FunctionNaming")
 @Composable
-private fun QuickProgressFooter(progress: Float, timeText: String) {
+private fun QuickProgressFooter(
+    progress: Float,
+    timeText: String,
+) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f).height(4.dp).clip(CircleShape).background(Color(0xFF22283C))) {
+        Box(
+            Modifier
+                .weight(1f)
+                .height(4.dp)
+                .clip(CircleShape)
+                .background(Color(0xFF22283C)),
+        ) {
             Box(
                 Modifier
                     .fillMaxWidth(progress.coerceIn(0.04f, 1f))
@@ -1001,8 +1062,13 @@ private fun QuickProgressFooter(progress: Float, timeText: String) {
  * fields the backend ships — Penonton = views, Favorit = favorites, Rilis = premiere year (the
  * reference's Skor needs a rating field Kahoon's API does not have).
  */
+@Suppress("FunctionNaming")
 @Composable
-fun TicketRow(items: List<Anime>, modifier: Modifier = Modifier, onClick: (Anime) -> Unit) {
+fun TicketRow(
+    items: List<Anime>,
+    modifier: Modifier = Modifier,
+    onClick: (Anime) -> Unit,
+) {
     val screenW = LocalConfiguration.current.screenWidthDp
     val width = (screenW - 52).coerceIn(266, 322).dp
     LazyRow(
@@ -1016,8 +1082,14 @@ fun TicketRow(items: List<Anime>, modifier: Modifier = Modifier, onClick: (Anime
     }
 }
 
+@Suppress("FunctionNaming")
 @Composable
-private fun TicketCard(anime: Anime, rank: Int, width: Dp, onClick: (Anime) -> Unit) {
+private fun TicketCard(
+    anime: Anime,
+    rank: Int,
+    width: Dp,
+    onClick: (Anime) -> Unit,
+) {
     val res = LocalContext.current.resources
     val posterW = width * 0.38f
     val shape = remember(width) { TicketShape(20.dp, posterW, 10.dp) }
@@ -1076,7 +1148,10 @@ private fun TicketCard(anime: Anime, rank: Int, width: Dp, onClick: (Anime) -> U
             Text(
                 listOfNotNull(
                     typeLabel(res, anime.type).takeIf { it.isNotBlank() },
-                    anime.genres.take(2).takeIf { it.isNotEmpty() }?.joinToString(" · "),
+                    anime.genres
+                        .take(2)
+                        .takeIf { it.isNotEmpty() }
+                        ?.joinToString(" · "),
                 ).joinToString(" · "),
                 fontSize = 11.5.sp,
                 fontWeight = FontWeight.Medium,
@@ -1137,8 +1212,14 @@ private fun TicketCard(anime: Anime, rank: Int, width: Dp, onClick: (Anime) -> U
     }
 }
 
+@Suppress("FunctionNaming")
 @Composable
-private fun TicketMetric(label: String, value: String, color: Color, modifier: Modifier) {
+private fun TicketMetric(
+    label: String,
+    value: String,
+    color: Color,
+    modifier: Modifier,
+) {
     Column(modifier) {
         Text(
             label,
@@ -1223,11 +1304,12 @@ private fun FeaturedStudioCard(
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
             color = Color(0xFF090B11),
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(14.dp)
-                .background(Color(0xFFFBBF24), RoundedCornerShape(999.dp))
-                .padding(horizontal = 10.dp, vertical = 4.dp),
+            modifier =
+                Modifier
+                    .align(Alignment.TopStart)
+                    .padding(14.dp)
+                    .background(Color(0xFFFBBF24), RoundedCornerShape(999.dp))
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
         )
         Row(
             Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
@@ -1250,7 +1332,10 @@ private fun FeaturedStudioCard(
                         // The API's `year` is wrong for older catalogue entries (every Ghibli title reports 2024 while
                         // `aired_start` holds the real date), so use displayYear, which prefers the date.
                         anime.displayYear.takeIf { it.isNotBlank() },
-                        anime.genres.take(2).takeIf { it.isNotEmpty() }?.joinToString(" · "),
+                        anime.genres
+                            .take(2)
+                            .takeIf { it.isNotEmpty() }
+                            ?.joinToString(" · "),
                     ).joinToString(" · "),
                     fontSize = 11.5.sp,
                     color = Color(0xFFB8C0D0),
@@ -1278,8 +1363,14 @@ private fun FeaturedStudioCard(
     }
 }
 
+@Suppress("FunctionNaming")
 @Composable
-private fun PosterTrioCard(anime: Anime, modifier: Modifier, onClick: (Anime) -> Unit, badgeText: String? = null) {
+private fun PosterTrioCard(
+    anime: Anime,
+    modifier: Modifier,
+    onClick: (Anime) -> Unit,
+    badgeText: String? = null,
+) {
     val res = LocalContext.current.resources
     val shape = RoundedCornerShape(12.dp)
     Box(
@@ -1310,11 +1401,12 @@ private fun PosterTrioCard(anime: Anime, modifier: Modifier, onClick: (Anime) ->
             fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
             color = Color(0xFFFBBF24),
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(8.dp)
-                .background(Color(0xFF080A10).copy(alpha = 0.85f), RoundedCornerShape(999.dp))
-                .padding(horizontal = 7.dp, vertical = 3.dp),
+            modifier =
+                Modifier
+                    .align(Alignment.TopStart)
+                    .padding(8.dp)
+                    .background(Color(0xFF080A10).copy(alpha = 0.85f), RoundedCornerShape(999.dp))
+                    .padding(horizontal = 7.dp, vertical = 3.dp),
         )
         Text(
             anime.title,
@@ -1338,7 +1430,11 @@ private class TicketShape(
     private val notchX: Dp,
     private val notchRadius: Dp,
 ) : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: LayoutDirection,
+        density: Density,
+    ): Outline {
         val r = with(density) { corner.toPx() }.coerceAtMost(size.minDimension / 2f)
         val nr = with(density) { notchRadius.toPx() }
         // Compose may request the outline at Size.Zero before the node is measured. The notch clamp
@@ -1352,22 +1448,23 @@ private class TicketShape(
             return Outline.Rounded(RoundRect(Rect(0f, 0f, w, h), CornerRadius(r, r)))
         }
         val nx = with(density) { notchX.toPx() }.coerceIn(min, max)
-        val path = Path().apply {
-            moveTo(r, 0f)
-            lineTo(nx - nr, 0f)
-            arcTo(Rect(nx - nr, -nr, nx + nr, nr), 180f, -180f, false)
-            lineTo(w - r, 0f)
-            arcTo(Rect(w - 2 * r, 0f, w, 2 * r), -90f, 90f, false)
-            lineTo(w, h - r)
-            arcTo(Rect(w - 2 * r, h - 2 * r, w, h), 0f, 90f, false)
-            lineTo(nx + nr, h)
-            arcTo(Rect(nx - nr, h - nr, nx + nr, h + nr), 0f, -180f, false)
-            lineTo(r, h)
-            arcTo(Rect(0f, h - 2 * r, 2 * r, h), 90f, 90f, false)
-            lineTo(0f, r)
-            arcTo(Rect(0f, 0f, 2 * r, 2 * r), 180f, 90f, false)
-            close()
-        }
+        val path =
+            Path().apply {
+                moveTo(r, 0f)
+                lineTo(nx - nr, 0f)
+                arcTo(Rect(nx - nr, -nr, nx + nr, nr), 180f, -180f, false)
+                lineTo(w - r, 0f)
+                arcTo(Rect(w - 2 * r, 0f, w, 2 * r), -90f, 90f, false)
+                lineTo(w, h - r)
+                arcTo(Rect(w - 2 * r, h - 2 * r, w, h), 0f, 90f, false)
+                lineTo(nx + nr, h)
+                arcTo(Rect(nx - nr, h - nr, nx + nr, h + nr), 0f, -180f, false)
+                lineTo(r, h)
+                arcTo(Rect(0f, h - 2 * r, 2 * r, h), 90f, 90f, false)
+                lineTo(0f, r)
+                arcTo(Rect(0f, 0f, 2 * r, 2 * r), 180f, 90f, false)
+                close()
+            }
         return Outline.Generic(path)
     }
 }
@@ -1425,8 +1522,13 @@ fun HomeTopBar(
 }
 
 /** Switch kategori di kanan atas top bar: teks kategori aktif + panah; ketuk untuk pindah kategori. */
+@Suppress("FunctionNaming")
 @Composable
-private fun CategorySwitchButton(label: String, onDark: Boolean, onClick: () -> Unit) {
+private fun CategorySwitchButton(
+    label: String,
+    onDark: Boolean,
+    onClick: () -> Unit,
+) {
     val color = if (onDark) androidx.compose.ui.graphics.Color.White else MaterialTheme.colorScheme.onSurface
     Row(
         Modifier.clickable { onClick() }.padding(horizontal = 8.dp, vertical = 6.dp),
@@ -1435,8 +1537,26 @@ private fun CategorySwitchButton(label: String, onDark: Boolean, onClick: () -> 
         AnimatedContent(
             targetState = label,
             transitionSpec = {
-                (fadeIn(androidx.compose.animation.core.tween(160)) + slideInVertically(androidx.compose.animation.core.tween(160)) { it / 2 }) togetherWith
-                    (fadeOut(androidx.compose.animation.core.tween(120)) + slideOutVertically(androidx.compose.animation.core.tween(120)) { -it / 2 })
+                (
+                    fadeIn(
+                        androidx.compose.animation.core
+                            .tween(160),
+                    ) +
+                        slideInVertically(
+                            androidx.compose.animation.core
+                                .tween(160),
+                        ) { it / 2 }
+                ) togetherWith
+                    (
+                        fadeOut(
+                            androidx.compose.animation.core
+                                .tween(120),
+                        ) +
+                            slideOutVertically(
+                                androidx.compose.animation.core
+                                    .tween(120),
+                            ) { -it / 2 }
+                    )
             },
             label = "kategoriSwitch",
         ) { target ->
@@ -1465,14 +1585,26 @@ fun Wordmark() {
     )
 }
 
-
 /** The API's images are small: decode one tiny and blur it, so the stretched backdrop never shows its pixels. */
+@Suppress("FunctionNaming", "UnusedPrivateMember")
 @Composable
-private fun AmbientBackdrop(url: String, modifier: Modifier = Modifier) {
+private fun AmbientBackdrop(
+    url: String,
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
     AsyncImage(
         // Own cache key, so this tiny bitmap never stands in for the sharp poster. Below Android 12 blur is a no-op; the upscale still softens it.
-        model = remember(url) { ImageRequest.Builder(context).data(url).size(64).memoryCacheKey("$url#ambient").crossfade(250).build() },
+        model =
+            remember(url) {
+                ImageRequest
+                    .Builder(context)
+                    .data(url)
+                    .size(64)
+                    .memoryCacheKey("$url#ambient")
+                    .crossfade(250)
+                    .build()
+            },
         contentDescription = null,
         contentScale = ContentScale.Crop,
         modifier = modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh).blur(36.dp, BlurredEdgeTreatment.Rectangle),
@@ -1597,10 +1729,14 @@ private fun HeroSlide(
                     container = colors.primary,
                     content = colors.onPrimary,
                 )
-                val kind = listOf(
-                    anime.type.takeIf { it.isNotBlank() }?.let { typeLabel(res, it) }.orEmpty(),
-                    anime.displayYear,
-                ).filter { it.isNotBlank() }.joinToString(" · ")
+                val kind =
+                    listOf(
+                        anime.type
+                            .takeIf { it.isNotBlank() }
+                            ?.let { typeLabel(res, it) }
+                            .orEmpty(),
+                        anime.displayYear,
+                    ).filter { it.isNotBlank() }.joinToString(" · ")
                 if (kind.isNotBlank()) {
                     Pill(kind, container = Color.White.copy(alpha = 0.18f), content = Color.White)
                 }
@@ -1662,8 +1798,11 @@ private fun HeroSlide(
                 ) {
                     Icon(
                         if (favorite) Icons.Rounded.Check else Icons.Rounded.Add,
-                        if (favorite) stringResource(R.string.browse_remove_from_library)
-                        else stringResource(R.string.browse_add_to_library),
+                        if (favorite) {
+                            stringResource(R.string.browse_remove_from_library)
+                        } else {
+                            stringResource(R.string.browse_add_to_library)
+                        },
                         tint = if (favorite) colors.onPrimary else Color.White,
                     )
                 }
@@ -1687,8 +1826,11 @@ private fun HeroSlide(
                                 .width(w)
                                 .clip(CircleShape)
                                 .background(
-                                    if (selected) colors.primary
-                                    else Color.White.copy(alpha = 0.35f),
+                                    if (selected) {
+                                        colors.primary
+                                    } else {
+                                        Color.White.copy(alpha = 0.35f)
+                                    },
                                 ),
                         )
                     }
@@ -1702,8 +1844,13 @@ private fun HeroSlide(
  * Terpopuler: a vertical chart of gradient cards. The poster sits left, a rank-tinted wash bleeds to the right under
  * the title, and the rank numeral is drawn in that same gradient. Ranks 1–3 get gold / blue / violet, the rest slate.
  */
+@Suppress("FunctionNaming")
 @Composable
-fun PopularChart(items: List<Anime>, onClick: (Anime) -> Unit, origin: String) {
+fun PopularChart(
+    items: List<Anime>,
+    onClick: (Anime) -> Unit,
+    origin: String,
+) {
     Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
         items.forEachIndexed { index, anime ->
             PopularRow(anime, index + 1, origin, onClick)
@@ -1712,15 +1859,22 @@ fun PopularChart(items: List<Anime>, onClick: (Anime) -> Unit, origin: String) {
 }
 
 /** Colour pair for a rank: 1 gold, 2 sky blue, 3 lavender; the rest neutral slate. */
-private fun rankColors(rank: Int): Pair<Color, Color> = when (rank) {
-    1 -> Color(0xFFFFCB57) to Color(0xFFFF7A2F)
-    2 -> Color(0xFF7FB2FF) to Color(0xFF3B6BFF)
-    3 -> Color(0xFFC99BFF) to Color(0xFF7B4DFF)
-    else -> Color(0xFF93A0B8) to Color(0xFF5E6A82)
-}
+private fun rankColors(rank: Int): Pair<Color, Color> =
+    when (rank) {
+        1 -> Color(0xFFFFCB57) to Color(0xFFFF7A2F)
+        2 -> Color(0xFF7FB2FF) to Color(0xFF3B6BFF)
+        3 -> Color(0xFFC99BFF) to Color(0xFF7B4DFF)
+        else -> Color(0xFF93A0B8) to Color(0xFF5E6A82)
+    }
 
+@Suppress("FunctionNaming")
 @Composable
-private fun PopularRow(anime: Anime, rank: Int, origin: String, onClick: (Anime) -> Unit) {
+private fun PopularRow(
+    anime: Anime,
+    rank: Int,
+    origin: String,
+    onClick: (Anime) -> Unit,
+) {
     val res = LocalContext.current.resources
     val (c1, c2) = rankColors(rank)
     val shape = RoundedCornerShape(16.dp)
@@ -1761,11 +1915,12 @@ private fun PopularRow(anime: Anime, rank: Int, origin: String, onClick: (Anime)
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            val meta = listOf(
-                typeLabel(res, anime.type).takeIf { it.isNotBlank() },
-                anime.displayYear.takeIf { it.isNotBlank() },
-                anime.views.takeIf { it > 0 }?.let { compactNumber(res, it) + " ditonton" },
-            ).filterNotNull().joinToString(" · ")
+            val meta =
+                listOf(
+                    typeLabel(res, anime.type).takeIf { it.isNotBlank() },
+                    anime.displayYear.takeIf { it.isNotBlank() },
+                    anime.views.takeIf { it > 0 }?.let { compactNumber(res, it) + " ditonton" },
+                ).filterNotNull().joinToString(" · ")
             if (meta.isNotBlank()) {
                 Text(
                     meta,
@@ -1779,14 +1934,15 @@ private fun PopularRow(anime: Anime, rank: Int, origin: String, onClick: (Anime)
         }
         Text(
             "$rank",
-            style = TextStyle(
-                fontFamily = PlusJakarta,
-                fontSize = 52.sp,
-                lineHeight = 52.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = (-0.04).em,
-                brush = Brush.linearGradient(listOf(c1, c2)),
-            ),
+            style =
+                TextStyle(
+                    fontFamily = PlusJakarta,
+                    fontSize = 52.sp,
+                    lineHeight = 52.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.04).em,
+                    brush = Brush.linearGradient(listOf(c1, c2)),
+                ),
             modifier = Modifier.align(Alignment.CenterEnd).padding(end = 16.dp),
         )
     }

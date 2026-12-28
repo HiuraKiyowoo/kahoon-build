@@ -57,21 +57,26 @@ fun SourceSwitchBar(
                 Modifier
                     .clip(RoundedCornerShape(50))
                     .background(
-                        if (active) MaterialTheme.colorScheme.primary
-                        else androidx.compose.ui.graphics.Color.Transparent,
-                    )
-                    .clickable(enabled = !active) {
+                        if (active) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            androidx.compose.ui.graphics.Color.Transparent
+                        },
+                    ).clickable(enabled = !active) {
                         onChange(i == 1)
                         state.visible = true
-                    }
-                    .padding(horizontal = 18.dp, vertical = 8.dp),
+                    }.padding(horizontal = 18.dp, vertical = 8.dp),
             ) {
                 Text(
                     label,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                    color = if (active) MaterialTheme.colorScheme.onPrimary
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color =
+                        if (active) {
+                            MaterialTheme.colorScheme.onPrimary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
                 )
             }
         }

@@ -1,10 +1,10 @@
 package com.kahoon.app.ui.explore
 
-import com.kahoon.app.R
 import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.kahoon.app.R
 import com.kahoon.app.data.Anime
 import com.kahoon.app.data.AnimeRepository
 import com.kahoon.app.data.LibraryRepository
@@ -34,8 +34,12 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-enum class StatusFilter(@StringRes val label: Int) {
-    ALL(R.string.browse_all), ONGOING(R.string.common_status_airing), FINISHED(R.string.common_status_finished),
+enum class StatusFilter(
+    @StringRes val label: Int,
+) {
+    ALL(R.string.browse_all),
+    ONGOING(R.string.common_status_airing),
+    FINISHED(R.string.common_status_finished),
 }
 
 /** Which media category the Jelajah grid shows. ALL dipertahankan untuk kompatibilitas JSON lama. */
@@ -54,13 +58,17 @@ data class ExploreFilters(
     /** Media category: keeps Anime, Novel and Komik results from mixing. */
     val category: ExploreCategory = ExploreCategory.ALL,
 ) {
-    val activeCount: Int get() = genres.size + listOfNotNull(
-        status.takeIf { it != StatusFilter.ALL },
-        type.takeIf { it != TypeFilter.ALL },
-    ).size
+    val activeCount: Int get() =
+        genres.size +
+            listOfNotNull(
+                status.takeIf { it != StatusFilter.ALL },
+                type.takeIf { it != TypeFilter.ALL },
+            ).size
 }
 
-enum class NovelSort(val label: String) {
+enum class NovelSort(
+    val label: String,
+) {
     POPULAR("Terpopuler"),
     RATING("Rating tertinggi"),
     LATEST("Terbaru"),
@@ -78,12 +86,14 @@ data class NovelFilters(
     val country: String = "",
     val sort: NovelSort = NovelSort.POPULAR,
 ) {
-    val activeCount: Int get() = genres.size + listOfNotNull(
-        status.takeIf { it.isNotBlank() },
-        format.takeIf { it.isNotBlank() },
-        country.takeIf { it.isNotBlank() },
-        sort.takeIf { it != NovelSort.POPULAR },
-    ).size
+    val activeCount: Int get() =
+        genres.size +
+            listOfNotNull(
+                status.takeIf { it.isNotBlank() },
+                format.takeIf { it.isNotBlank() },
+                country.takeIf { it.isNotBlank() },
+                sort.takeIf { it != NovelSort.POPULAR },
+            ).size
 
     val isFiltered: Boolean get() = query.isNotBlank() || activeCount > 0
 }
@@ -115,15 +125,16 @@ class ExploreViewModel(
     private val settingsStore: SettingsStore,
     savedState: SavedStateHandle,
 ) : ViewModel() {
-
-    private val _state = MutableStateFlow(
-        ExploreUiState(
-            filters = ExploreFilters(
-                genres = setOfNotNull(savedState.get<String>("genre")?.takeIf { it.isNotBlank() }),
-                category = ExploreCategory.ANIME,
+    private val _state =
+        MutableStateFlow(
+            ExploreUiState(
+                filters =
+                    ExploreFilters(
+                        genres = setOfNotNull(savedState.get<String>("genre")?.takeIf { it.isNotBlank() }),
+                        category = ExploreCategory.ANIME,
+                    ),
             ),
-        ),
-    )
+        )
     val state: StateFlow<ExploreUiState> = _state.asStateFlow()
 
     val recentSearches: StateFlow<List<String>> =
@@ -148,7 +159,15 @@ class ExploreViewModel(
             settingsStore.matureContent.distinctUntilChanged().drop(1).collect { enabled ->
                 if (!enabled) {
                     _state.update { s ->
-                        s.copy(filters = s.filters.copy(genres = s.filters.genres.filterNot(::isMatureAnimeGenre).toSet()))
+                        s.copy(
+                            filters =
+                                s.filters.copy(
+                                    genres =
+                                        s.filters.genres
+                                            .filterNot(::isMatureAnimeGenre)
+                                            .toSet(),
+                                ),
+                        )
                     }
                 }
                 reload()
@@ -162,10 +181,11 @@ class ExploreViewModel(
     fun onQueryChange(query: String) {
         _state.update { it.copy(filters = it.filters.copy(query = query)) }
         debounceJob?.cancel()
-        debounceJob = viewModelScope.launch {
-            delay(450)
-            reload()
-        }
+        debounceJob =
+            viewModelScope.launch {
+                delay(450)
+                reload()
+            }
     }
 
     fun submitSearch(query: String = _state.value.filters.query) {
@@ -181,12 +201,17 @@ class ExploreViewModel(
     }
 
     fun removeRecent(query: String) = viewModelScope.launch { library.removeSearch(query) }
+
     fun clearRecent() = viewModelScope.launch { library.clearSearches() }
 
     fun toggleGenre(genre: String) = updateFilters { it.copy(genres = if (genre in it.genres) it.genres - genre else it.genres + genre) }
+
     fun setStatus(status: StatusFilter) = updateFilters { it.copy(status = status) }
+
     fun setType(type: TypeFilter) = updateFilters { it.copy(type = type) }
+
     fun setSort(sort: SortOrder) = updateFilters { it.copy(sort = sort) }
+
     fun clearFilters() = updateFilters { it.copy(genres = emptySet(), status = StatusFilter.ALL, type = TypeFilter.ALL) }
 
     fun setCategory(category: ExploreCategory) {
@@ -207,8 +232,11 @@ class ExploreViewModel(
         if (after == before) return
         _state.update { it.copy(filters = after) }
         // Sort, query, type and genre affect the server query; status is filtered client-side.
-        if (after.sort != before.sort || after.query != before.query || after.type != before.type || after.genres != before.genres) reload()
-        else refilter(fillPage = true)
+        if (after.sort != before.sort || after.query != before.query || after.type != before.type || after.genres != before.genres) {
+            reload()
+        } else {
+            refilter(fillPage = true)
+        }
     }
 
     fun reload() {
@@ -227,71 +255,79 @@ class ExploreViewModel(
     private fun searchAnimekompi(query: String) {
         animekompiJob?.cancel()
         val q = query.trim()
-        animekompiJob = viewModelScope.launch {
-            _state.update { it.copy(animekompiLoading = true) }
-            val result = try {
-                if (q.length >= 2) {
-                    repo.animekompiSearch(q)
-                } else {
-                    coroutineScope {
-                        (1..3).map { page -> async { repo.animekompiBrowse("popular", page).getOrDefault(emptyList()) } }
-                            .awaitAll().flatten().let { Result.success(it) }
+        animekompiJob =
+            viewModelScope.launch {
+                _state.update { it.copy(animekompiLoading = true) }
+                val result =
+                    try {
+                        if (q.length >= 2) {
+                            repo.animekompiSearch(q)
+                        } else {
+                            coroutineScope {
+                                (1..3)
+                                    .map { page -> async { repo.animekompiBrowse("popular", page).getOrDefault(emptyList()) } }
+                                    .awaitAll()
+                                    .flatten()
+                                    .let { Result.success(it) }
+                            }
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Result.failure(e)
                     }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Result.failure(e)
+                feed.append(result.getOrDefault(emptyList()).take(if (q.length >= 2) 50 else 60))
+                _state.update { it.copy(animekompiLoading = false) }
+                refilter(fillPage = false)
             }
-            feed.append(result.getOrDefault(emptyList()).take(if (q.length >= 2) 50 else 60))
-            _state.update { it.copy(animekompiLoading = false) }
-            refilter(fillPage = false)
-        }
     }
 
     fun loadMore() {
         val s = _state.value
         if (s.endReached || (loadJob?.isActive == true)) return
-        loadJob = viewModelScope.launch {
-            _state.update { it.copy(loadingMore = !it.loading, error = null) }
-            val startCount = _state.value.results.size
-            // Genre/status filtering can be client-side, so keep fetching until enough new matches show up.
-            repeat(MAX_PAGES_PER_BATCH) {
-                val f = _state.value.filters
-                val page = try {
-                    repo.explore(nextPage, f.sort, f.query, f.type.apiType, f.genres.sorted().firstOrNull()).getOrThrow()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    _state.update { it.copy(loading = false, loadingMore = false, error = e.friendlyText()) }
-                    return@launch
+        loadJob =
+            viewModelScope.launch {
+                _state.update { it.copy(loadingMore = !it.loading, error = null) }
+                val startCount = _state.value.results.size
+                // Genre/status filtering can be client-side, so keep fetching until enough new matches show up.
+                repeat(MAX_PAGES_PER_BATCH) {
+                    val f = _state.value.filters
+                    val page =
+                        try {
+                            repo.explore(nextPage, f.sort, f.query, f.type.apiType, f.genres.sorted().firstOrNull()).getOrThrow()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            _state.update { it.copy(loading = false, loadingMore = false, error = e.friendlyText()) }
+                            return@launch
+                        }
+                    nextPage++
+                    feed.append(page)
+                    val end = page.size < AnimeApiService.EXPLORE_PAGE_SIZE
+                    if (end) _state.update { it.copy(endReached = true) }
+                    val matches = refilter(fillPage = false)
+                    if (end || matches - startCount >= MIN_BATCH) {
+                        _state.update { it.copy(loading = false, loadingMore = false) }
+                        return@launch
+                    }
                 }
-                nextPage++
-                feed.append(page)
-                val end = page.size < AnimeApiService.EXPLORE_PAGE_SIZE
-                if (end) _state.update { it.copy(endReached = true) }
-                val matches = refilter(fillPage = false)
-                if (end || matches - startCount >= MIN_BATCH) {
-                    _state.update { it.copy(loading = false, loadingMore = false) }
-                    return@launch
-                }
+                _state.update { it.copy(loading = false, loadingMore = false) }
             }
-            _state.update { it.copy(loading = false, loadingMore = false) }
-        }
     }
 
     private fun refilter(fillPage: Boolean): Int {
         val f = _state.value.filters
-        val filtered = feed.list.filter { a ->
-            matchesGenres(a, f.genres) &&
-                when (f.status) {
-                    StatusFilter.ALL -> true
-                    StatusFilter.ONGOING -> a.isOngoing
-                    StatusFilter.FINISHED -> !a.isOngoing && !a.isUpcoming
-                } &&
-                // Server-filtered pages already match; keyword searches are type-filtered here.
-                f.type.matches(a.type)
-        }
+        val filtered =
+            feed.list.filter { a ->
+                matchesGenres(a, f.genres) &&
+                    when (f.status) {
+                        StatusFilter.ALL -> true
+                        StatusFilter.ONGOING -> a.isOngoing
+                        StatusFilter.FINISHED -> !a.isOngoing && !a.isUpcoming
+                    } &&
+                    // Server-filtered pages already match; keyword searches are type-filtered here.
+                    f.type.matches(a.type)
+            }
         // "Terbaru" has no server support: each page arrives in popular order, so sort the whole list by release
         // date here. Stable, so ties keep the server's ranking.
         val merged = if (f.sort == SortOrder.LATEST) filtered.sortedByDescending { it.airedStart } else filtered
@@ -307,10 +343,11 @@ class ExploreViewModel(
     fun onNovelQueryChange(query: String) {
         _state.update { it.copy(novelFilters = it.novelFilters.copy(query = query)) }
         novelDebounce?.cancel()
-        novelDebounce = viewModelScope.launch {
-            delay(if (query.isBlank()) 0L else 400L)
-            applyNovel()
-        }
+        novelDebounce =
+            viewModelScope.launch {
+                delay(if (query.isBlank()) 0L else 400L)
+                applyNovel()
+            }
     }
 
     fun submitNovelSearch(query: String = _state.value.novelFilters.query) {
@@ -320,13 +357,17 @@ class ExploreViewModel(
         applyNovel()
     }
 
-    fun toggleNovelGenre(genre: String) = updateNovelFilters {
-        it.copy(genres = if (genre in it.genres) it.genres - genre else it.genres + genre)
-    }
+    fun toggleNovelGenre(genre: String) =
+        updateNovelFilters {
+            it.copy(genres = if (genre in it.genres) it.genres - genre else it.genres + genre)
+        }
 
     fun setNovelStatus(status: String) = updateNovelFilters { it.copy(status = status) }
+
     fun setNovelFormat(format: String) = updateNovelFilters { it.copy(format = if (it.format == format) "" else format) }
+
     fun setNovelCountry(country: String) = updateNovelFilters { it.copy(country = if (it.country == country) "" else country) }
+
     fun setNovelSort(sort: NovelSort) = updateNovelFilters { it.copy(sort = sort) }
 
     fun clearNovelFilters() = updateNovelFilters { NovelFilters() }
@@ -361,54 +402,76 @@ class ExploreViewModel(
 
     private fun loadNovelCatalog(force: Boolean) {
         novelJob?.cancel()
-        novelJob = viewModelScope.launch {
-            _state.update { it.copy(novelLoading = true, novelError = null) }
-            try {
-                val catalog = if (force) {
-                    novelRepository.catalog(forceRefresh = true)
-                } else {
-                    novelRepository.cachedCatalog() ?: novelRepository.catalog()
+        novelJob =
+            viewModelScope.launch {
+                _state.update { it.copy(novelLoading = true, novelError = null) }
+                try {
+                    val catalog =
+                        if (force) {
+                            novelRepository.catalog(forceRefresh = true)
+                        } else {
+                            novelRepository.cachedCatalog() ?: novelRepository.catalog()
+                        }
+                    novelCatalog = catalog
+                    novelCatalogLoaded = true
+                    val genres = dedupeGenreNames(catalog.flatMap { it.genres }).sortedBy { it.lowercase() }
+                    val formats =
+                        catalog
+                            .map { it.format }
+                            .filter { it.isNotBlank() }
+                            .distinct()
+                            .sorted()
+                    _state.update { s ->
+                        s.copy(
+                            novelGenres = genres,
+                            novelFormats = formats,
+                            novelCatalogSize = catalog.size,
+                            novelResults = filterNovel(catalog, s.novelFilters),
+                            novelLoading = false,
+                            novelError = null,
+                        )
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    _state.update { it.copy(novelLoading = false, novelError = e.friendlyText(), novelResults = emptyList()) }
                 }
-                novelCatalog = catalog
-                novelCatalogLoaded = true
-                val genres = dedupeGenreNames(catalog.flatMap { it.genres }).sortedBy { it.lowercase() }
-                val formats = catalog.map { it.format }.filter { it.isNotBlank() }.distinct().sorted()
-                _state.update { s ->
-                    s.copy(
-                        novelGenres = genres,
-                        novelFormats = formats,
-                        novelCatalogSize = catalog.size,
-                        novelResults = filterNovel(catalog, s.novelFilters),
-                        novelLoading = false,
-                        novelError = null,
-                    )
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _state.update { it.copy(novelLoading = false, novelError = e.friendlyText(), novelResults = emptyList()) }
             }
-        }
     }
 
-    private fun filterNovel(catalog: List<Novel>, f: NovelFilters): List<Novel> {
+    private fun filterNovel(
+        catalog: List<Novel>,
+        f: NovelFilters,
+    ): List<Novel> {
         val q = f.query.trim()
-        val filtered = catalog.filter { n ->
-            (q.isBlank() || n.title.contains(q, true) || n.author.contains(q, true) || n.genres.any { it.contains(q, true) }) &&
-                (f.genres.isEmpty() || f.genres.all { g -> n.genres.any { cleanGenreName(it).equals(g, ignoreCase = true) } }) &&
-                (f.status.isBlank() || (n.status.ifBlank { n.storyStatus }).equals(f.status, true)) &&
-                (f.format.isBlank() || n.format.equals(f.format, true)) &&
-                (f.country.isBlank() || n.country.equals(f.country, true))
-        }
+        val filtered =
+            catalog.filter { n ->
+                (q.isBlank() || n.title.contains(q, true) || n.author.contains(q, true) || n.genres.any { it.contains(q, true) }) &&
+                    (f.genres.isEmpty() || f.genres.all { g -> n.genres.any { cleanGenreName(it).equals(g, ignoreCase = true) } }) &&
+                    (f.status.isBlank() || (n.status.ifBlank { n.storyStatus }).equals(f.status, true)) &&
+                    (f.format.isBlank() || n.format.equals(f.format, true)) &&
+                    (f.country.isBlank() || n.country.equals(f.country, true))
+            }
         return when (f.sort) {
-            NovelSort.POPULAR -> filtered.sortedByDescending { it.rawViews }
-            NovelSort.RATING -> filtered.sortedWith(
-                compareByDescending<Novel> { it.rating ?: 0.0 }.thenByDescending { it.rawViews },
-            )
-            NovelSort.LATEST -> filtered.sortedWith(
-                compareByDescending<Novel> { it.releaseYear.toIntOrNull() ?: 0 }.thenByDescending { it.rawViews },
-            )
-            NovelSort.TITLE -> filtered.sortedBy { it.title.lowercase() }
+            NovelSort.POPULAR -> {
+                filtered.sortedByDescending { it.rawViews }
+            }
+
+            NovelSort.RATING -> {
+                filtered.sortedWith(
+                    compareByDescending<Novel> { it.rating ?: 0.0 }.thenByDescending { it.rawViews },
+                )
+            }
+
+            NovelSort.LATEST -> {
+                filtered.sortedWith(
+                    compareByDescending<Novel> { it.releaseYear.toIntOrNull() ?: 0 }.thenByDescending { it.rawViews },
+                )
+            }
+
+            NovelSort.TITLE -> {
+                filtered.sortedBy { it.title.lowercase() }
+            }
         }
     }
 

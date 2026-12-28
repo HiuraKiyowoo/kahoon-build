@@ -14,26 +14,33 @@ class ChopperApi(
     private val pack: SourcePack,
     cacheDir: java.io.File? = null,
 ) : SourceGateway {
-
     private val akar = pack.apiBase.trimEnd('/')
-    private val klien: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(25, TimeUnit.SECONDS)
-        .apply {
-            if (cacheDir != null) cache(okhttp3.Cache(java.io.File(cacheDir, "api"), 24L * 1024 * 1024))
-        }
-        .build()
+    private val klien: OkHttpClient =
+        OkHttpClient
+            .Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(25, TimeUnit.SECONDS)
+            .apply {
+                if (cacheDir != null) cache(okhttp3.Cache(java.io.File(cacheDir, "api"), 24L * 1024 * 1024))
+            }.build()
 
     @Volatile
     override var pesanGagal: String? = null
         private set
 
-    private fun get(jalur: String, kueri: String = ""): JSONObject {
+    private fun get(
+        jalur: String,
+        kueri: String = "",
+    ): JSONObject {
         val url = akar + jalur + kueri
-        val req = okhttp3.Request.Builder().url(url).get()
-            .header("Accept", "application/json")
-            .header("User-Agent", pack.headers["User-Agent"] ?: "okhttp/4.12.0")
-            .build()
+        val req =
+            okhttp3.Request
+                .Builder()
+                .url(url)
+                .get()
+                .header("Accept", "application/json")
+                .header("User-Agent", pack.headers["User-Agent"] ?: "okhttp/4.12.0")
+                .build()
         klien.newCall(req).execute().use { r ->
             val isi = r.body?.string().orEmpty()
             if (!r.isSuccessful) error("Sumber ${pack.name}: HTTP ${r.code} untuk $jalur")
@@ -66,28 +73,32 @@ class ChopperApi(
                     for (j in 0 until it2.length()) it2.optJSONObject(j)?.let { items += item(it) }
                 }
                 val unik = items.distinctBy { it.id.ifBlank { it.slug } }
-                items.clear(); items.addAll(unik)
+                items.clear()
+                items.addAll(unik)
                 if (items.isEmpty()) continue
                 val id = s.optString("id")
                 // Hero dicocokkan lewat id section ("popular") atau judul yang memuat kata kuncinya.
-                val cocokHero = id.equals(pack.heroSection, true) ||
-                    id == "popular" ||
-                    (kunciHero.isNotEmpty() && judul.lowercase().contains(kunciHero))
+                val cocokHero =
+                    id.equals(pack.heroSection, true) ||
+                        id == "popular" ||
+                        (kunciHero.isNotEmpty() && judul.lowercase().contains(kunciHero))
                 if (hero.isEmpty() && cocokHero) {
                     heroDariSection = items
                     continue
                 }
-                sections += SourceSection(
-                    title = judul,
-                    items = items,
-                    id = id,
-                    seeAll = s.optString("see_all").takeIf { it.isNotBlank() && it != "null" }.orEmpty(),
-                    seeAllList = s.optString("see_all_list").takeIf { it.isNotBlank() && it != "null" }.orEmpty(),
-                )
+                sections +=
+                    SourceSection(
+                        title = judul,
+                        items = items,
+                        id = id,
+                        seeAll = s.optString("see_all").takeIf { it.isNotBlank() && it != "null" }.orEmpty(),
+                        seeAllList = s.optString("see_all_list").takeIf { it.isNotBlank() && it != "null" }.orEmpty(),
+                    )
             }
         }
-        val heroBersih = (if (hero.isNotEmpty()) hero else heroDariSection)
-            .distinctBy { it.id.ifBlank { it.slug } }
+        val heroBersih =
+            (if (hero.isNotEmpty()) hero else heroDariSection)
+                .distinctBy { it.id.ifBlank { it.slug } }
         val hasil = SourceHome(heroBersih, sections)
         SourceCache.simpanBeranda(pack.id, hasil)
         return hasil
@@ -97,7 +108,11 @@ class ChopperApi(
         val badges = ArrayList<String>()
         o.optJSONArray("badges")?.let { arr ->
             for (i in 0 until arr.length()) {
-                arr.optJSONObject(i)?.optString("label")?.takeIf { it.isNotBlank() }?.let { badges += it }
+                arr
+                    .optJSONObject(i)
+                    ?.optString("label")
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { badges += it }
             }
         }
         val id = o.optString("id")
@@ -142,15 +157,33 @@ class ChopperApi(
 
         val genre = ArrayList<String>()
         d.optJSONArray("genres")?.let { arr ->
-            for (i in 0 until arr.length()) arr.optJSONObject(i)?.let { g -> teks(g, "name") }?.takeIf { it.isNotBlank() }?.let { genre += it }
+            for (i in 0 until arr.length()) {
+                arr
+                    .optJSONObject(i)
+                    ?.let { g -> teks(g, "name") }
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { genre += it }
+            }
         }
         val cast = ArrayList<String>()
         d.optJSONArray("cast")?.let { arr ->
-            for (i in 0 until arr.length()) arr.optJSONObject(i)?.let { c -> teks(c, "name") }?.takeIf { it.isNotBlank() }?.let { cast += it }
+            for (i in 0 until arr.length()) {
+                arr
+                    .optJSONObject(i)
+                    ?.let { c -> teks(c, "name") }
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { cast += it }
+            }
         }
         val studio = ArrayList<String>()
         d.optJSONArray("studios")?.let { arr ->
-            for (i in 0 until arr.length()) arr.optJSONObject(i)?.let { st -> teks(st, "name") }?.takeIf { it.isNotBlank() }?.let { studio += it }
+            for (i in 0 until arr.length()) {
+                arr
+                    .optJSONObject(i)
+                    ?.let { st -> teks(st, "name") }
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { studio += it }
+            }
         }
 
         val items = ArrayList<SourceEpisode>()
@@ -162,32 +195,35 @@ class ChopperApi(
                 if (epId.isBlank()) continue
                 SourceCache.simpanJenis(epId, jenis)
                 val tanggal = teks(e, "released_at").let { if (it.length > 6 && it.all(Char::isDigit)) detikKeTanggal(it) else it }
-                items += SourceEpisode(
-                    id = epId,
-                    slug = teks(e, "slug"),
-                    label = "Episode $nomor",
-                    number = nomor.toFloatOrNull() ?: 0f,
-                    thumbnail = teks(e, "thumbnail"),
-                    title = teks(e, "title"),
-                    releaseDate = tanggal,
-                )
+                items +=
+                    SourceEpisode(
+                        id = epId,
+                        slug = teks(e, "slug"),
+                        label = "Episode $nomor",
+                        number = nomor.toFloatOrNull() ?: 0f,
+                        thumbnail = teks(e, "thumbnail"),
+                        title = teks(e, "title"),
+                        releaseDate = tanggal,
+                    )
             }
         }
         d.optJSONArray("chapters")?.let { arr ->
             for (i in 0 until arr.length()) {
                 val c = arr.optJSONObject(i) ?: continue
                 val nomor = teks(c, "number")
-                items += SourceEpisode(
-                    id = nomor,
-                    slug = nomor,
-                    label = teks(c, "title").ifBlank { nomor },
-                    direct = true,
-                )
+                items +=
+                    SourceEpisode(
+                        id = nomor,
+                        slug = nomor,
+                        label = teks(c, "title").ifBlank { nomor },
+                        direct = true,
+                    )
             }
         }
 
-        val totalEpisodes = d.optInt("total_episodes", 0).takeIf { it > 0 }
-            ?: items.size.takeIf { it > 1 } ?: 0
+        val totalEpisodes =
+            d.optInt("total_episodes", 0).takeIf { it > 0 }
+                ?: items.size.takeIf { it > 1 } ?: 0
 
         val chips = ArrayList<SourceChip>()
         genre.forEach { chips += SourceChip("Genre", it) }
@@ -204,34 +240,38 @@ class ChopperApi(
             for (i in 0 until arr.length()) arr.optJSONObject(i)?.let { related += item(it) }
         }
 
-        val selesai = SourceDetail(
-            slug = teks(d, "slug").ifBlank { kunci },
-            title = judul,
-            poster = poster,
-            synopsis = sinopsis,
-            chips = chips.distinct(),
-            kind = if (items.size > 1) "series" else "single",
-            items = if (items.isEmpty()) listOf(SourceEpisode(id = kunci, slug = kunci, label = pack.singleLabel, direct = true)) else items,
-            tags = genre.take(4),
-            related = related,
-            views = views,
-            studios = studio,
-            cast = cast,
-            code = teks(d, "code"),
-            released = teks(d, "released_at").let { if (it.length > 6 && it.all(Char::isDigit)) detikKeTanggal(it) else it },
-            durationMin = teks(d, "duration_min").toIntOrNull() ?: 0,
-            censorship = censorship,
-            player = pack.player,
-            alternativeTitle = altTitle,
-            season = season,
-            totalEpisodes = totalEpisodes,
-        )
+        val selesai =
+            SourceDetail(
+                slug = teks(d, "slug").ifBlank { kunci },
+                title = judul,
+                poster = poster,
+                synopsis = sinopsis,
+                chips = chips.distinct(),
+                kind = if (items.size > 1) "series" else "single",
+                items = if (items.isEmpty()) listOf(SourceEpisode(id = kunci, slug = kunci, label = pack.singleLabel, direct = true)) else items,
+                tags = genre.take(4),
+                related = related,
+                views = views,
+                studios = studio,
+                cast = cast,
+                code = teks(d, "code"),
+                released = teks(d, "released_at").let { if (it.length > 6 && it.all(Char::isDigit)) detikKeTanggal(it) else it },
+                durationMin = teks(d, "duration_min").toIntOrNull() ?: 0,
+                censorship = censorship,
+                player = pack.player,
+                alternativeTitle = altTitle,
+                season = season,
+                totalEpisodes = totalEpisodes,
+            )
         SourceCache.simpanDetail(cacheKey, selesai)
         return selesai
     }
 
     /** String aman dari JSONObject: null/JSONObject.NULL/"null" jadi kosong. */
-    private fun teks(o: JSONObject, kunci: String): String {
+    private fun teks(
+        o: JSONObject,
+        kunci: String,
+    ): String {
         val v = o.opt(kunci)
         return when (v) {
             null, JSONObject.NULL -> ""
@@ -247,15 +287,16 @@ class ChopperApi(
         return fmt.format(java.util.Date(detik * 1000))
     }
 
-    /** Jenis konten untuk sebuah id: dari cache beranda, fallback "anime". */
     /**
      * Detail harus memakai jalur jenis yang benar (/anime, /jav, /comic) dan id numerik. Urutan
      * percobaan: jenis yang diingat → tebakan lama dari tag beranda → anime, jav, comic.
+     * Jenis konten untuk sebuah id: dari cache beranda, fallback "anime".
      */
     private fun muatDetail(kunci: String): Pair<String, org.json.JSONObject> {
-        val kandidat = (listOfNotNull(SourceCache.jenis(kunci), jenisDari(kunci)) + listOf("anime", "jav", "comic"))
-            .filter { it.isNotBlank() }
-            .distinct()
+        val kandidat =
+            (listOfNotNull(SourceCache.jenis(kunci), jenisDari(kunci)) + listOf("anime", "jav", "comic"))
+                .filter { it.isNotBlank() }
+                .distinct()
         for (j in kandidat) {
             val hasil = runCatching { data(get("/$j/$kunci")) }.getOrNull()
             if (hasil != null) {
@@ -267,9 +308,10 @@ class ChopperApi(
     }
 
     private fun jenisDari(kunci: String): String {
-        val dariBeranda = SourceCache.beranda(pack.id)?.let { h ->
-            (h.hero + h.sections.flatMap { it.items }).firstOrNull { it.id == kunci }?.tags
-        }
+        val dariBeranda =
+            SourceCache.beranda(pack.id)?.let { h ->
+                (h.hero + h.sections.flatMap { it.items }).firstOrNull { it.id == kunci }?.tags
+            }
         val tag = dariBeranda?.firstOrNull { it.equals("JAV", true) || it.equals("Manga", true) || it.equals("Manhwa", true) || it.equals("Hentai", true) }
         return when {
             tag.equals("JAV", true) -> "jav"
@@ -314,15 +356,16 @@ class ChopperApi(
                         qualities += SourceQuality(label = label, height = q.optInt("height", 0), url = qUrl)
                     }
                 }
-                servers += SourceServer(
-                    id = teks(o, "id"),
-                    name = teks(o, "name").ifBlank { "Server ${i + 1}" },
-                    kind = teks(o, "kind"),
-                    url = url,
-                    headers = headers,
-                    qualities = qualities,
-                    mime = teks(o, "mime"),
-                )
+                servers +=
+                    SourceServer(
+                        id = teks(o, "id"),
+                        name = teks(o, "name").ifBlank { "Server ${i + 1}" },
+                        kind = teks(o, "kind"),
+                        url = url,
+                        headers = headers,
+                        qualities = qualities,
+                        mime = teks(o, "mime"),
+                    )
             }
         }
         if (servers.isEmpty()) return null
@@ -361,22 +404,26 @@ class ChopperApi(
     override fun streamUrl(item: String): Pair<String, Map<String, String>>? {
         pesanGagal = null
         val jenis = SourceCache.jenis(item) ?: jenisDari(item)
-        val jalur = when (jenis) {
-            "jav" -> "/jav/$item/playback"
-            "comic" -> return null
-            else -> "/anime/episode/$item/playback"
-        }
-        val d = runCatching { data(get(jalur)) }.onFailure {
-            pesanGagal = "playback: ${it.message}"
-        }.getOrNull() ?: return null
+        val jalur =
+            when (jenis) {
+                "jav" -> "/jav/$item/playback"
+                "comic" -> return null
+                else -> "/anime/episode/$item/playback"
+            }
+        val d =
+            runCatching { data(get(jalur)) }
+                .onFailure {
+                    pesanGagal = "playback: ${it.message}"
+                }.getOrNull() ?: return null
 
         val servers = d.optJSONArray("servers")
         if (servers == null || servers.length() == 0) {
             pesanGagal = "server tidak tersedia di balasan playback"
             return null
         }
-        val pilih = servers.optJSONObject(d.optInt("default_server", 0).coerceIn(0, servers.length() - 1))
-            ?: servers.optJSONObject(0)
+        val pilih =
+            servers.optJSONObject(d.optInt("default_server", 0).coerceIn(0, servers.length() - 1))
+                ?: servers.optJSONObject(0)
         val url = pilih?.let { teks(it, "url") }.orEmpty()
         if (url.isBlank()) {
             pesanGagal = "URL server kosong"
@@ -395,12 +442,13 @@ class ChopperApi(
 
     override fun playPage(item: String): String? = null
 
-    override fun streamHeaders(): Map<String, String> = mapOf(
-        "User-Agent" to (pack.headers["User-Agent"] ?: "okhttp/4.12.0"),
-        "Accept" to "*/*",
-        // Tanpa Referer situs, CDN membalas 403 (terbukti: 200 hanya dengan header ini).
-        "Referer" to (pack.base.trimEnd('/') + pack.streamReferer),
-    )
+    override fun streamHeaders(): Map<String, String> =
+        mapOf(
+            "User-Agent" to (pack.headers["User-Agent"] ?: "okhttp/4.12.0"),
+            "Accept" to "*/*",
+            // Tanpa Referer situs, CDN membalas 403 (terbukti: 200 hanya dengan header ini).
+            "Referer" to (pack.base.trimEnd('/') + pack.streamReferer),
+        )
 
     override fun search(query: String): List<SourceItem> {
         val q = java.net.URLEncoder.encode(query.trim(), "UTF-8")
@@ -413,8 +461,7 @@ class ChopperApi(
     }
 
     /** Ambil nilai string pertama yang tidak kosong dari beberapa nama kunci. */
-    private fun org.json.JSONObject.firstStr(vararg keys: String): String =
-        keys.firstNotNullOfOrNull { k -> optString(k).takeIf { it.isNotBlank() && it != "null" } } ?: ""
+    private fun org.json.JSONObject.firstStr(vararg keys: String): String = keys.firstNotNullOfOrNull { k -> optString(k).takeIf { it.isNotBlank() && it != "null" } } ?: ""
 
     /** /notification → { items: [...], unread: n }. Bentuk item belum terdokumentasi, jadi dibaca defensif. */
     override fun notifications(): List<SourceNotice> {
@@ -426,25 +473,31 @@ class ChopperApi(
                 val judul = o.firstStr("title", "subject", "name", "heading")
                 val isi = o.firstStr("body", "message", "content", "description")
                 if (judul.isBlank() && isi.isBlank()) continue
-                out += SourceNotice(
-                    title = judul.ifBlank { "Pengumuman" },
-                    body = isi,
-                    date = o.firstStr("created_at", "date", "published_at", "time"),
-                    unread = !o.optBoolean("is_read", false),
-                )
+                out +=
+                    SourceNotice(
+                        title = judul.ifBlank { "Pengumuman" },
+                        body = isi,
+                        date = o.firstStr("created_at", "date", "published_at", "time"),
+                        unread = !o.optBoolean("is_read", false),
+                    )
             }
         }
         return out
     }
 
     /** "Lihat semua" memakai /<jenis>?list=<daftar>&page=N (mis. /anime?list=latest, /comic?list=popular). */
-    override fun catalogList(jenis: String, list: String, page: Int): List<SourceItem> {
+    override fun catalogList(
+        jenis: String,
+        list: String,
+        page: Int,
+    ): List<SourceItem> {
         val cacheKey = "${pack.id}|api|daftar|$jenis|$list|$page"
         SourceCache.daftar(cacheKey)?.let { return it }
-        val q = buildString {
-            if (list.isNotBlank()) append("?list=").append(java.net.URLEncoder.encode(list, "UTF-8"))
-            append(if (list.isNotBlank()) "&" else "?").append("page=").append(page)
-        }
+        val q =
+            buildString {
+                if (list.isNotBlank()) append("?list=").append(java.net.URLEncoder.encode(list, "UTF-8"))
+                append(if (list.isNotBlank()) "&" else "?").append("page=").append(page)
+            }
         val d = data(get("/$jenis$q"))
         val out = ArrayList<SourceItem>()
         d.optJSONArray("items")?.let { arr ->
@@ -476,7 +529,10 @@ class ChopperApi(
     }
 
     /** /anime?genre=<slug>&page=N → 24 kartu per halaman. */
-    override fun catalog(genreSlug: String, page: Int): List<SourceItem> {
+    override fun catalog(
+        genreSlug: String,
+        page: Int,
+    ): List<SourceItem> {
         val cacheKey = "${pack.id}|api|katalog|$genreSlug|$page"
         SourceCache.daftar(cacheKey)?.let { return it }
         val d = data(get("/anime", "?genre=" + java.net.URLEncoder.encode(genreSlug, "UTF-8") + "&page=$page"))
@@ -499,12 +555,13 @@ class ChopperApi(
         val j = jenis.ifBlank { "anime" }
         val cacheKey = "${pack.id}|api|filter|$j|$list|$status|$genreSlug|$page"
         SourceCache.daftar(cacheKey)?.let { return it }
-        val kueri = buildList {
-            if (list.isNotBlank()) add("list=" + java.net.URLEncoder.encode(list, "UTF-8"))
-            if (status.isNotBlank()) add("status=" + java.net.URLEncoder.encode(status, "UTF-8"))
-            if (genreSlug.isNotBlank()) add("genre=" + java.net.URLEncoder.encode(genreSlug, "UTF-8"))
-            add("page=$page")
-        }.joinToString("&")
+        val kueri =
+            buildList {
+                if (list.isNotBlank()) add("list=" + java.net.URLEncoder.encode(list, "UTF-8"))
+                if (status.isNotBlank()) add("status=" + java.net.URLEncoder.encode(status, "UTF-8"))
+                if (genreSlug.isNotBlank()) add("genre=" + java.net.URLEncoder.encode(genreSlug, "UTF-8"))
+                add("page=$page")
+            }.joinToString("&")
         val d = data(get("/$j", "?$kueri"))
         val out = ArrayList<SourceItem>()
         d.optJSONArray("items")?.let { arr ->

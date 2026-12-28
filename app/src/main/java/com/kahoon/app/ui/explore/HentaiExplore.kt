@@ -67,8 +67,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private fun matchesHentaiFamily(item: SourceItem, family: String): Boolean =
-    item.family.isBlank() || item.family.equals(family, ignoreCase = true)
+private fun matchesHentaiFamily(
+    item: SourceItem,
+    family: String,
+): Boolean = item.family.isBlank() || item.family.equals(family, ignoreCase = true)
 
 /** Muat satu halaman katalog/search Hentai; [append] menambah ke daftar yang sudah tampil. */
 @Suppress("TooGenericExceptionCaught")
@@ -90,65 +92,69 @@ internal suspend fun loadHentaiPage(
         state.loading = true
         state.error = null
     }
-    val hasil: Result<List<SourceItem>> = try {
-        Result.success(
-            withContext(Dispatchers.IO) {
-                if (q.length >= 2) {
-                    if (page > 1) {
-                        emptyList()
+    val hasil: Result<List<SourceItem>> =
+        try {
+            Result.success(
+                withContext(Dispatchers.IO) {
+                    if (q.length >= 2) {
+                        if (page > 1) {
+                            emptyList()
+                        } else {
+                            engine
+                                .search(q)
+                                .filter { matchesHentaiFamily(it, family) }
+                        }
                     } else {
-                        engine.search(q)
-                            .filter { matchesHentaiFamily(it, family) }
+                        engine.catalogFiltered(
+                            jenis = family,
+                            list = order,
+                            status = if (family == "anime") status else "",
+                            genreSlug = if (family == "anime") genre else "",
+                            page = page,
+                        )
                     }
-                } else {
-                    engine.catalogFiltered(
-                        jenis = family,
-                        list = order,
-                        status = if (family == "anime") status else "",
-                        genreSlug = if (family == "anime") genre else "",
-                        page = page,
-                    )
-                }
-            },
-        )
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        Result.failure(e)
-    }
-    hasil.onSuccess { list ->
-        if (append) {
-            val seen = state.items.mapTo(HashSet()) { it.id.ifBlank { it.slug } }
-            state.items = state.items + list.filter { seen.add(it.id.ifBlank { it.slug }) }
-            state.page = page
-            state.loadingMore = false
-            state.endReached = q.length >= 2 || list.size < 24
-        } else {
-            state.items = list
-            state.page = page
-            state.loading = false
-            state.loadingMore = false
-            state.endReached = q.length >= 2 || list.size < 24
+                },
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
         }
-    }.onFailure { err ->
-        if (append) {
-            state.loadingMore = false
-            state.endReached = true
-        } else {
-            state.loading = false
-            state.items = emptyList()
-            state.error = err.message ?: "Gagal memuat"
+    hasil
+        .onSuccess { list ->
+            if (append) {
+                val seen = state.items.mapTo(HashSet()) { it.id.ifBlank { it.slug } }
+                state.items = state.items + list.filter { seen.add(it.id.ifBlank { it.slug }) }
+                state.page = page
+                state.loadingMore = false
+                state.endReached = q.length >= 2 || list.size < 24
+            } else {
+                state.items = list
+                state.page = page
+                state.loading = false
+                state.loadingMore = false
+                state.endReached = q.length >= 2 || list.size < 24
+            }
+        }.onFailure { err ->
+            if (append) {
+                state.loadingMore = false
+                state.endReached = true
+            } else {
+                state.loading = false
+                state.items = emptyList()
+                state.error = err.message ?: "Gagal memuat"
+            }
         }
-    }
 }
 
-internal fun SourceItem.toExplorePoster(): Anime = Anime(
-    id = id.ifBlank { slug },
-    title = title,
-    poster = poster,
-    cover = poster,
-    year = "",
-)
+internal fun SourceItem.toExplorePoster(): Anime =
+    Anime(
+        id = id.ifBlank { slug },
+        title = title,
+        poster = poster,
+        cover = poster,
+        year = "",
+    )
 
 @Suppress("FunctionNaming")
 @Composable
@@ -174,7 +180,11 @@ internal fun HentaiFilterBar(state: HentaiExploreState) {
                     state.genreName = ""
                 } else {
                     state.genreSlug = slug
-                    state.genreName = state.genres.firstOrNull { it.slug == slug }?.name.orEmpty()
+                    state.genreName =
+                        state.genres
+                            .firstOrNull { it.slug == slug }
+                            ?.name
+                            .orEmpty()
                 }
             },
             onClear = {
@@ -188,22 +198,31 @@ internal fun HentaiFilterBar(state: HentaiExploreState) {
 
 @Suppress("FunctionNaming")
 @Composable
-internal fun HentaiResultsHeader(state: HentaiExploreState, onRandom: (SourceItem) -> Unit) {
+internal fun HentaiResultsHeader(
+    state: HentaiExploreState,
+    onRandom: (SourceItem) -> Unit,
+) {
     var menuOpen by remember { mutableStateOf(false) }
-    val familyLabel = when (state.family) {
-        "comic" -> "Komik Hentai"
-        "jav" -> "JAV"
-        else -> "Hentai"
-    }
-    val title = state.appliedQuery.trim().takeIf { it.isNotEmpty() }?.let { "Hasil untuk “$it”" }
-        ?: state.genreName.takeIf { it.isNotBlank() }
-        ?: familyLabel
+    val familyLabel =
+        when (state.family) {
+            "comic" -> "Komik Hentai"
+            "jav" -> "JAV"
+            else -> "Hentai"
+        }
+    val title =
+        state.appliedQuery
+            .trim()
+            .takeIf { it.isNotEmpty() }
+            ?.let { "Hasil untuk “$it”" }
+            ?: state.genreName.takeIf { it.isNotBlank() }
+            ?: familyLabel
     val orderLabel = if (state.order == "popular") "Populer" else "Terbaru"
-    val statusLabel = when (state.status) {
-        "ongoing" -> "Berjalan"
-        "completed" -> "Tamat"
-        else -> null
-    }
+    val statusLabel =
+        when (state.status) {
+            "ongoing" -> "Berjalan"
+            "completed" -> "Tamat"
+            else -> null
+        }
     Row(
         Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -220,11 +239,12 @@ internal fun HentaiResultsHeader(state: HentaiExploreState, onRandom: (SourceIte
             label = { Text(stringResource(R.string.browse_random)) },
             leadingIcon = { Icon(Icons.Rounded.Casino, null, Modifier.size(18.dp)) },
             shape = RoundedCornerShape(50),
-            colors = AssistChipDefaults.assistChipColors(
-                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                labelColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                leadingIconContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-            ),
+            colors =
+                AssistChipDefaults.assistChipColors(
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    labelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    leadingIconContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                ),
             modifier = Modifier.padding(end = 8.dp),
         )
         Box {
@@ -232,10 +252,11 @@ internal fun HentaiResultsHeader(state: HentaiExploreState, onRandom: (SourceIte
                 onClick = { menuOpen = true },
                 shape = RoundedCornerShape(50),
                 contentPadding = PaddingValues(start = 16.dp, end = 12.dp),
-                colors = ButtonDefaults.filledTonalButtonColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                ),
+                colors =
+                    ButtonDefaults.filledTonalButtonColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    ),
             ) {
                 Icon(Icons.Rounded.Sort, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
@@ -255,12 +276,16 @@ internal fun HentaiResultsHeader(state: HentaiExploreState, onRandom: (SourceIte
                 listOf("latest" to "Terbaru", "popular" to "Populer").forEach { (value, label) ->
                     DropdownMenuItem(
                         text = { Text(label) },
-                        onClick = { state.order = value; menuOpen = false },
+                        onClick = {
+                            state.order = value
+                            menuOpen = false
+                        },
                         trailingIcon = { if (state.order == value) Icon(Icons.Rounded.Check, null) },
-                        colors = MenuDefaults.itemColors(
-                            textColor = MaterialTheme.colorScheme.onSurface,
-                            trailingIconColor = MaterialTheme.colorScheme.primary,
-                        ),
+                        colors =
+                            MenuDefaults.itemColors(
+                                textColor = MaterialTheme.colorScheme.onSurface,
+                                trailingIconColor = MaterialTheme.colorScheme.primary,
+                            ),
                     )
                 }
                 if (state.family == "anime") {
@@ -269,12 +294,16 @@ internal fun HentaiResultsHeader(state: HentaiExploreState, onRandom: (SourceIte
                     listOf("" to "Semua", "ongoing" to "Berjalan", "completed" to "Tamat").forEach { (value, label) ->
                         DropdownMenuItem(
                             text = { Text(label) },
-                            onClick = { state.status = value; menuOpen = false },
+                            onClick = {
+                                state.status = value
+                                menuOpen = false
+                            },
                             trailingIcon = { if (state.status == value) Icon(Icons.Rounded.Check, null) },
-                            colors = MenuDefaults.itemColors(
-                                textColor = MaterialTheme.colorScheme.onSurface,
-                                trailingIconColor = MaterialTheme.colorScheme.primary,
-                            ),
+                            colors =
+                                MenuDefaults.itemColors(
+                                    textColor = MaterialTheme.colorScheme.onSurface,
+                                    trailingIconColor = MaterialTheme.colorScheme.primary,
+                                ),
                         )
                     }
                 }
@@ -306,7 +335,10 @@ internal fun HentaiResultsGrid(
     val gridState = rememberLazyGridState()
     val nearEnd by remember {
         derivedStateOf {
-            val last = gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            val last =
+                gridState.layoutInfo.visibleItemsInfo
+                    .lastOrNull()
+                    ?.index ?: 0
             last >= gridState.layoutInfo.totalItemsCount - 7
         }
     }
@@ -317,48 +349,60 @@ internal fun HentaiResultsGrid(
     }
     val bottom = 16.dp + LocalNavBarPadding.current
     when {
-        state.loading && state.items.isEmpty() -> LazyVerticalGrid(
-            columns = GridCells.Adaptive(108.dp),
-            contentPadding = PaddingValues(start = 16.dp, top = topPad + 16.dp, end = 16.dp, bottom = bottom),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            userScrollEnabled = false,
-        ) { items(12) { PosterSkeleton() } }
-
-        state.error != null && state.items.isEmpty() -> Box(Modifier.padding(top = topPad)) {
-            ErrorState(UiText.raw(state.error.orEmpty()), onRetry = state::retry)
+        state.loading && state.items.isEmpty() -> {
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(108.dp),
+                contentPadding = PaddingValues(start = 16.dp, top = topPad + 16.dp, end = 16.dp, bottom = bottom),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                userScrollEnabled = false,
+            ) { items(12) { PosterSkeleton() } }
         }
 
-        state.items.isEmpty() -> Box(Modifier.padding(top = topPad)) {
-            MessageState(
-                icon = Icons.Rounded.SearchOff,
-                title = stringResource(R.string.browse_no_results),
-                message = stringResource(R.string.browse_no_results_hint),
-                actionLabel = if (state.isFiltered) stringResource(R.string.browse_clear_filters) else null,
-                onAction = if (state.isFiltered) state::clearFilters else null,
-            )
+        state.error != null && state.items.isEmpty() -> {
+            Box(Modifier.padding(top = topPad)) {
+                ErrorState(UiText.raw(state.error.orEmpty()), onRetry = state::retry)
+            }
         }
 
-        else -> LazyVerticalGrid(
-            state = gridState,
-            columns = GridCells.Adaptive(108.dp),
-            contentPadding = PaddingValues(start = 16.dp, top = topPad + 12.dp, end = 16.dp, bottom = bottom),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            items(state.items, key = { it.id.ifBlank { it.slug } }) { item ->
-                PosterCard(
-                    item.toExplorePoster(),
-                    onClick = { onOpen(item) },
-                    modifier = Modifier.animateItem(),
-                    caption = item.subtitle.takeIf { it.isNotBlank() }
-                        ?: item.tags.take(2).joinToString(" · ").takeIf { it.isNotBlank() },
+        state.items.isEmpty() -> {
+            Box(Modifier.padding(top = topPad)) {
+                MessageState(
+                    icon = Icons.Rounded.SearchOff,
+                    title = stringResource(R.string.browse_no_results),
+                    message = stringResource(R.string.browse_no_results_hint),
+                    actionLabel = if (state.isFiltered) stringResource(R.string.browse_clear_filters) else null,
+                    onAction = if (state.isFiltered) state::clearFilters else null,
                 )
             }
-            if (state.loadingMore) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp)
+        }
+
+        else -> {
+            LazyVerticalGrid(
+                state = gridState,
+                columns = GridCells.Adaptive(108.dp),
+                contentPadding = PaddingValues(start = 16.dp, top = topPad + 12.dp, end = 16.dp, bottom = bottom),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                items(state.items, key = { it.id.ifBlank { it.slug } }) { item ->
+                    PosterCard(
+                        item.toExplorePoster(),
+                        onClick = { onOpen(item) },
+                        modifier = Modifier.animateItem(),
+                        caption =
+                            item.subtitle.takeIf { it.isNotBlank() }
+                                ?: item.tags
+                                    .take(2)
+                                    .joinToString(" · ")
+                                    .takeIf { it.isNotBlank() },
+                    )
+                }
+                if (state.loadingMore) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp)
+                        }
                     }
                 }
             }

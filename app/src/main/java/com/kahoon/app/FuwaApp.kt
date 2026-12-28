@@ -1,19 +1,5 @@
 package com.kahoon.app
 
-import com.kahoon.app.data.manga.KomikuSource
-import com.kahoon.app.data.manga.LunesssApi
-import com.kahoon.app.data.manga.LunesssSource
-import com.kahoon.app.data.manga.KakaMangaSource
-import com.kahoon.app.data.manga.MangaParkSource
-import com.kahoon.app.data.manga.RawkumaSource
-import com.kahoon.app.data.manga.ShinigamiApi
-import com.kahoon.app.data.manga.ShinigamiSource
-import com.kahoon.app.data.manga.WebtoonSource
-import com.kahoon.app.data.manga.mangaImageReferer
-import com.kahoon.app.data.manga.MangaDns
-import kotlinx.coroutines.flow.first
-import com.kahoon.app.data.backup.BackupWorker
-import com.kahoon.app.data.backup.BackupRepository
 import android.app.Application
 import coil3.ImageLoader
 import coil3.PlatformContext
@@ -22,57 +8,77 @@ import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
-import okio.Path.Companion.toOkioPath
 import com.kahoon.app.data.AnimeRepository
+import com.kahoon.app.data.AppInstaller
+import com.kahoon.app.data.CollectionListRepository
 import com.kahoon.app.data.DownloadRepository
 import com.kahoon.app.data.LibraryRepository
-import com.kahoon.app.data.CollectionListRepository
 import com.kahoon.app.data.ProfileRepository
-import com.kahoon.app.data.manga.MangaLibrary
+import com.kahoon.app.data.UpdateRepository
+import com.kahoon.app.data.backup.BackupRepository
+import com.kahoon.app.data.backup.BackupWorker
 import com.kahoon.app.data.local.KahoonDatabase
 import com.kahoon.app.data.local.SettingsStore
-import com.kahoon.app.data.manga.MangaDownloadRepository
-import com.kahoon.app.data.manga.MangaRepository
-import com.kahoon.app.data.novel.NovelRepository
+import com.kahoon.app.data.manga.KakaMangaSource
+import com.kahoon.app.data.manga.KomikuSource
+import com.kahoon.app.data.manga.LunesssApi
+import com.kahoon.app.data.manga.LunesssSource
 import com.kahoon.app.data.manga.MangaChapterTranslator
+import com.kahoon.app.data.manga.MangaDns
+import com.kahoon.app.data.manga.MangaDownloadRepository
+import com.kahoon.app.data.manga.MangaLibrary
+import com.kahoon.app.data.manga.MangaParkSource
+import com.kahoon.app.data.manga.MangaRepository
 import com.kahoon.app.data.manga.MangaTranslateV2ChapterTranslator
+import com.kahoon.app.data.manga.RawkumaSource
+import com.kahoon.app.data.manga.ShinigamiApi
+import com.kahoon.app.data.manga.ShinigamiSource
+import com.kahoon.app.data.manga.WebtoonSource
+import com.kahoon.app.data.manga.mangaImageReferer
 import com.kahoon.app.data.meta.AniListApi
 import com.kahoon.app.data.meta.AniSkipApi
 import com.kahoon.app.data.meta.AnimeLinkRepository
 import com.kahoon.app.data.meta.SkipRepository
-import com.kahoon.app.playback.PlaybackHolder
-import java.util.concurrent.TimeUnit
-import com.kahoon.app.data.remote.AnimeApiService
-import com.kahoon.app.data.remote.ForceCache
-import com.kahoon.app.data.remote.AnimekompiSource
-import com.kahoon.app.data.remote.KuramanimeSource
-import com.kahoon.app.data.remote.NetworkStatus
-import com.kahoon.app.data.remote.apiCacheClient
-import com.kahoon.app.data.AppInstaller
-import com.kahoon.app.data.UpdateRepository
+import com.kahoon.app.data.notify.AppUpdateWorker
 import com.kahoon.app.data.notify.ComebackNotifyWorker
 import com.kahoon.app.data.notify.EpisodeNotifyWorker
 import com.kahoon.app.data.notify.ReleaseNotifyWorker
-import com.kahoon.app.data.notify.AppUpdateWorker
+import com.kahoon.app.data.novel.NovelRepository
+import com.kahoon.app.data.remote.AnimeApiService
+import com.kahoon.app.data.remote.AnimekompiSource
+import com.kahoon.app.data.remote.ForceCache
+import com.kahoon.app.data.remote.KuramanimeSource
+import com.kahoon.app.data.remote.NetworkStatus
+import com.kahoon.app.data.remote.apiCacheClient
+import com.kahoon.app.playback.PlaybackHolder
+import com.kahoon.app.widget.HomeSurfaces
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import com.kahoon.app.widget.HomeSurfaces
 import okhttp3.Cache
 import okhttp3.OkHttpClient
+import okio.Path.Companion.toOkioPath
+import java.util.concurrent.TimeUnit
 
 // Code contributor: Andra
-/** Manual DI: one instance of each dependency for the whole process. */
-class AppContainer(private val app: Application) {
-    /**
-     * Everything here is built on first use. Application.onCreate runs on the main thread before the first frame,
-     * so constructing the database, five OkHttp clients and the repositories up front delayed the launch for
-     * dependencies that most sessions never touch (manga, downloads, backup).
-     */
 
+/** Manual DI: one instance of each dependency for the whole process. */
+class AppContainer(
+    private val app: Application,
+) {
+    // Everything here is built on first use. Application.onCreate runs on the main thread before the first frame,
+    // so constructing the database, five OkHttp clients and the repositories up front delayed the launch for
+    // dependencies that most sessions never touch (manga, downloads, backup).
     // MangaDns only changes blocked Indonesian manga hosts; everything derived from this client inherits it.
-    val httpClient: OkHttpClient by lazy { AnimeApiService.createHttpClient().newBuilder().dns(MangaDns()).build() }
+    val httpClient: OkHttpClient by lazy {
+        AnimeApiService
+            .createHttpClient()
+            .newBuilder()
+            .dns(MangaDns())
+            .build()
+    }
 
     /** Connectivity plus "showing cached data since"; drives the offline indicators. */
     val networkStatus by lazy { NetworkStatus().also { it.start(app) } }
@@ -116,34 +122,42 @@ class AppContainer(private val app: Application) {
 
     /** Video requests get the same UA as the API but none of its JSON headers. */
     val videoHttpClient: OkHttpClient by lazy {
-        httpClient.newBuilder().apply {
-            interceptors().clear()
-            // Animekompi's /api/episodes/stream proxy refuses requests that do not look like they come from its own page.
-            addInterceptor { chain ->
-                val req = chain.request()
-                chain.proceed(
-                    if (req.url.host.endsWith("animekompi.sbs")) {
-                        req.newBuilder()
-                            .header("Referer", AnimekompiSource.BASE + "/")
-                            .header("Origin", AnimekompiSource.BASE)
-                            .build()
-                    } else {
-                        req
-                    },
-                )
-            }
-        }.build()
+        httpClient
+            .newBuilder()
+            .apply {
+                interceptors().clear()
+                // Animekompi's /api/episodes/stream proxy refuses requests that do not look like they come from its own page.
+                addInterceptor { chain ->
+                    val req = chain.request()
+                    chain.proceed(
+                        if (req.url.host.endsWith("animekompi.sbs")) {
+                            req
+                                .newBuilder()
+                                .header("Referer", AnimekompiSource.BASE + "/")
+                                .header("Origin", AnimekompiSource.BASE)
+                                .build()
+                        } else {
+                            req
+                        },
+                    )
+                }
+            }.build()
     }
 
     /** Downloads a release APK and opens the system installer, so updating needs no browser. */
     val appInstaller by lazy { AppInstaller(app, videoHttpClient) }
 
     val playbackHolder by lazy { PlaybackHolder(app, videoHttpClient) }
-    val miniPlayer by lazy { com.kahoon.app.playback.MiniPlayer() }
+    val miniPlayer by lazy {
+        com.kahoon.app.playback
+            .MiniPlayer()
+    }
 
     /** AniList and AniSkip: no catalog User-Agent or JSON headers, and short timeouts so enrichment gives up fast. */
     val metaHttpClient: OkHttpClient by lazy {
-        httpClient.newBuilder().apply { interceptors().clear() }
+        httpClient
+            .newBuilder()
+            .apply { interceptors().clear() }
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(10, TimeUnit.SECONDS)
             .build()
@@ -153,42 +167,56 @@ class AppContainer(private val app: Application) {
 
     /** Shinigami's API answers browser-like clients; Comix, Komiku and Webtoon share this client. */
     val mangaHttpClient: OkHttpClient by lazy {
-        metaHttpClient.newBuilder()
+        metaHttpClient
+            .newBuilder()
             .addInterceptor { chain ->
                 val req = chain.request()
                 val host = req.url.host
                 val referer = mangaImageReferer(req.url.toString())
                 chain.proceed(
                     when {
-                        host == "api.shinigami.io" || host == "api.shngm.io" -> req.newBuilder()
-                            .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36")
-                            .header("Accept", "application/json")
-                            .build()
+                        host == "api.shinigami.io" || host == "api.shngm.io" -> {
+                            req
+                                .newBuilder()
+                                .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36")
+                                .header("Accept", "application/json")
+                                .build()
+                        }
+
                         // Webtoon, MangaGoku and MangaPark image CDNs reject requests without their Referer (HTTP 403).
-                        referer != null -> req.newBuilder()
-                            .header("Referer", referer)
-                            .build()
-                        else -> req
+                        referer != null -> {
+                            req
+                                .newBuilder()
+                                .header("Referer", referer)
+                                .build()
+                        }
+
+                        else -> {
+                            req
+                        }
                     },
                 )
-            }
-            .build()
+            }.build()
     }
+
     /** Coil's client: same as [httpClient] plus the Referer manga image CDNs demand (else thumbnails and panels get HTTP 403). */
     val imageHttpClient: OkHttpClient by lazy {
-        httpClient.newBuilder()
+        httpClient
+            .newBuilder()
             .addInterceptor { chain ->
                 val req = chain.request()
                 val referer = mangaImageReferer(req.url.toString())
                 chain.proceed(
                     if (referer != null) req.newBuilder().header("Referer", referer).build() else req,
                 )
-            }
-            .build()
+            }.build()
     }
     val mangaRepository by lazy {
         MangaRepository(
-            appLanguage = { app.resources.configuration.locales[0].language },
+            appLanguage = {
+                app.resources.configuration.locales[0]
+                    .language
+            },
             lunesss = LunesssSource(LunesssApi.create(mangaHttpClient)),
             shinigami = ShinigamiSource(ShinigamiApi.create(mangaHttpClient)),
             komiku = KomikuSource(mangaHttpClient),
@@ -223,7 +251,9 @@ class AppContainer(private val app: Application) {
     val backupRepository by lazy { BackupRepository(app, libraryRepository, settingsStore) }
 }
 
-class KahoonApp : Application(), SingletonImageLoader.Factory {
+class KahoonApp :
+    Application(),
+    SingletonImageLoader.Factory {
     lateinit var container: AppContainer
         private set
 
@@ -251,18 +281,20 @@ class KahoonApp : Application(), SingletonImageLoader.Factory {
         val lama = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             runCatching {
-                val isi = buildString {
-                    appendLine("=== ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).format(java.util.Date())} ===")
-                    appendLine("thread: ${thread.name}")
-                    appendLine(error.stackTraceToString())
-                    appendLine()
-                }
-                if (android.os.Build.VERSION.SDK_INT >= 29) {
-                    val nilai = android.content.ContentValues().apply {
-                        put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, "kahoon-crash.txt")
-                        put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "text/plain")
-                        put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS)
+                val isi =
+                    buildString {
+                        appendLine("=== ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).format(java.util.Date())} ===")
+                        appendLine("thread: ${thread.name}")
+                        appendLine(error.stackTraceToString())
+                        appendLine()
                     }
+                if (android.os.Build.VERSION.SDK_INT >= 29) {
+                    val nilai =
+                        android.content.ContentValues().apply {
+                            put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, "kahoon-crash.txt")
+                            put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "text/plain")
+                            put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS)
+                        }
                     val uri = contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, nilai)
                     if (uri != null) contentResolver.openOutputStream(uri)?.use { it.write(isi.toByteArray()) }
                 } else {
@@ -274,15 +306,17 @@ class KahoonApp : Application(), SingletonImageLoader.Factory {
     }
 
     // Coil 3 ignores HTTP cache headers by default, matching the old respectCacheHeaders(false).
-    override fun newImageLoader(context: PlatformContext): ImageLoader = ImageLoader.Builder(context)
-        .components { add(OkHttpNetworkFetcherFactory(callFactory = { container.imageHttpClient })) }
-        .memoryCache { MemoryCache.Builder().maxSizePercent(context, 0.25).build() }
-        .diskCache {
-            DiskCache.Builder()
-                .directory(cacheDir.resolve("image_cache").toOkioPath())
-                .maxSizeBytes(256L * 1024 * 1024)
-                .build()
-        }
-        .crossfade(true)
-        .build()
+    override fun newImageLoader(context: PlatformContext): ImageLoader =
+        ImageLoader
+            .Builder(context)
+            .components { add(OkHttpNetworkFetcherFactory(callFactory = { container.imageHttpClient })) }
+            .memoryCache { MemoryCache.Builder().maxSizePercent(context, 0.25).build() }
+            .diskCache {
+                DiskCache
+                    .Builder()
+                    .directory(cacheDir.resolve("image_cache").toOkioPath())
+                    .maxSizeBytes(256L * 1024 * 1024)
+                    .build()
+            }.crossfade(true)
+            .build()
 }

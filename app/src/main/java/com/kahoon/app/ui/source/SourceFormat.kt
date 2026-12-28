@@ -56,17 +56,38 @@ internal fun metaBaris(
     res: Resources,
     d: SourceDetail,
 ): String {
-    val rilis = d.chips.firstOrNull { it.label == "Rilis" }?.value.orEmpty()
-    val tahun = rilis.takeIf { it.length == 4 } ?: d.released.take(4).takeIf { it.length == 4 }.orEmpty()
-    val tipe = d.chips.firstOrNull { it.label == "Tipe" }?.value.orEmpty()
-        .ifBlank {
-            d.tags.firstOrNull { t ->
-                listOf("TV", "JAV", "OVA", "ONA", "Movie", "Manga", "Manhwa", "Hentai", "Comic")
-                    .any { it.equals(t, true) }
-            }.orEmpty()
-        }
-    val status = d.chips.firstOrNull { it.label == "Status" }?.value.orEmpty()
-    val total = d.totalEpisodes.takeIf { it > 0 } ?: d.chips.firstOrNull { it.label == "Episode" }?.value?.toIntOrNull() ?: 0
+    val rilis =
+        d.chips
+            .firstOrNull { it.label == "Rilis" }
+            ?.value
+            .orEmpty()
+    val tahun =
+        rilis.takeIf { it.length == 4 } ?: d.released
+            .take(4)
+            .takeIf { it.length == 4 }
+            .orEmpty()
+    val tipe =
+        d.chips
+            .firstOrNull { it.label == "Tipe" }
+            ?.value
+            .orEmpty()
+            .ifBlank {
+                d.tags
+                    .firstOrNull { t ->
+                        listOf("TV", "JAV", "OVA", "ONA", "Movie", "Manga", "Manhwa", "Hentai", "Comic")
+                            .any { it.equals(t, true) }
+                    }.orEmpty()
+            }
+    val status =
+        d.chips
+            .firstOrNull { it.label == "Status" }
+            ?.value
+            .orEmpty()
+    val total =
+        d.totalEpisodes.takeIf { it > 0 } ?: d.chips
+            .firstOrNull { it.label == "Episode" }
+            ?.value
+            ?.toIntOrNull() ?: 0
     return listOf(
         tahun,
         tipe,

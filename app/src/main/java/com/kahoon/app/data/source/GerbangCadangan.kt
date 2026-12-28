@@ -8,7 +8,6 @@ class GerbangCadangan(
     private val utama: SourceGateway,
     private val cadangan: SourceGateway,
 ) : SourceGateway {
-
     override val pesanGagal: String?
         get() = utama.pesanGagal ?: cadangan.pesanGagal
 
@@ -28,8 +27,7 @@ class GerbangCadangan(
         runCatching { utama.playPage(item) }.getOrNull()
             ?: runCatching { cadangan.playPage(item) }.getOrNull()
 
-    override fun streamHeaders(): Map<String, String> =
-        runCatching { utama.streamHeaders() }.getOrDefault(emptyMap())
+    override fun streamHeaders(): Map<String, String> = runCatching { utama.streamHeaders() }.getOrDefault(emptyMap())
 
     override fun search(query: String): List<SourceItem> =
         runCatching { utama.search(query) }
@@ -47,11 +45,18 @@ class GerbangCadangan(
         runCatching { utama.genres() }
             .getOrElse { runCatching { cadangan.genres() }.getOrDefault(emptyList()) }
 
-    override fun catalogList(jenis: String, list: String, page: Int): List<SourceItem> =
+    override fun catalogList(
+        jenis: String,
+        list: String,
+        page: Int,
+    ): List<SourceItem> =
         runCatching { utama.catalogList(jenis, list, page) }
             .getOrElse { runCatching { cadangan.catalogList(jenis, list, page) }.getOrDefault(emptyList()) }
 
-    override fun catalog(genreSlug: String, page: Int): List<SourceItem> =
+    override fun catalog(
+        genreSlug: String,
+        page: Int,
+    ): List<SourceItem> =
         runCatching { utama.catalog(genreSlug, page) }
             .getOrElse { runCatching { cadangan.catalog(genreSlug, page) }.getOrDefault(emptyList()) }
 

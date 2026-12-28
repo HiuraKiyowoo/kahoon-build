@@ -9,12 +9,16 @@ import com.kahoon.app.data.source.SourceItem
 /** State Jelajah Hentai (sub-kategori di bawah ANIME): filter, halaman, dan hasil. */
 internal class HentaiExploreState {
     var query by mutableStateOf("")
+
     /** Query yang sudah lewat debounce; dipakai untuk memicu muat ulang. */
     var appliedQuery by mutableStateOf("")
+
     /** "anime" (Hentai) | "comic" (Komik Hentai) | "jav". */
     var family by mutableStateOf("anime")
+
     /** "latest" | "popular". */
     var order by mutableStateOf("latest")
+
     /** "" | "ongoing" | "completed" (hanya untuk anime). */
     var status by mutableStateOf("")
     var genreSlug by mutableStateOf("")
