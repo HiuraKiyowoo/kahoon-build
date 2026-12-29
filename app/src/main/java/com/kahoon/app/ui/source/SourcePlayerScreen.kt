@@ -145,35 +145,29 @@ internal fun SourcePlayer(
             }
 
             play.url != null -> {
-                if (penuh) {
-                    ExoPlayerBox(
-                        play = play,
-                        onBack = onBack,
-                        onProgress = onProgress,
-                        onPindah = onPindah,
-                        onGagal = { if (play.web != null) pakaiWeb = true },
-                        penuh = true,
-                        onTogglePenuh = { penuh = it },
-                        varianAktif = varianAktif,
-                        onPilihVarian = { varianAktif = it },
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                } else {
-                    Column(Modifier.fillMaxSize()) {
-                        Box(Modifier.fillMaxWidth().background(Color.Black).statusBarsPadding()) {
-                            ExoPlayerBox(
-                                play = play,
-                                onBack = onBack,
-                                onProgress = onProgress,
-                                onPindah = onPindah,
-                                onGagal = { if (play.web != null) pakaiWeb = true },
-                                penuh = false,
-                                onTogglePenuh = { penuh = it },
-                                varianAktif = varianAktif,
-                                onPilihVarian = { varianAktif = it },
-                                modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
-                            )
-                        }
+                // Satu slot yang sama untuk video di mode biasa maupun layar penuh, supaya
+                // rotasi/keluar-masuk fullscreen tidak membuat ulang ExoPlayer (stream tidak mengulang).
+                Column(Modifier.fillMaxSize()) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .then(if (penuh) Modifier.weight(1f) else Modifier.statusBarsPadding())
+                            .background(Color.Black),
+                    ) {
+                        ExoPlayerBox(
+                            play = play,
+                            onBack = onBack,
+                            onProgress = onProgress,
+                            onPindah = onPindah,
+                            onGagal = { if (play.web != null) pakaiWeb = true },
+                            penuh = penuh,
+                            onTogglePenuh = { penuh = it },
+                            varianAktif = varianAktif,
+                            onPilihVarian = { varianAktif = it },
+                            modifier = if (penuh) Modifier.fillMaxSize() else Modifier.fillMaxWidth().aspectRatio(16f / 9f),
+                        )
+                    }
+                    if (!penuh) {
                         SourcePlayerInfo(
                             play = play,
                             varianAktif = varianAktif,

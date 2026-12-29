@@ -84,6 +84,7 @@ import com.kahoon.app.ui.home.HeroPager
 import com.kahoon.app.ui.home.HomeQuickTile
 import com.kahoon.app.ui.home.HomeTopBar
 import com.kahoon.app.ui.home.heroBleedHeightDp
+import com.kahoon.app.ui.navigation.HideNavChrome
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.map
@@ -122,6 +123,7 @@ fun SourceHomeScreen(
     var bukaSlug by remember { mutableStateOf<String?>(null) }
     var lihatSemua by remember { mutableStateOf<SourceSection?>(null) }
     var play by remember { mutableStateOf<Play?>(null) }
+    HideNavChrome(play != null || bukaSlug != null)
     var jelajah by remember { mutableStateOf(false) }
     var notifikasi by remember { mutableStateOf<List<SourceNotice>>(emptyList()) }
     var dialogNotif by remember { mutableStateOf(false) }

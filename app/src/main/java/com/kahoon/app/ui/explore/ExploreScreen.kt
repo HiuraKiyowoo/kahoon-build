@@ -134,6 +134,7 @@ import com.kahoon.app.ui.motion.Motion
 import com.kahoon.app.ui.motion.OpenAnime
 import com.kahoon.app.ui.motion.rememberStaggerState
 import com.kahoon.app.ui.motion.staggerIn
+import com.kahoon.app.ui.navigation.HideNavChrome
 import com.kahoon.app.ui.novel.toPosterAnime
 import com.kahoon.app.ui.source.Play
 import com.kahoon.app.ui.source.SourceDetailScreen
@@ -289,6 +290,7 @@ private fun ExploreScreen(
     var sumberSlug by remember { mutableStateOf<String?>(null) }
     var sumberAwal by remember { mutableStateOf<SourceItem?>(null) }
     var putarSumber by remember { mutableStateOf<Play?>(null) }
+    HideNavChrome(putarSumber != null || sumberSlug != null)
     val scopeSumber = rememberCoroutineScope()
 
     val mulaiPutar: (SourceEpisode, String, String, String) -> Unit = { ep, judul, poster, slugSeri ->
