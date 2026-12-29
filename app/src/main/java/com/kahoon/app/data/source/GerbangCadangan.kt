@@ -19,13 +19,16 @@ class GerbangCadangan(
         runCatching { utama.detail(kunci) }
             .getOrElse { runCatching { cadangan.detail(kunci) }.getOrThrow() }
 
+    /** Scraping HTML butuh slug; API memakai id numerik. Petakan lewat ingatan id → slug. */
+    private fun kunciCadangan(item: String): String = SourceCache.slug(item) ?: item
+
     override fun streamUrl(item: String): Pair<String, Map<String, String>>? =
         runCatching { utama.streamUrl(item) }.getOrNull()
-            ?: runCatching { cadangan.streamUrl(item) }.getOrNull()
+            ?: runCatching { cadangan.streamUrl(kunciCadangan(item)) }.getOrNull()
 
     override fun playPage(item: String): String? =
         runCatching { utama.playPage(item) }.getOrNull()
-            ?: runCatching { cadangan.playPage(item) }.getOrNull()
+            ?: runCatching { cadangan.playPage(kunciCadangan(item)) }.getOrNull()
 
     override fun streamHeaders(): Map<String, String> = runCatching { utama.streamHeaders() }.getOrDefault(emptyMap())
 
@@ -35,7 +38,7 @@ class GerbangCadangan(
 
     override fun playback(item: String): SourcePlayback? =
         runCatching { utama.playback(item) }.getOrNull()
-            ?: runCatching { cadangan.playback(item) }.getOrNull()
+            ?: runCatching { cadangan.playback(kunciCadangan(item)) }.getOrNull()
 
     override fun notifications(): List<SourceNotice> =
         runCatching { utama.notifications() }

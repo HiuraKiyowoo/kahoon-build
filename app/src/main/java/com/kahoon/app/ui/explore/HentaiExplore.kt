@@ -42,6 +42,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,6 +66,7 @@ import com.kahoon.app.ui.components.TagChip
 import com.kahoon.app.util.UiText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private fun matchesHentaiFamily(
@@ -333,6 +335,7 @@ internal fun HentaiResultsGrid(
     onOpen: (SourceItem) -> Unit,
 ) {
     val gridState = rememberLazyGridState()
+    val scope = rememberCoroutineScope()
     val nearEnd by remember {
         derivedStateOf {
             val last =
@@ -342,9 +345,13 @@ internal fun HentaiResultsGrid(
             last >= gridState.layoutInfo.totalItemsCount - 7
         }
     }
-    LaunchedEffect(nearEnd, state.items.size, state.endReached, state.page, state.loading, state.loadingMore) {
+    // Jangan kunci efek pada loading/loadingMore: perubahan state itu membatalkan koroutine
+    // halaman berikutnya dan meninggalkan spinner menyala selamanya (berhenti di 24 item).
+    LaunchedEffect(nearEnd, state.items.size, state.endReached, state.page, engine) {
         if (engine != null && nearEnd && state.items.isNotEmpty() && !state.endReached && !state.loading && !state.loadingMore) {
-            loadHentaiPage(state, engine, state.page + 1, append = true)
+            scope.launch {
+                loadHentaiPage(state, engine, state.page + 1, append = true)
+            }
         }
     }
     val bottom = 16.dp + LocalNavBarPadding.current

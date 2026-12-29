@@ -122,6 +122,7 @@ class ChopperApi(
         // menerima id numerik — slug selalu 404.
         SourceCache.simpanJenis(id, family)
         SourceCache.simpanJenis(slug, family)
+        SourceCache.simpanSlug(id, slug)
         return SourceItem(
             id = id,
             slug = slug,
@@ -194,6 +195,7 @@ class ChopperApi(
                 val epId = teks(e, "id")
                 if (epId.isBlank()) continue
                 SourceCache.simpanJenis(epId, jenis)
+                SourceCache.simpanSlug(epId, teks(e, "slug"))
                 val tanggal = teks(e, "released_at").let { if (it.length > 6 && it.all(Char::isDigit)) detikKeTanggal(it) else it }
                 items +=
                     SourceEpisode(

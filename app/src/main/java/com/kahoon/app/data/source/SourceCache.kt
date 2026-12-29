@@ -5,23 +5,32 @@ package com.kahoon.app.data.source
  * memicu loading ulang. TTL pendek supaya isi tetap segar; lapisan disk ditangani OkHttp.
  */
 object SourceCache {
-
     private const val TTL_MS = 10 * 60 * 1000L
 
-    private class Entri<T>(val nilai: T, val waktu: Long)
+    private class Entri<T>(
+        val nilai: T,
+        val waktu: Long,
+    )
 
     private val beranda = HashMap<String, Entri<SourceHome>>()
     private val detail = HashMap<String, Entri<SourceDetail>>()
     private val genre = HashMap<String, Entri<List<SourceGenre>>>()
+
     /** kunci (id atau slug, juga id episode) → "anime" | "jav" | "comic". */
     private val jenis = HashMap<String, String>()
+
+    /** id numerik → slug (untuk fallback scraping yang butuh slug halaman). */
+    private val slug = HashMap<String, String>()
     private val katalog = HashMap<String, Entri<List<SourceItem>>>()
 
     @Synchronized
     fun beranda(id: String): SourceHome? = beranda[id]?.takeIf { masihSegar(it.waktu) }?.nilai
 
     @Synchronized
-    fun simpanBeranda(id: String, nilai: SourceHome) {
+    fun simpanBeranda(
+        id: String,
+        nilai: SourceHome,
+    ) {
         beranda[id] = Entri(nilai, System.currentTimeMillis())
     }
 
@@ -29,7 +38,10 @@ object SourceCache {
     fun detail(kunci: String): SourceDetail? = detail[kunci]?.takeIf { masihSegar(it.waktu) }?.nilai
 
     @Synchronized
-    fun simpanDetail(kunci: String, nilai: SourceDetail) {
+    fun simpanDetail(
+        kunci: String,
+        nilai: SourceDetail,
+    ) {
         detail[kunci] = Entri(nilai, System.currentTimeMillis())
     }
 
@@ -37,7 +49,10 @@ object SourceCache {
     fun daftar(kunci: String): List<SourceItem>? = katalog[kunci]?.takeIf { masihSegar(it.waktu) }?.nilai
 
     @Synchronized
-    fun simpanDaftar(kunci: String, nilai: List<SourceItem>) {
+    fun simpanDaftar(
+        kunci: String,
+        nilai: List<SourceItem>,
+    ) {
         katalog[kunci] = Entri(nilai, System.currentTimeMillis())
     }
 
@@ -45,7 +60,10 @@ object SourceCache {
     fun daftarGenre(kunci: String): List<SourceGenre>? = genre[kunci]?.takeIf { masihSegar(it.waktu) }?.nilai
 
     @Synchronized
-    fun simpanGenre(kunci: String, nilai: List<SourceGenre>) {
+    fun simpanGenre(
+        kunci: String,
+        nilai: List<SourceGenre>,
+    ) {
         genre[kunci] = Entri(nilai, System.currentTimeMillis())
     }
 
@@ -53,8 +71,22 @@ object SourceCache {
     fun jenis(kunci: String): String? = jenis[kunci]
 
     @Synchronized
-    fun simpanJenis(kunci: String, family: String) {
+    fun simpanJenis(
+        kunci: String,
+        family: String,
+    ) {
         if (kunci.isNotBlank() && family.isNotBlank()) jenis[kunci] = family
+    }
+
+    @Synchronized
+    fun slug(kunci: String): String? = slug[kunci]
+
+    @Synchronized
+    fun simpanSlug(
+        kunci: String,
+        nilai: String,
+    ) {
+        if (kunci.isNotBlank() && nilai.isNotBlank() && kunci != nilai) slug[kunci] = nilai
     }
 
     /** Buang cache satu sumber (dipakai tombol "Coba lagi"). */
