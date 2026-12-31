@@ -120,6 +120,7 @@ import com.kahoon.app.ui.player.PlayerRoute
 import com.kahoon.app.ui.profile.ProfileRoute
 import com.kahoon.app.ui.schedule.ScheduleRoute
 import com.kahoon.app.ui.settings.SettingsRoute
+import com.kahoon.app.ui.source.SourceStandaloneRoute
 import com.kahoon.app.ui.stats.StatsRoute
 import com.kahoon.app.ui.transfer.QrExportRoute
 import com.kahoon.app.ui.transfer.QrScanRoute
@@ -160,6 +161,15 @@ internal object Routes {
         slug: String,
         chapterSlug: String,
     ) = "novel_reader/${Uri.encode(slug)}/${Uri.encode(chapterSlug)}"
+
+    const val SOURCE_DETAIL = "source_detail/{packId}/{slug}?autoEp={autoEp}&autoNum={autoNum}"
+
+    fun sourceDetail(
+        packId: String,
+        slug: String,
+        autoEp: String = "",
+        autoNum: String = "",
+    ) = "source_detail/${Uri.encode(packId)}/${Uri.encode(slug)}?autoEp=${Uri.encode(autoEp)}&autoNum=${Uri.encode(autoNum)}"
 
     fun legal(type: String) = "legal/${Uri.encode(type)}"
 
@@ -300,14 +310,43 @@ fun KahoonNavHost(
     // Deep links from a notification, shortcut or widget.
     LaunchedEffect(initialTarget) {
         when (val target = initialTarget ?: return@LaunchedEffect) {
-            is LaunchTarget.Anime -> nav.navigate(Routes.detail(target.id))
-            is LaunchTarget.Manga -> nav.navigate(Routes.mangaDetail(target.id))
-            LaunchTarget.Search -> openExplore(null, true)
-            LaunchTarget.Schedule -> nav.navigateTab(Routes.SCHEDULE)
-            LaunchTarget.Stats -> nav.navigate(Routes.STATS)
-            is LaunchTarget.Resume -> resumeRoute(container.libraryRepository.historyEntry(target.episodeId))?.let { nav.navigate(it) }
-            is LaunchTarget.Episode -> nav.navigate(Routes.player(target.animeId, target.episodeId, target.number))
-            is LaunchTarget.MangaChapter -> nav.navigate(Routes.mangaReader(target.mangaId, target.chapterId))
+            is LaunchTarget.Anime -> {
+                nav.navigate(Routes.detail(target.id))
+            }
+
+            is LaunchTarget.Manga -> {
+                nav.navigate(Routes.mangaDetail(target.id))
+            }
+
+            LaunchTarget.Search -> {
+                openExplore(null, true)
+            }
+
+            LaunchTarget.Schedule -> {
+                nav.navigateTab(Routes.SCHEDULE)
+            }
+
+            LaunchTarget.Stats -> {
+                nav.navigate(Routes.STATS)
+            }
+
+            is LaunchTarget.Resume -> {
+                val e = container.libraryRepository.historyEntry(target.episodeId)
+                val src = e?.let { sourceParts(it.animeId) }
+                if (e != null && src != null) {
+                    nav.navigate(Routes.sourceDetail(src.first, src.second, e.episodeId, e.episodeNumber))
+                } else {
+                    resumeRoute(e)?.let { nav.navigate(it) }
+                }
+            }
+
+            is LaunchTarget.Episode -> {
+                nav.navigate(Routes.player(target.animeId, target.episodeId, target.number))
+            }
+
+            is LaunchTarget.MangaChapter -> {
+                nav.navigate(Routes.mangaReader(target.mangaId, target.chapterId))
+            }
         }
         onInitialTargetConsumed()
     }
@@ -456,6 +495,7 @@ fun KahoonNavHost(
                                                 onAnimeClick = openAnime,
                                                 onMangaClick = openManga,
                                                 onNovelClick = { slug -> nav.navigate(Routes.novelDetail(slug)) },
+                                                onSettings = { nav.navigate(Routes.SETTINGS) },
                                             )
                                         }
                                     }
@@ -525,6 +565,34 @@ fun KahoonNavHost(
                                             )
                                         }
                                     }
+                                    composable(
+                                        Routes.SOURCE_DETAIL,
+                                        arguments =
+                                            listOf(
+                                                navArgument("packId") { type = NavType.StringType },
+                                                navArgument("slug") { type = NavType.StringType },
+                                                navArgument("autoEp") {
+                                                    type = NavType.StringType
+                                                    defaultValue = ""
+                                                },
+                                                navArgument("autoNum") {
+                                                    type = NavType.StringType
+                                                    defaultValue = ""
+                                                },
+                                            ),
+                                    ) { entry ->
+                                        Scoped {
+                                            SourceStandaloneRoute(
+                                                packId = entry.arguments?.getString("packId").orEmpty(),
+                                                slug = entry.arguments?.getString("slug").orEmpty(),
+                                                autoPlayEpisodeId = entry.arguments?.getString("autoEp")?.takeIf { it.isNotBlank() },
+                                                autoPlayEpisodeNumber = entry.arguments?.getString("autoNum")?.takeIf { it.isNotBlank() },
+                                                onBack = { nav.popBackStack() },
+                                                onSettings = { nav.navigate(Routes.SETTINGS) },
+                                                onSearch = { openExplore(null, true) },
+                                            )
+                                        }
+                                    }
                                     composable(Routes.SCHEDULE) { Scoped { ScheduleRoute(onAnimeClick = openAnime) } }
                                     composable(Routes.LIBRARY) {
                                         Scoped {
@@ -535,6 +603,13 @@ fun KahoonNavHost(
                                                 onStats = { nav.navigate(Routes.STATS) },
                                                 onSettings = { nav.navigate(Routes.SETTINGS) },
                                                 onMangaClick = openManga,
+                                                onMangaRead = { m, c -> nav.navigate(Routes.mangaReader(m, c)) },
+                                                onNovelClick = { slug -> nav.navigate(Routes.novelDetail(slug)) },
+                                                onNovelRead = { slug, chapter -> nav.navigate(Routes.novelReader(slug, chapter)) },
+                                                onHentaiClick = { packId, slug -> nav.navigate(Routes.sourceDetail(packId, slug)) },
+                                                onHentaiResume = { packId, slug, epId, epNum ->
+                                                    nav.navigate(Routes.sourceDetail(packId, slug, epId, epNum))
+                                                },
                                                 onOpenManga = { nav.navigateTab(Routes.MANGA_TAB) },
                                                 onOpenProfile = { nav.navigate(Routes.PROFILE) },
                                                 onQrSend = { nav.navigate(Routes.QR_EXPORT) },

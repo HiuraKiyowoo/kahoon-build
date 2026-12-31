@@ -17,7 +17,11 @@ class GerbangCadangan(
 
     override fun detail(kunci: String): SourceDetail =
         runCatching { utama.detail(kunci) }
-            .getOrElse { runCatching { cadangan.detail(kunci) }.getOrThrow() }
+            .getOrElse {
+                val cadanganKunci = kunciCadangan(kunci)
+                runCatching { cadangan.detail(cadanganKunci) }
+                    .getOrElse { cadangan.detail(cadanganKunci.replace(Regex("-episode-\\d+(?:\\.\\d+)?$"), "")) }
+            }
 
     /** Scraping HTML butuh slug; API memakai id numerik. Petakan lewat ingatan id → slug. */
     private fun kunciCadangan(item: String): String = SourceCache.slug(item) ?: item
@@ -25,6 +29,13 @@ class GerbangCadangan(
     override fun streamUrl(item: String): Pair<String, Map<String, String>>? =
         runCatching { utama.streamUrl(item) }.getOrNull()
             ?: runCatching { cadangan.streamUrl(kunciCadangan(item)) }.getOrNull()
+            ?: runCatching {
+                val cadanganKunci = kunciCadangan(item)
+                val seri = cadanganKunci.replace(Regex("-episode-\\d+(?:\\.\\d+)?$"), "")
+                val detail = cadangan.detail(seri)
+                val ep = detail.items.firstOrNull { it.id.ifBlank { it.slug } == item || it.slug == cadanganKunci } ?: return@runCatching null
+                cadangan.streamUrl(ep.slug.ifBlank { ep.id })
+            }.getOrNull()
 
     override fun playPage(item: String): String? =
         runCatching { utama.playPage(item) }.getOrNull()

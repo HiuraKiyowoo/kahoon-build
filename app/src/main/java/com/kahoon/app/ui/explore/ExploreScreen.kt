@@ -5,6 +5,7 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -139,7 +140,7 @@ import com.kahoon.app.ui.novel.toPosterAnime
 import com.kahoon.app.ui.source.Play
 import com.kahoon.app.ui.source.SourceDetailScreen
 import com.kahoon.app.ui.source.SourcePlayer
-import com.kahoon.app.ui.source.keVarian
+import com.kahoon.app.ui.source.buildSourcePlay
 import com.kahoon.app.util.kahoonViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -182,12 +183,14 @@ private val GeneralAnimeGenres =
 
 fun availableAnimeGenres(matureContent: Boolean): List<String> = if (matureContent) GeneralAnimeGenres + MATURE_ANIME_GENRES else GeneralAnimeGenres
 
+@Suppress("FunctionNaming")
 @Composable
 fun ExploreRoute(
     focusSearch: Boolean,
     onAnimeClick: OpenAnime,
     onMangaClick: (String) -> Unit,
     onNovelClick: (String) -> Unit,
+    onSettings: () -> Unit = {},
 ) {
     val vm: ExploreViewModel =
         kahoonViewModel { c, h ->
@@ -216,6 +219,7 @@ fun ExploreRoute(
         onAnimeClick,
         onMangaClick,
         onNovelClick,
+        onSettings = onSettings,
         gerbang = gerbang,
         packSumber = packSumber,
     )
@@ -234,6 +238,7 @@ private fun ExploreScreen(
     onAnimeClick: OpenAnime,
     onMangaClick: (String) -> Unit,
     onNovelClick: (String) -> Unit,
+    onSettings: () -> Unit = {},
     gerbang: SourceGateway? = null,
     packSumber: SourcePack? = null,
 ) {
@@ -299,62 +304,10 @@ private fun ExploreScreen(
         val kunci = ep.id.ifBlank { ep.slug }
         if (g != null && pack != null && kunci.isNotBlank()) {
             scopeSumber.launch {
-                val hasil =
+                putarSumber =
                     withContext(Dispatchers.IO) {
-                        val seriId = "src:${pack.id}:$slugSeri"
-                        val pb = runCatching { g.playback(kunci) }.getOrNull()
-                        if (pb != null && pb.servers.isNotEmpty()) {
-                            val varian = pb.keVarian()
-                            val utama = varian.firstOrNull() ?: pb.servers.first()
-                            Play(
-                                utama.url,
-                                g.streamHeaders() + utama.headers,
-                                judul = judul,
-                                episodeId = kunci,
-                                episodeLabel = ep.label,
-                                seriId = seriId,
-                                seriJudul = judul,
-                                poster = poster,
-                                serverLabel =
-                                    utama.sourceName.ifBlank { utama.name }.ifBlank {
-                                        utama.url.substringAfter("://", utama.url).substringBefore('/')
-                                    },
-                                varian = varian,
-                                lanjutMs = pb.resumeMs,
-                                prevId = pb.prevId,
-                                nextId = pb.nextId,
-                                daftarEp = pb.episodes,
-                            )
-                        } else {
-                            val stream = runCatching { g.streamUrl(kunci) }.getOrNull()
-                            if (stream != null) {
-                                Play(
-                                    stream.first,
-                                    stream.second,
-                                    judul = judul,
-                                    episodeId = kunci,
-                                    episodeLabel = ep.label,
-                                    seriId = seriId,
-                                    seriJudul = judul,
-                                    poster = poster,
-                                    serverLabel = stream.first.substringAfter("://", stream.first).substringBefore('/'),
-                                )
-                            } else {
-                                Play(
-                                    url = null,
-                                    web = runCatching { g.playPage(kunci) }.getOrNull(),
-                                    judul = judul,
-                                    catatan = g.pesanGagal,
-                                    episodeId = kunci,
-                                    episodeLabel = ep.label,
-                                    seriId = seriId,
-                                    seriJudul = judul,
-                                    poster = poster,
-                                )
-                            }
-                        }
+                        buildSourcePlay(g, pack, ep, judul, poster, slugSeri, library)
                     }
-                putarSumber = hasil
             }
         }
     }
@@ -640,7 +593,16 @@ private fun ExploreScreen(
             }
 
             if (sumberSlug != null && gerbang != null && packSumber != null) {
-                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.background)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {},
+                        ),
+                ) {
                     SourceDetailScreen(
                         engine = gerbang,
                         pack = packSumber,
@@ -654,6 +616,12 @@ private fun ExploreScreen(
                             sumberAwal = null
                             sumberSlug = id
                         },
+                        onSearch = {
+                            sumberSlug = null
+                            sumberAwal = null
+                            scopeSumber.launch { focusRequester.requestFocus() }
+                        },
+                        onSettings = onSettings,
                         posterAwal = sumberAwal?.poster.orEmpty(),
                         tagKartu = sumberAwal?.tags.orEmpty(),
                     )

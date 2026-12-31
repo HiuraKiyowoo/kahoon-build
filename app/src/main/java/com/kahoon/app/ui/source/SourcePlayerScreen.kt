@@ -131,6 +131,7 @@ internal fun SourcePlayer(
     var pakaiWeb by remember(play.url, play.web) { mutableStateOf(play.url == null) }
     var penuh by remember { mutableStateOf(false) }
     var varianAktif by remember(play.url, play.episodeId) { mutableStateOf(play.varian.firstOrNull()) }
+    var reload by remember(play.url, play.episodeId) { mutableIntStateOf(0) }
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         when {
             pakaiWeb && play.web != null -> {
@@ -159,7 +160,23 @@ internal fun SourcePlayer(
                             onBack = onBack,
                             onProgress = onProgress,
                             onPindah = onPindah,
-                            onGagal = { if (play.web != null) pakaiWeb = true },
+                            onGagal = {
+                                when {
+                                    play.web != null -> {
+                                        pakaiWeb = true
+                                    }
+
+                                    play.varian.size > 1 -> {
+                                        val idx = play.varian.indexOfFirst { it.id == varianAktif?.id }
+                                        varianAktif = play.varian[(idx + 1).mod(play.varian.size)]
+                                    }
+
+                                    else -> {
+                                        reload++
+                                    }
+                                }
+                            },
+                            reload = reload,
                             penuh = penuh,
                             onTogglePenuh = { penuh = it },
                             varianAktif = varianAktif,
@@ -221,19 +238,20 @@ private fun ExoPlayerBox(
     onTogglePenuh: (Boolean) -> Unit,
     varianAktif: SourceServer?,
     onPilihVarian: (SourceServer) -> Unit,
+    reload: Int = 0,
     modifier: Modifier = Modifier,
 ) {
     val ctx = LocalContext.current
     val view = LocalView.current
     val activity = remember(ctx) { ctx.findActivity() }
     val scope = rememberCoroutineScope()
-    var gagal by remember(play.url, play.episodeId) { mutableStateOf(false) }
+    var gagal by remember(play.url, play.episodeId, varianAktif?.url, reload) { mutableStateOf(false) }
     var tampil by remember { mutableStateOf(true) }
     var posisi by remember { mutableStateOf(0L) }
     var durasi by remember { mutableStateOf(0L) }
     var buffered by remember { mutableStateOf(0L) }
     var sedangMain by remember { mutableStateOf(true) }
-    var buffering by remember { mutableStateOf(true) }
+    var buffering by remember(play.url, play.episodeId, varianAktif?.url, reload) { mutableStateOf(true) }
     var seret by remember { mutableStateOf<Float?>(null) }
     // Pemilih kualitas: daftar server dari /playback; ganti varian tanpa menutup pemutar.
     var menuBawah by remember { mutableStateOf(false) }
@@ -264,11 +282,16 @@ private fun ExoPlayerBox(
         }
     // Posisi lanjut hanya dipakai sekali; ganti kualitas harus tetap di posisi sekarang.
     var resumeDipakai by remember(play.url, play.episodeId) { mutableStateOf(false) }
-    LaunchedEffect(play.url, play.episodeId, varianAktif?.url) {
+    var pendingSeek by remember(play.url, play.episodeId) { mutableStateOf(0L) }
+    LaunchedEffect(play.url, play.episodeId, varianAktif?.url, reload) {
         val url = varianAktif?.url ?: play.url!!
         headerHolder[0] = play.headers + (varianAktif?.headers.orEmpty())
-        val lanjut = if (resumeDipakai) player.currentPosition else play.lanjutMs
+        val posSekarang = player.currentPosition
+        val lanjut = if (resumeDipakai && posSekarang > 0) posSekarang else play.lanjutMs
         resumeDipakai = true
+        pendingSeek = lanjut.coerceAtLeast(0L)
+        gagal = false
+        buffering = true
         val media =
             MediaItem
                 .Builder()
@@ -277,10 +300,22 @@ private fun ExoPlayerBox(
                 .build()
         player.setMediaItem(media)
         player.prepare()
-        // Lanjutkan dari posisi terakhir kalau ada (resume_ms dari /playback).
-        if (lanjut > 0) player.seekTo(lanjut)
         player.setPlaybackSpeed(kecepatan)
         player.playWhenReady = true
+    }
+
+    fun terapkanPendingSeek() {
+        val target = pendingSeek
+        if (target <= 0) return
+        val dur = player.duration
+        pendingSeek = 0
+        val aman =
+            if (dur > 0 && target >= dur - 1_000L) {
+                0L
+            } else {
+                target.coerceAtMost(if (dur > 0) dur else target)
+            }
+        if (aman > 0) player.seekTo(aman)
     }
     DisposableEffect(player) {
         val listener =
@@ -291,7 +326,10 @@ private fun ExoPlayerBox(
 
                 override fun onPlaybackStateChanged(state: Int) {
                     buffering = state == Player.STATE_BUFFERING
-                    if (state == Player.STATE_READY) gagal = false
+                    if (state == Player.STATE_READY) {
+                        gagal = false
+                        terapkanPendingSeek()
+                    }
                 }
 
                 override fun onIsPlayingChanged(playing: Boolean) {
@@ -310,6 +348,7 @@ private fun ExoPlayerBox(
     var simpanTerakhir by remember { mutableStateOf(-1L) }
     LaunchedEffect(player) {
         while (true) {
+            if (pendingSeek > 0 && player.playbackState == Player.STATE_READY) terapkanPendingSeek()
             posisi = player.currentPosition.coerceAtLeast(0L)
             durasi = player.duration.coerceAtLeast(0L)
             buffered = player.bufferedPosition.coerceAtLeast(0L)
@@ -714,7 +753,9 @@ private fun ExoPlayerBox(
                 ) {
                     Text(stringResource(R.string.source_player_rejected), color = Color.White)
                     Spacer(Modifier.height(8.dp))
-                    Button(onClick = onGagal) { Text(stringResource(R.string.source_player_use_web)) }
+                    Button(onClick = onGagal) {
+                        Text(stringResource(if (play.web != null) R.string.source_player_use_web else R.string.common_retry))
+                    }
                 }
             }
         }

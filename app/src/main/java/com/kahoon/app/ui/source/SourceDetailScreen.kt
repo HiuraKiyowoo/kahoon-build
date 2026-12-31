@@ -122,6 +122,7 @@ import kotlinx.coroutines.withContext
  * Detail bergaya layar Anime: backdrop 280dp, poster 116dp (2:3) menumpuk, judul headline,
  * satu baris meta, sinopsis, lalu daftar episode 124x70. Untuk judul tunggal dipakai satu tombol.
  */
+@Suppress("FunctionNaming")
 @Composable
 fun SourceDetailScreen(
     engine: SourceGateway,
@@ -136,11 +137,15 @@ fun SourceDetailScreen(
     posterAwal: String = "",
     /** Label kategori dari kartu (Hentai / Sub / JAV / Ongoing). */
     tagKartu: List<String> = emptyList(),
+    /** Dipakai saat dibuka dari Riwayat: langsung putar episode yang terakhir ditonton. */
+    autoPlayEpisodeId: String? = null,
+    autoPlayEpisodeNumber: String? = null,
 ) {
     var detail by remember(slug) { mutableStateOf<SourceDetail?>(null) }
     var loading by remember(slug) { mutableStateOf(true) }
     var error by remember(slug) { mutableStateOf<String?>(null) }
     var ulang by remember(slug) { mutableIntStateOf(0) }
+    var autoPlayDone by remember(slug, autoPlayEpisodeId, autoPlayEpisodeNumber) { mutableStateOf(false) }
     var cariBuka by remember(slug) { mutableStateOf(false) }
     var cari by remember(slug) { mutableStateOf("") }
     val listState = rememberLazyListState()
@@ -188,6 +193,24 @@ fun SourceDetailScreen(
             .onSuccess { detail = it }
             .onFailure { error = it.message ?: "Gagal memuat detail" }
         loading = false
+    }
+
+    LaunchedEffect(detail, autoPlayEpisodeId, autoPlayEpisodeNumber) {
+        val d = detail ?: return@LaunchedEffect
+        if (autoPlayDone) return@LaunchedEffect
+        if (autoPlayEpisodeId.isNullOrBlank() && autoPlayEpisodeNumber.isNullOrBlank()) return@LaunchedEffect
+        val target =
+            d.items.firstOrNull { it.id.ifBlank { it.slug } == autoPlayEpisodeId || it.slug == autoPlayEpisodeId }
+                ?: d.items.firstOrNull { ep ->
+                    val num = autoPlayEpisodeNumber.orEmpty()
+                    num.isNotBlank() &&
+                        (
+                            ep.label == num || ep.label.endsWith(" $num") ||
+                                num.endsWith(" ${ep.label}") || ep.number.toString() == num
+                        )
+                }
+        autoPlayDone = true
+        if (target != null) onPlay(target, d.title, posterAwal.ifBlank { d.poster })
     }
 
     // Warna aksen dari poster, persis layar Anime: dipakai untuk wash header dan tombol utama.
@@ -998,23 +1021,27 @@ private fun SourceGlassIconButton(
     description: String,
 ) {
     val noRipple = remember { MutableInteractionSource() }
-    GlassSurface(
-        backdrop = backdrop,
-        shape = CircleShape,
-        blur = GlassSpec.SmallBlur,
-        lensHeight = GlassSpec.SmallLensHeight,
-        lensAmount = GlassSpec.SmallLensAmount,
-        lift = if (dark) 0.18f else 0.52f,
-        modifier = Modifier.size(44.dp),
+    // Clickable di lapisan luar supaya seluruh area 44dp selalu menerima ketukan, bukan
+    // hanya Box di dalam GlassSurface yang bisa kalah oleh lapisan lain.
+    Box(
+        Modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .clickable(interactionSource = noRipple, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .clip(CircleShape)
-                .clickable(interactionSource = noRipple, indication = null, onClick = onClick),
-            contentAlignment = Alignment.Center,
+        GlassSurface(
+            backdrop = backdrop,
+            shape = CircleShape,
+            blur = GlassSpec.SmallBlur,
+            lensHeight = GlassSpec.SmallLensHeight,
+            lensAmount = GlassSpec.SmallLensAmount,
+            lift = if (dark) 0.18f else 0.52f,
+            modifier = Modifier.fillMaxSize(),
         ) {
-            Icon(icon, description, tint = if (dark) Color.White else Color(0xFF14171C))
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Icon(icon, description, tint = if (dark) Color.White else Color(0xFF14171C))
+            }
         }
     }
 }

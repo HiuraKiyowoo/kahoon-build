@@ -167,63 +167,10 @@ fun SourceHomeScreen(
 
     val putar: (SourceEpisode, String, String, String) -> Unit = { ep, judul, poster, slugSeri ->
         val kunci = ep.id.ifBlank { ep.slug }
-        scope.launch {
-            val hasil =
-                withContext(Dispatchers.IO) {
-                    val seriId = "src:" + pack.id + ":" + slugSeri
-                    val pb = runCatching { engine.playback(kunci) }.getOrNull()
-                    if (pb != null && pb.servers.isNotEmpty()) {
-                        val varian = pb.keVarian()
-                        val utama = varian.firstOrNull() ?: pb.servers.first()
-                        Play(
-                            utama.url,
-                            engine.streamHeaders() + utama.headers,
-                            judul = judul,
-                            episodeId = kunci,
-                            episodeLabel = ep.label,
-                            seriId = seriId,
-                            seriJudul = judul,
-                            poster = poster,
-                            serverLabel =
-                                utama.sourceName.ifBlank { utama.name }.ifBlank {
-                                    utama.url.substringAfter("://", utama.url).substringBefore('/')
-                                },
-                            varian = varian,
-                            lanjutMs = pb.resumeMs,
-                            prevId = pb.prevId,
-                            nextId = pb.nextId,
-                            daftarEp = pb.episodes,
-                        )
-                    } else {
-                        val stream = runCatching { engine.streamUrl(kunci) }.getOrNull()
-                        if (stream != null) {
-                            Play(
-                                stream.first,
-                                stream.second,
-                                judul = judul,
-                                episodeId = kunci,
-                                episodeLabel = ep.label,
-                                seriId = seriId,
-                                seriJudul = judul,
-                                poster = poster,
-                                serverLabel = stream.first.substringAfter("://", stream.first).substringBefore('/'),
-                            )
-                        } else {
-                            Play(
-                                url = null,
-                                web = runCatching { engine.playPage(kunci) }.getOrNull(),
-                                judul = judul,
-                                catatan = engine.pesanGagal,
-                                episodeId = kunci,
-                                episodeLabel = ep.label,
-                                seriId = seriId,
-                                seriJudul = judul,
-                                poster = poster,
-                            )
-                        }
-                    }
-                }
-            play = hasil
+        if (kunci.isNotBlank()) {
+            scope.launch {
+                play = withContext(Dispatchers.IO) { buildSourcePlay(engine, pack, ep, judul, poster, slugSeri, perpustakaan) }
+            }
         }
     }
 
